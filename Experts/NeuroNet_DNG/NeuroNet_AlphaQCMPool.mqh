@@ -239,6 +239,60 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
      }
    if(!QCMReadStatus(-1))
      {
+      if((mode==0||mode==2)&&(m_iQCMStatus==AG_TECHNICAL||m_iQCMStatus==AQCM_NUMERIC_ERROR))
+        {
+         float diagnostic[4];
+         if(OpenCL.BufferRead(m_cWork.GetIndex(),diagnostic,0,0,4))
+           {
+            const int stage=(int)diagnostic[0];
+            const int raw_status=(int)diagnostic[1];
+            const int column=(int)diagnostic[2];
+            const int bar=(int)diagnostic[3];
+            string factor="n/a";
+            string tokens="";
+            if(column>=0&&column<m_iCapacity)
+              {
+               float record[];
+               const int stride=13+m_iTokens;
+               const uint offset=(uint)((10+column*stride)*sizeof(float));
+               if(ArrayResize(record,5+m_iTokens)==5+m_iTokens&&
+                  OpenCL.BufferRead(m_cBanks.GetIndex(),record,offset,0,ArraySize(record)))
+                 {
+                  ulong identifier=0;
+                  for(int i=0;i<4;i++)
+                     identifier|=(ulong)record[1+i]<<(16*i);
+                  factor=IntegerToString((long)identifier);
+                  const int length=(int)record[0];
+                  if(record[0]==length&&length>=2&&length<=m_iTokens)
+                     for(int i=0;i<length;i++)
+                        tokens+=(i==0?"":",")+IntegerToString((int)record[5+i]);
+                 }
+               else
+                  factor="readback_failed";
+              }
+            const string stage_name=stage==1?"target_return":stage==2?"prepared_factor":stage==3?"ridge":"unknown";
+            PrintFormat("AlphaQCM refresh failure stage=%s bar_index=%d factor_id=%s column=%d raw_status=%d window=%d tokens=%s",
+                        stage_name,bar,factor,column,raw_status,m_iWindow,tokens);
+            if(bar>=0)
+              {
+               float snapshot[];
+               const int count=5*m_iWindow;
+               if(ArrayResize(snapshot,count)==count&&
+                  OpenCL.BufferRead(market.GetIndex(),snapshot,0,0,count))
+                 {
+                  const string path=StringFormat("AlphaQCM\\QCMRefresh-%I64d-%I64u.bin",(long)TimeCurrent(),GetTickCount64());
+                  const int file=FileOpen(path,FILE_WRITE|FILE_BIN|FILE_COMMON);
+                  if(file!=INVALID_HANDLE)
+                    {
+                     const uint written=FileWriteArray(file,snapshot,0,count);
+                     FileClose(file);
+                     if(written==(uint)count)
+                        PrintFormat("AlphaQCM refresh market snapshot %s (%d float32)",path,count);
+                    }
+                 }
+              }
+           }
+        }
       ReturnFalse
      }
    if(!m_cQCMFit.BufferRead())
@@ -270,12 +324,31 @@ bool CAlphaGenPool::QCMRefresh(CBufferFloat *market,const bool pin,const ulong w
      }
    int count=(int)m_cControl.At(AG_POOL_PREPARED_COUNT);
    if(count<0||count>=m_iCapacity||
-      !QCMCache(market,GetPointer(m_cBanks),GetPointer(m_cHistoryValues),count,false)||
-      !QCMOrdered(market,GetPointer(m_cDummy),GetPointer(m_cHistoryValues),0,pin?2:0))
+      !QCMCache(market,GetPointer(m_cBanks),GetPointer(m_cHistoryValues),count,false))
      {
       ReturnFalse
      }
+   if(!QCMOrdered(market,GetPointer(m_cDummy),GetPointer(m_cHistoryValues),0,pin?2:0))
+     {
+      ReturnFalseEx("AlphaQCM refresh boundary "+TimeToString((datetime)window,TIME_DATE|TIME_SECONDS))
+     }
    m_bQCMBaseline=m_cControl.At(AG_POOL_STATUS)==AG_OK;
+   const int removed=count-(int)m_cControl.At(AG_POOL_PREPARED_COUNT);
+   if(m_bQCMBaseline&&removed>0)
+     {
+      float diagnostic[8];
+      const string boundary=TimeToString((datetime)window,TIME_DATE|TIME_SECONDS);
+      if(OpenCL.BufferRead(m_cWork.GetIndex(),diagnostic,0,0,8))
+        {
+         ulong identifier=0;
+         for(int i=0;i<4;i++)
+            identifier|=(ulong)diagnostic[4+i]<<(16*i);
+         PrintFormat("AlphaQCM refresh removed %d invalid prepared factor(s) boundary=%s first_factor_id=%I64u bar_index=%d raw_status=%d",
+                     removed,boundary,identifier,(int)diagnostic[3],(int)diagnostic[1]);
+        }
+      else
+         PrintFormat("AlphaQCM refresh removed %d invalid prepared factor(s) boundary=%s",removed,boundary);
+     }
    m_uQCMWindow=window;m_iQCMMarket=market.GetIndex();
    return(true);
   }

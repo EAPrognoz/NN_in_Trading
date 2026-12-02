@@ -246,6 +246,29 @@ inline void AQCompactRows(__global float *data,const int width,const int rows)
      }
   }
 
+//+------------------------------------------------------------------+
+//| AQRefreshFailure - Record the first invalid row for readback      |
+//+------------------------------------------------------------------+
+inline void AQRefreshFailure(__global float *work,const int stage,const int result,
+                             const int factor,const int offset,const int n,
+                             __global const float *values,__global const float *valid)
+  {
+   if(get_local_id(0)!=0||
+      (result!=AG_TECHNICAL&&result!=AG_INVALID&&result!=AQ_POOL_NUMERIC_ERROR))
+      return;
+   int row=-1;
+   for(int i=0;i<n;i++)
+      if(valid[i]!=AG_OK||!isfinite(values[i]))
+        {
+         row=offset+i;
+         break;
+        }
+   work[0]=(float)stage;
+   work[1]=(float)result;
+   work[2]=(float)factor;
+   work[3]=(float)row;
+  }
+
 // Modes 0/2 refresh, 1 commits one candidate. Modes 3/4 reuse a
 // confirmed fit on the same logical window, with/without a publication pin.
 // fit = confirmed IC, aggregate usable, candidate changed.
@@ -299,24 +322,61 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
        status=AQNormalize(raw,valid,n,cfg,y,stats,lanes,true,reduce);
+       AQRefreshFailure(work,1,status,-1,offset,n,raw,valid);
        const int width=min(8,lanes/2);
-       const int columns=lanes/width;
-       for(int base=0;base<count&&status==AG_OK;base+=columns)
+      const int columns=lanes/width;
+      int invalid=0;
+      for(int base=0;base<count&&status==AG_OK;base+=columns)
         {
-          const int tile=lane/width;
-          const bool active=base+tile<count;
-          const int column=min(base+tile,count-1);
-          __global const float *x=values+(size_t)column*2*w+offset;
-          const int result=AQNormalize(x,x+w,n,cfg,z+column*n,scratch+10+column*stride+5+t,
-                                       width,active,reduce);
-          if(lane%width==0)
-             entries[tile]=result;
-          const float bad=active&&result!=AG_OK?(float)tile:(float)columns;
-          const int first=(int)AGPoolReduce(bad,reduce,2);
-          if(first<columns)
-             status=entries[first];
+         const int tile=lane/width;
+         const bool active=base+tile<count;
+         const int column=min(base+tile,count-1);
+         __global const float *x=values+(size_t)column*2*w+offset;
+         const int result=AQNormalize(x,x+w,n,cfg,z+column*n,scratch+10+column*stride+5+t,
+                                      width,active,reduce);
+         if(active&&lane%width==0)
+           {
+            entries[tile]=result;
+            weights[column]=(float)result;
+            invalid+=(result==AG_INVALID);
+           }
+         const float bad=active&&result!=AG_OK&&result!=AG_INVALID?(float)tile:(float)columns;
+         const int first=(int)AGPoolReduce(bad,reduce,2);
+         if(first<columns)
+           {
+            status=entries[first];
+            __global const float *failed=values+(size_t)(base+first)*2*w+offset;
+            AQRefreshFailure(work,2,status,base+first,offset,n,failed,failed+w);
+           }
         }
-      if(status==AG_INVALID)status=AG_TECHNICAL;
+
+      // Compact the tentative bank and normalized columns together before fitting.
+      if(status==AG_OK&&AGPoolReduce((float)invalid,reduce,0)>0)
+        {
+         barrier(CLK_GLOBAL_MEM_FENCE);
+         p=0;
+         for(int column=0;column<count;column++)
+           {
+            __global float *record=scratch+10+column*stride;
+            if(weights[column]==AG_INVALID)
+              {
+               if(p==column)
+                 {
+                  __global const float *failed=values+(size_t)column*2*w+offset;
+                  AQRefreshFailure(work,2,AG_INVALID,column,offset,n,failed,failed+w);
+                  if(lane==0)
+                     AGPoolCopyValues(record+1,work+4,4);
+                 }
+               continue;
+              }
+            if(p!=column)
+              {
+               AGPoolCopyGroup(record,scratch+10+p*stride,stride);
+               AGPoolCopyGroup(z+column*n,z+p*n,n);
+              }
+            p++;
+           }
+        }
      }
    else
      {
@@ -361,7 +421,11 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
         }
      }
    if(status==AG_OK&&p>0)
+     {
       status=AQRidge(z,y,n,p,-1,cfg,matrix,weights,raw,valid,normalized,stats,metric,reduce);
+      if(mode!=1)
+         AQRefreshFailure(work,3,status,-1,offset,0,raw,valid);
+     }
    if(status==AG_OK&&p==cap)
      {
        int selected=-1;
@@ -426,7 +490,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    AGPoolCopyGroup(scratch,banks,size);
    if(lane==0)
      {
-      fit[0]=p>0?metric[1]:0;fit[1]=p>0?metric[2]:0;fit[2]=(mode==1);
+      fit[0]=p>0?metric[1]:0;fit[1]=p>0?metric[2]:0;fit[2]=(mode==1||p!=count);
       control[0]=AG_OK;control[6]=p;
       if(mode==1)
         {

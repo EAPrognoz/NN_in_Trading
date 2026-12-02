@@ -628,7 +628,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
       if(m>AccountInfoDouble(ACCOUNT_MARGIN_FREE))
         {
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
-         PrintFormat("AlphaGen margin rejected volume=%.8f required=%.2f free=%.2f",
+         PrintFormat("AlphaQCM margin rejected volume=%.8f required=%.2f free=%.2f",
                      delta,m,AccountInfoDouble(ACCOUNT_MARGIN_FREE));
 #endif
          a.invalid=true;
