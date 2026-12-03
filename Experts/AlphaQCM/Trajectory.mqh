@@ -78,7 +78,7 @@
 //| Input parameters                                                 |
 //+------------------------------------------------------------------+
 input ENUM_TIMEFRAMES TimeFrame=PERIOD_H1;
-input string          ModelFile="AlphaQCM\\AlphaQCM.nn";
+input string          ModelFile="AlphaQCM.nnw";
 input ulong           Seed=0;
 input bool            SelectiveOpenCL=true;
 #ifdef ALPHAGEN_STUDY
