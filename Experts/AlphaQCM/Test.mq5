@@ -11,6 +11,7 @@
 input bool OpenCLWriteTrace=false;
 #define ALPHAGEN_TRACE_WRITES OpenCLWriteTrace
 #include "Trajectory.mqh"
+#ifndef AQCM_ANALYTIC_PROFILE
 //+------------------------------------------------------------------+
 //| Global variables                                                 |
 //+------------------------------------------------------------------+
@@ -62,3 +63,4 @@ void OnDeinit(const int reason)
    Print("AlphaQCM Test unloaded, finalized=",App.Finalized);
   }
 //+------------------------------------------------------------------+
+#endif

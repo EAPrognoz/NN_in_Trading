@@ -154,4 +154,52 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL *previous) override;
    virtual bool updateInputWeights(CNeuronBaseOCL *previous) override;
   };
+
+#ifdef AQCM_ANALYTIC_PROFILE
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_FEATURE_SOURCE - Select the raw observation source     |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_FEATURE_SOURCE
+  {
+   AQCM_FEATURE_OPEN,
+   AQCM_FEATURE_HIGH,
+   AQCM_FEATURE_LOW,
+   AQCM_FEATURE_CLOSE,
+   AQCM_FEATURE_VOLUME,
+   AQCM_FEATURE_INDICATOR,
+   AQCM_FEATURE_CSV
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileFeature - Describe one feature in channel order      |
+//+------------------------------------------------------------------+
+struct SAQCMProfileFeature
+  {
+   string                   name;
+   ENUM_AQCM_FEATURE_SOURCE source;
+   string                   symbol;
+   ENUM_TIMEFRAMES          timeframe;
+   string                   location;
+   int                      buffer;
+   int                      max_age_seconds;
+   string                   units;
+  };
+
+enum ENUM_AQCM_PROFILE_TARGET
+  {
+   AQCM_TARGET_RETURN,
+   AQCM_TARGET_POSITIVE
+  };
+
+struct SAQCMProfileTarget
+  {
+   string                   name;
+   int                      feature;
+   int                      horizon;
+   ENUM_AQCM_PROFILE_TARGET kind;
+  };
+
+#endif
+
 #endif

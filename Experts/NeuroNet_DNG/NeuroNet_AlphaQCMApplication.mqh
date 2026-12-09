@@ -6,6 +6,1438 @@
 #ifndef NEURONET_ALPHAQCM_APPLICATION_MQH
 #define NEURONET_ALPHAQCM_APPLICATION_MQH
 
+#ifdef AQCM_ANALYTIC_PROFILE
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileObservation - Keep the event and publication times   |
+//+------------------------------------------------------------------+
+struct SAQCMProfileObservation
+  {
+   datetime       observed;
+   datetime       available;
+   float          value;
+  };
+
+//+------------------------------------------------------------------+
+//| UAQCMProfileFloat - Serialize a value by its binary32 bits       |
+//+------------------------------------------------------------------+
+union UAQCMProfileFloat
+  {
+   float          value;
+   uint           bits;
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileSeries - Own the resources for one feature           |
+//+------------------------------------------------------------------+
+struct SAQCMProfileSeries
+  {
+   SAQCMProfileFeature      feature;
+   int                      indicator;
+   SAQCMProfileObservation observations[];
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Read observations at closed-bar cutoffs   |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileData
+  {
+private:
+   SAQCMProfileSeries m_series[];
+   string             m_clock_symbol;
+   ENUM_TIMEFRAMES    m_clock_period;
+   int                m_window;
+   string             m_error;
+   string             m_identity;
+   datetime           m_clock_opens[];
+   datetime           m_cutoffs[];
+   float              m_values[];
+   datetime           m_cached_cutoffs[];
+   float              m_cached_values[];
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Start with no configured features         |
+//+------------------------------------------------------------------+
+                     CAlphaQCMProfileData():m_window(0) {}
+                    ~CAlphaQCMProfileData() { Clear(); }
+   bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
+                               const ENUM_TIMEFRAMES clock_period,const int window);
+//--- 1 = valid, 0 = missing/stale, -1 = technical or invalid value.
+//--- Window output is channel-major, oldest first. Value uses its cutoff directly.
+   int               Window(const datetime boundary,float &out[]);
+   int               Value(const int feature,const datetime boundary,float &out);
+   int               ClockValue(const int feature,const datetime boundary,float &out);
+   datetime          LastCutoff() const;
+   string            Error() const { return(m_error); }
+   string            Identity() const { return(m_identity); }
+   string            CsvIdentity(const datetime cutoff);
+
+private:
+   void              Clear();
+   bool              Setup(SAQCMProfileSeries &series);
+   bool              LoadCsv(SAQCMProfileSeries &series);
+   int               ReadClock(const datetime boundary,const int required,int &closed);
+   int               ClockCutoffs(const datetime boundary);
+   int               Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   static int        Published(const SAQCMProfileSeries &series,const datetime cutoff);
+   static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
+   bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
+   int               HistoryStatus(const string source,const int error);
+   int               Fail(const string message) { m_error=message; return(-1); }
+   int               Missing(const string message) { m_error=message; return(0); }
+   static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
+   static bool       ParseTimestamp(const string text,datetime &value);
+   static bool       ParseValue(const string text,float &value);
+   static string     CsvLine(const uchar &bytes[],int &position);
+   static int        ReadDigits(const string text,int &position);
+   static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
+  };
+
+//+------------------------------------------------------------------+
+//| Clear - Release indicator handles and cached observations        |
+//+------------------------------------------------------------------+
+void CAlphaQCMProfileData::Clear()
+  {
+   for(int i=0;i<ArraySize(m_series);i++)
+      if(m_series[i].indicator!=INVALID_HANDLE)
+         IndicatorRelease(m_series[i].indicator);
+   ArrayFree(m_series);
+   ArrayFree(m_clock_opens);
+   ArrayFree(m_cutoffs);
+   ArrayFree(m_values);
+   ArrayFree(m_cached_cutoffs);
+   ArrayFree(m_cached_values);
+   m_window=0;
+   m_identity="";
+  }
+
+//+------------------------------------------------------------------+
+//| Configure - Prepare the ordered features and decision clock      |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
+                                    const ENUM_TIMEFRAMES clock_period,const int window)
+  {
+   Clear();
+   m_error="";
+   const int count=ArraySize(features);
+   if(count<=0||window<=0||window>=INT_MAX/count||clock_symbol==""||
+      clock_period==PERIOD_CURRENT||PeriodSeconds(clock_period)<=0)
+     {
+      m_error="Invalid AlphaQCM profile geometry or clock";
+      ReturnFalseEx(m_error)
+     }
+   ResetLastError();
+   if(!SymbolSelect(clock_symbol,true))
+     {
+      m_error=StringFormat("Cannot select AlphaQCM clock symbol %s, error %d",clock_symbol,GetLastError());
+      ReturnFalseEx(m_error)
+     }
+   if(ArrayResize(m_series,count)!=count)
+     {
+      m_error="Cannot allocate AlphaQCM profile features";
+      ReturnFalseEx(m_error)
+     }
+   for(int i=0;i<count;i++)
+      m_series[i].indicator=INVALID_HANDLE;
+   string identity="AQCMProfileData/1|"+IdentityField(clock_symbol)+
+                   StringFormat("|%d|%d|%d",clock_period,window,count);
+   for(int i=0;i<count;i++)
+     {
+      m_series[i].feature=features[i];
+      for(int prior=0;prior<i;prior++)
+         if(features[prior].name==features[i].name)
+           {
+            m_error="Duplicate AlphaQCM feature name: "+features[i].name;
+            Clear();
+            ReturnFalseEx(m_error)
+           }
+      if(!Setup(m_series[i]))
+        {
+         Clear();
+         ReturnFalseEx(m_error)
+        }
+      identity+="|"+IdentityField(features[i].name)+"|"+IdentityField(features[i].symbol)+"|"+
+                IdentityField(features[i].location)+"|"+IdentityField(features[i].units)+
+                StringFormat("|%d|%d|%d|%d",features[i].source,features[i].timeframe,features[i].buffer,
+                             features[i].max_age_seconds);
+     }
+   m_clock_symbol=clock_symbol;
+   m_clock_period=clock_period;
+   m_window=window;
+   m_identity=identity;
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Setup - Validate and open a feature's source                     |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::Setup(SAQCMProfileSeries &series)
+  {
+   const SAQCMProfileFeature feature=series.feature;
+   if(feature.name==""||feature.source<AQCM_FEATURE_OPEN||feature.source>AQCM_FEATURE_CSV||
+      feature.max_age_seconds<0)
+     {
+      m_error="Invalid AlphaQCM feature declaration: "+feature.name;
+      ReturnFalseEx(m_error)
+     }
+   if(feature.source==AQCM_FEATURE_CSV)
+      return(LoadCsv(series));
+   ResetLastError();
+   if(feature.symbol==""||feature.timeframe==PERIOD_CURRENT||PeriodSeconds(feature.timeframe)<=0||
+      !SymbolSelect(feature.symbol,true))
+     {
+      m_error=StringFormat("Invalid source symbol or period for %s, error %d",feature.name,GetLastError());
+      ReturnFalseEx(m_error)
+     }
+   if(feature.source==AQCM_FEATURE_INDICATOR)
+     {
+      if(feature.location==""||feature.buffer<0)
+        {
+         m_error="Invalid custom indicator name or buffer for "+feature.name;
+         ReturnFalseEx(m_error)
+        }
+      // The configured default-input buffer must be causal and stable after bar close.
+      // Strategy Tester deployments with a dynamic name must declare tester_indicator.
+      ResetLastError();
+      series.indicator=iCustom(feature.symbol,feature.timeframe,feature.location);
+      if(series.indicator==INVALID_HANDLE)
+        {
+         m_error=StringFormat("Cannot load custom indicator %s for %s, error %d",
+                              feature.location,feature.name,GetLastError());
+         ReturnFalseEx(m_error)
+        }
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| LoadCsv - Snapshot a strict observation/publication CSV          |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::LoadCsv(SAQCMProfileSeries &series)
+  {
+//--- UTF-8 FILE_COMMON with header observation,availability,value and no quoting.
+//--- Times are broker-clock YYYY.MM.DD HH:MM:SS or integer datetime seconds.
+//--- Both timestamp columns increase strictly and availability is at or after observation.
+   const string location=series.feature.location;
+   uchar bytes[];
+   ResetLastError();
+   const long size=FileLoad(location,bytes,FILE_COMMON);
+   if(size<0)
+     {
+      m_error=StringFormat("Cannot read AlphaQCM CSV %s, error %d",location,GetLastError());
+      ReturnFalseEx(m_error)
+     }
+   int position=(size>=3&&bytes[0]==0xEF&&bytes[1]==0xBB&&bytes[2]==0xBF)?3:0;
+   if(CsvLine(bytes,position)!="observation,availability,value")
+     {
+      m_error="Invalid AlphaQCM CSV header in "+location;
+      ReturnFalseEx(m_error)
+     }
+   int count=0;
+   datetime previous_observed=0;
+   datetime previous_available=0;
+   string columns[];
+   while(position<size)
+     {
+      const string line=CsvLine(bytes,position);
+      SAQCMProfileObservation row;
+      if(StringSplit(line,',',columns)!=3||!ParseTimestamp(columns[0],row.observed)||
+         !ParseTimestamp(columns[1],row.available)||!ParseValue(columns[2],row.value)||
+         row.observed<=previous_observed||row.available<=previous_available||row.available<row.observed)
+        {
+         m_error=StringFormat("Invalid AlphaQCM CSV row %d in %s",count+2,location);
+         ReturnFalseEx(m_error)
+        }
+      if(ArrayResize(series.observations,count+1,1024)!=count+1)
+        {
+         m_error="Cannot allocate AlphaQCM CSV observations for "+location;
+         ReturnFalseEx(m_error)
+        }
+      series.observations[count++]=row;
+      previous_observed=row.observed;
+      previous_available=row.available;
+     }
+   if(count==0)
+     {
+      m_error="No AlphaQCM CSV observations in "+location;
+      ReturnFalseEx(m_error)
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| CsvLine - Read LF or CRLF without accepting embedded nulls       |
+//+------------------------------------------------------------------+
+string CAlphaQCMProfileData::CsvLine(const uchar &bytes[],int &position)
+  {
+   const int start=position;
+   const int size=ArraySize(bytes);
+   bool valid=true;
+   while(position<size&&bytes[position]!='\n')
+     {
+      valid=(valid&&bytes[position]!=0);
+      position++;
+     }
+   int end=position;
+   if(position<size)
+      position++;
+   if(end>start&&bytes[end-1]=='\r')
+      end--;
+   return(valid&&end>start?CharArrayToString(bytes,start,end-start,CP_UTF8):"");
+  }
+
+//+------------------------------------------------------------------+
+//| ReadDigits - Consume ASCII decimal digits                        |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ReadDigits(const string text,int &position)
+  {
+   const int start=position;
+   for(;position<StringLen(text);position++)
+     {
+      const ushort character=StringGetCharacter(text,position);
+      if(character<'0'||character>'9')
+         break;
+     }
+   return(position-start);
+  }
+
+//+------------------------------------------------------------------+
+//| ParseTimestamp - Reject normalized or partial timestamp strings  |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::ParseTimestamp(const string text,datetime &value)
+  {
+   const int length=StringLen(text);
+   if(length<=0)
+      return(false);
+   int position=0;
+   if(ReadDigits(text,position)==length)
+     {
+      if(length>12)
+         return(false);
+      value=(datetime)StringToInteger(text);
+      return(value>0&&value<=D'3000.12.31 23:59:59');
+     }
+   if(length!=19)
+      return(false);
+   value=StringToTime(text);
+   return(value>0&&TimeToString(value,TIME_DATE|TIME_SECONDS)==text);
+  }
+
+//+------------------------------------------------------------------+
+//| ParseValue - Validate a finite decimal that fits a float         |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::ParseValue(const string text,float &value)
+  {
+   const int length=StringLen(text);
+   if(length<=0)
+      return(false);
+   int position=0;
+   ushort character=StringGetCharacter(text,position);
+   if(character=='+'||character=='-')
+      position++;
+   int digits=ReadDigits(text,position);
+   if(position<length&&StringGetCharacter(text,position)=='.')
+     {
+      position++;
+      digits+=ReadDigits(text,position);
+     }
+   if(digits==0)
+      return(false);
+   if(position<length)
+     {
+      character=StringGetCharacter(text,position++);
+      if((character!='e'&&character!='E')||position>=length)
+         return(false);
+      character=StringGetCharacter(text,position);
+      if(character=='+'||character=='-')
+         position++;
+      if(ReadDigits(text,position)==0||position!=length)
+         return(false);
+     }
+   const double parsed=StringToDouble(text);
+   if(!MathIsValidNumber(parsed)||MathAbs(parsed)>FLT_MAX)
+      return(false);
+   value=(float)parsed;
+   return(MathIsValidNumber(value));
+  }
+
+//+------------------------------------------------------------------+
+//| CloseTime - Find when a native observation becomes available     |
+//+------------------------------------------------------------------+
+datetime CAlphaQCMProfileData::CloseTime(const datetime open,const ENUM_TIMEFRAMES period)
+  {
+   if(open<=0)
+      return(0);
+   if(period!=PERIOD_MN1)
+      return(open+PeriodSeconds(period));
+   MqlDateTime date;
+   if(!TimeToStruct(open,date))
+      return(0);
+   date.day=1;
+   date.hour=0;
+   date.min=0;
+   date.sec=0;
+   if(++date.mon>12)
+     {
+      date.mon=1;
+      date.year++;
+     }
+   return(StructToTime(date));
+  }
+
+//+------------------------------------------------------------------+
+//| HistoryStatus - Distinguish absent observations and API errors   |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::HistoryStatus(const string source,const int error)
+  {
+   if(error==0||error==ERR_HISTORY_NOT_FOUND||error==ERR_INDICATOR_DATA_NOT_FOUND)
+      return(Missing("Missing AlphaQCM observations for "+source));
+   return(Fail(StringFormat("Cannot read AlphaQCM history for %s, error %d",source,error)));
+  }
+
+//+------------------------------------------------------------------+
+//| ReadClock - Copy the needed closed clock bars at a boundary      |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ReadClock(const datetime boundary,const int required,int &closed)
+  {
+   const datetime end=boundary-1;
+   ResetLastError();
+   const int copied=CopyTime(m_clock_symbol,m_clock_period,end,required+1,m_clock_opens);
+   const int error=GetLastError();
+   if(copied<required)
+      return(HistoryStatus(m_clock_symbol,error));
+   closed=copied;
+   if(CloseTime(m_clock_opens[closed-1],m_clock_period)>boundary)
+      closed--;
+   if(closed<required)
+      return(Missing("Insufficient closed bars on the AlphaQCM clock"));
+   return(1);
+  }
+
+//+------------------------------------------------------------------+
+//| ClockCutoffs - Record closed clock bars in chronological order   |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ClockCutoffs(const datetime boundary)
+  {
+   int closed=0;
+   const int status=ReadClock(boundary,m_window,closed);
+   if(status!=1)
+      return(status);
+   if(ArrayResize(m_cutoffs,m_window)!=m_window)
+      return(Fail("Cannot allocate AlphaQCM clock cutoffs"));
+   for(int i=0;i<m_window;i++)
+     {
+      const datetime close=CloseTime(m_clock_opens[closed-m_window+i],m_clock_period);
+      if(close<=0||close>boundary||(i>0&&close<=m_cutoffs[i-1]))
+         return(Fail("Invalid ordering in AlphaQCM clock history"));
+      m_cutoffs[i]=close;
+     }
+   return(1);
+  }
+
+//+------------------------------------------------------------------+
+//| Window - Build a transactional channel-major market window       |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::Window(const datetime boundary,float &out[])
+  {
+   m_error="";
+   if(m_window<=0||boundary<=0||ArrayGetAsSeries(out))
+      return(Fail("Invalid AlphaQCM window or decision boundary"));
+   const int status=ClockCutoffs(boundary);
+   if(status!=1)
+      return(status);
+   const int channels=ArraySize(m_series);
+   const int count=channels*m_window;
+   if(ArrayResize(m_values,count)!=count)
+      return(Fail("Cannot allocate AlphaQCM market window"));
+   const int cached=ArraySize(m_cached_cutoffs);
+   int previous=0;
+   for(int i=0;i<m_window;i++)
+     {
+      const datetime cutoff=m_cutoffs[i];
+      while(previous<cached&&m_cached_cutoffs[previous]<cutoff)
+         previous++;
+      const bool reused=(previous<cached&&m_cached_cutoffs[previous]==cutoff);
+      for(int channel=0;channel<channels;channel++)
+        {
+         const int offset=channel*m_window;
+         if(reused)
+            m_values[offset+i]=m_cached_values[offset+previous];
+         else
+           {
+            const int read=Read(m_series[channel],cutoff,m_values[offset+i]);
+            if(read!=1)
+               return(read);
+           }
+        }
+     }
+   if(ArrayResize(out,count)!=count||ArraySize(out)!=count||ArrayCopy(out,m_values,0,0,count)!=count)
+      return(Fail("Cannot publish AlphaQCM market window"));
+   ArraySwap(m_cached_cutoffs,m_cutoffs);
+   ArraySwap(m_cached_values,m_values);
+   return(1);
+  }
+
+//+------------------------------------------------------------------+
+//| LastCutoff - Return the newest slot of the last valid window     |
+//+------------------------------------------------------------------+
+datetime CAlphaQCMProfileData::LastCutoff() const
+  {
+   const int count=ArraySize(m_cached_cutoffs);
+   return(count>0?m_cached_cutoffs[count-1]:0);
+  }
+
+//+------------------------------------------------------------------+
+//| CsvIdentity - Fingerprint data published by a saved boundary     |
+//+------------------------------------------------------------------+
+string CAlphaQCMProfileData::CsvIdentity(const datetime cutoff)
+  {
+   m_error="";
+   if(m_window<=0||cutoff<0)
+     {
+      m_error="Invalid AlphaQCM CSV identity boundary";
+      return("");
+     }
+   string identity="AQCMCsv/1";
+   for(int i=0;i<ArraySize(m_series);i++)
+     {
+      if(m_series[i].feature.source!=AQCM_FEATURE_CSV)
+         continue;
+      const int count=Published(m_series[i],cutoff);
+      const string digest=CsvDigest(m_series[i],count);
+      if(digest=="")
+        {
+         m_error="Cannot fingerprint AlphaQCM CSV observations for "+m_series[i].feature.name;
+         return("");
+        }
+      identity+=StringFormat("|%d|%d|%s",i,count,digest);
+     }
+   return(identity);
+  }
+
+//+------------------------------------------------------------------+
+//| Value - Read one feature at the requested cutoff                 |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::Value(const int feature,const datetime boundary,float &out)
+  {
+   m_error="";
+   if(m_window<=0||feature<0||feature>=ArraySize(m_series)||boundary<=0)
+      return(Fail("Invalid AlphaQCM feature index or observation cutoff"));
+   return(Read(m_series[feature],boundary,out));
+  }
+
+//+------------------------------------------------------------------+
+//| ClockValue - Read a feature at the newest closed clock slot      |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ClockValue(const int feature,const datetime boundary,float &out)
+  {
+   m_error="";
+   if(m_window<=0||feature<0||feature>=ArraySize(m_series)||boundary<=0)
+      return(Fail("Invalid AlphaQCM feature index or clock boundary"));
+   int closed=0;
+   const int status=ReadClock(boundary,1,closed);
+   if(status!=1)
+      return(status);
+   const datetime cutoff=CloseTime(m_clock_opens[closed-1],m_clock_period);
+   if(cutoff<=0||cutoff>boundary)
+      return(Fail("Invalid cutoff in AlphaQCM clock history"));
+   return(Read(m_series[feature],cutoff,out));
+  }
+
+//+------------------------------------------------------------------+
+//| Read - Dispatch the causal lookup for the configured source      |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out)
+  {
+   if(series.feature.source==AQCM_FEATURE_CSV)
+      return(ReadCsv(series,cutoff,out));
+   return(ReadNative(series,cutoff,out));
+  }
+
+//+------------------------------------------------------------------+
+//| Fresh - Test an observation against the profile's age bound      |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileData::Fresh(const SAQCMProfileFeature &feature,const datetime observed,
+                                const datetime cutoff) const
+  {
+   return(observed<=cutoff&&cutoff-observed<=feature.max_age_seconds);
+  }
+
+//+------------------------------------------------------------------+
+//| ReadCsv - Select the most recent published and fresh observation |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out)
+  {
+   const int count=Published(series,cutoff);
+   if(count==0)
+      return(Missing("No published AlphaQCM CSV observation for "+series.feature.name));
+   if(!Fresh(series.feature,series.observations[count-1].observed,cutoff))
+      return(Missing("Stale AlphaQCM CSV observation for "+series.feature.name));
+   out=series.observations[count-1].value;
+   return(1);
+  }
+
+//+------------------------------------------------------------------+
+//| Published - Count observations available at an inclusive cutoff  |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::Published(const SAQCMProfileSeries &series,const datetime cutoff)
+  {
+   int first=0;
+   int end=ArraySize(series.observations);
+   while(first<end)
+     {
+      const int middle=first+(end-first)/2;
+      if(series.observations[middle].available<=cutoff)
+         first=middle+1;
+      else
+         end=middle;
+     }
+   return(first);
+  }
+
+//+------------------------------------------------------------------+
+//| CsvDigest - Hash canonical observation timestamps and values     |
+//+------------------------------------------------------------------+
+string CAlphaQCMProfileData::CsvDigest(const SAQCMProfileSeries &series,const int count)
+  {
+   const int row_size=2*sizeof(datetime)+sizeof(float);
+   if(count>(INT_MAX-1)/row_size)
+      return("");
+   const int size=1+count*row_size;
+   uchar bytes[];
+   if(ArrayResize(bytes,size)!=size)
+      return("");
+   bytes[0]=1;
+   int position=1;
+   for(int i=0;i<count;i++)
+     {
+      const ulong observed=(ulong)series.observations[i].observed;
+      const ulong available=(ulong)series.observations[i].available;
+      UAQCMProfileFloat value;
+      value.value=series.observations[i].value;
+      for(int byte=0;byte<sizeof(datetime);byte++)
+         bytes[position++]=(uchar)(observed>>(8*byte));
+      for(int byte=0;byte<sizeof(datetime);byte++)
+         bytes[position++]=(uchar)(available>>(8*byte));
+      for(int byte=0;byte<sizeof(float);byte++)
+         bytes[position++]=(uchar)(value.bits>>(8*byte));
+     }
+   uchar key[];
+   uchar digest[];
+   if(CryptEncode(CRYPT_HASH_SHA256,bytes,key,digest)!=32)
+      return("");
+   string hex="";
+   for(int i=0;i<ArraySize(digest);i++)
+      hex+=StringFormat("%02x",digest[i]);
+   return(hex);
+  }
+
+//+------------------------------------------------------------------+
+//| ReadNative - Read a completed bar or its exact indicator slot    |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileData::ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out)
+  {
+   const SAQCMProfileFeature feature=series.feature;
+   MqlRates rates[2];
+   const datetime end=cutoff-1;
+   ResetLastError();
+   const int copied=CopyRates(feature.symbol,feature.timeframe,end,2,rates);
+   const int error=GetLastError();
+   if(copied<=0)
+      return(HistoryStatus(feature.name,error));
+   int index=copied-1;
+   datetime closed=CloseTime(rates[index].time,feature.timeframe);
+   if(closed>cutoff&&index>0)
+     {
+      index--;
+      closed=CloseTime(rates[index].time,feature.timeframe);
+     }
+   if(closed<=0)
+      return(Fail("Invalid AlphaQCM native timestamp for "+feature.name));
+   if(!Fresh(feature,closed,cutoff))
+      return(Missing("No fresh closed AlphaQCM observation for "+feature.name));
+
+   double value=0;
+   switch(feature.source)
+     {
+      case AQCM_FEATURE_OPEN:
+         value=rates[index].open;
+         break;
+      case AQCM_FEATURE_HIGH:
+         value=rates[index].high;
+         break;
+      case AQCM_FEATURE_LOW:
+         value=rates[index].low;
+         break;
+      case AQCM_FEATURE_CLOSE:
+         value=rates[index].close;
+         break;
+      case AQCM_FEATURE_VOLUME:
+         value=(double)rates[index].tick_volume;
+         break;
+      case AQCM_FEATURE_INDICATOR:
+        {
+         double buffer[1];
+         const datetime open=rates[index].time;
+         ResetLastError();
+         if(CopyBuffer(series.indicator,feature.buffer,open,open,buffer)!=1)
+            return(HistoryStatus(feature.name,GetLastError()));
+         value=buffer[0];
+         if(value==EMPTY_VALUE)
+            return(Missing("Empty AlphaQCM indicator value for "+feature.name));
+         break;
+        }
+      default:
+         return(Fail("Unsupported AlphaQCM native source for "+feature.name));
+     }
+   if(!MathIsValidNumber(value)||MathAbs(value)>FLT_MAX)
+      return(Fail("Non-finite or out-of-range AlphaQCM value for "+feature.name));
+   out=(float)value;
+   return(1);
+  }
+
+#define AQCM_ANALYSIS_FORMAT 0x41515003
+#define AQCM_ANALYSIS_INFERENCE_FORMAT 0x41515002
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileApplication - Run the analytical advisor         |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileApplication
+  {
+private:
+   CAlphaQCMProfileData    m_data;
+   CAlphaQCMProfileSearch  m_search;
+   CAlphaQCMProfileLearner m_learner;
+   CAlphaQCMProfileHeads   m_heads;
+   string                  m_fields[];
+   int                     m_inference_fields;
+   datetime                m_schedule[];
+   datetime                m_last;
+   datetime                m_pool_boundary;
+   datetime                m_first;
+   datetime                m_until;
+   int                     m_next;
+   int                     m_schedule_attempts;
+   int                     m_horizon;
+   int                     m_inputs;
+   int                     m_outputs;
+   int                     m_report;
+   bool                    m_failed;
+   bool                    m_done;
+   bool                    m_study;
+
+public:
+                      CAlphaQCMProfileApplication(void);
+                     ~CAlphaQCMProfileApplication(void);
+   int                Init(const bool study);
+   void               OfflineStep(void);
+   void               Test(void);
+
+private:
+   bool               Fail(const string message);
+   bool               Describe(void);
+   void               Field(const string name,const string value);
+   bool               ConfigureModel(CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
+                                     CAlphaQCMProfileLearner &learner);
+   bool               Input(const float &window[],float &model_input[]);
+   bool               Fit(const datetime boundary,const float &window[]);
+   bool               Sample(const datetime boundary);
+   void               PredictBoundary(const datetime boundary);
+   bool               CheckProfile(const int handle,const bool prior_allowed,bool &prior);
+   bool               ReadState(const int handle,CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
+                                CAlphaQCMProfileLearner &learner,const bool restore,const bool prior,
+                                datetime &last,datetime &pool_boundary);
+   bool               WriteState(const int handle);
+   bool               Save(void);
+   bool               Load(void);
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileApplication - Initialize the analytical advisor  |
+//+------------------------------------------------------------------+
+CAlphaQCMProfileApplication::CAlphaQCMProfileApplication(void) :
+   m_inference_fields(0),m_last(0),m_pool_boundary(0),m_first(0),m_until(0),m_next(0),m_schedule_attempts(0),
+   m_horizon(0),m_inputs(0),m_outputs(0),m_report(INVALID_HANDLE),m_failed(false),m_done(false),m_study(false)
+  {
+  }
+
+//+------------------------------------------------------------------+
+//| ~CAlphaQCMProfileApplication - Close the analysis report         |
+//+------------------------------------------------------------------+
+CAlphaQCMProfileApplication::~CAlphaQCMProfileApplication(void)
+  {
+   if(m_report!=INVALID_HANDLE)
+      FileClose(m_report);
+  }
+
+//+------------------------------------------------------------------+
+//| Fail - Record a controlled analytical failure                    |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Fail(const string message)
+  {
+   m_failed=true;
+   Print("AlphaQCM profile ",AQCMProfileName," TECHNICAL_ERROR ",message);
+   ReturnFalse
+  }
+
+//+------------------------------------------------------------------+
+//| Field - Record one ordered profile field                         |
+//+------------------------------------------------------------------+
+void CAlphaQCMProfileApplication::Field(const string name,const string value)
+  {
+   int index=ArraySize(m_fields);
+   if(ArrayResize(m_fields,index+1,64)==index+1)
+      m_fields[index]=name+"="+value;
+   else
+      m_failed=true;
+  }
+
+//+------------------------------------------------------------------+
+//| Describe - Validate and serialize the configured profile         |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Describe(void)
+  {
+   int channels=ArraySize(AQCMProfileFeatures);
+   if(StringLen(AQCMProfileName)==0||StringLen(AQCMProfileDataVersion)==0)
+      return(Fail("profile.name and data.version are required"));
+   if(channels<1||AQCMProfileWindow<2||AQCMProfileWindow>4096)
+      return(Fail("features/window: expected at least one feature and a window of 2..4096"));
+   if(AQCMProfileSearchFeature<0||AQCMProfileSearchFeature>=channels ||
+      AQCMProfileSearchHorizon<1||AQCMProfileSearchHorizon>=AQCMProfileWindow)
+      return(Fail("search.feature or search.horizon is outside the profile"));
+   if(ArraySize(AQCMProfileOutputs)<1||ArraySize(AQCMProfileTargets)<1)
+      return(Fail("outputs and targets must be declared"));
+   Field("profile.name",AQCMProfileName);
+   Field("data.version",AQCMProfileDataVersion);
+   Field("data.clock",AQCMProfileClock);
+   Field("data.period",IntegerToString(AQCMProfilePeriod));
+   Field("data.window",IntegerToString(AQCMProfileWindow));
+   for(int i=0;i<channels;i++)
+     {
+      string key=StringFormat("feature[%d].",i);
+      Field(key+"name",AQCMProfileFeatures[i].name);
+      Field(key+"source",IntegerToString(AQCMProfileFeatures[i].source));
+      Field(key+"symbol",AQCMProfileFeatures[i].symbol);
+      Field(key+"period",IntegerToString(AQCMProfileFeatures[i].timeframe));
+      Field(key+"location",AQCMProfileFeatures[i].location);
+      Field(key+"buffer",IntegerToString(AQCMProfileFeatures[i].buffer));
+      Field(key+"max_age_seconds",IntegerToString(AQCMProfileFeatures[i].max_age_seconds));
+      Field(key+"units",AQCMProfileFeatures[i].units);
+     }
+   Field("search.feature",IntegerToString(AQCMProfileSearchFeature));
+   Field("search.horizon",IntegerToString(AQCMProfileSearchHorizon));
+   Field("search.budget",IntegerToString(AQCMProfileBudget));
+   Field("search.max_tokens",IntegerToString(AQCMProfileMaxTokens));
+   Field("search.pool",IntegerToString(AQCMProfilePool));
+   Field("search.score",IntegerToString(AQCMProfileScore));
+   Field("search.seed",IntegerToString((long)AQCMProfileSeed));
+   for(int i=0;i<ArraySize(AQCMProfileOperators);i++)
+      Field(StringFormat("operator[%d]",i),IntegerToString(AQCMProfileOperators[i]));
+   for(int i=0;i<ArraySize(AQCMProfileHidden);i++)
+      Field(StringFormat("hidden[%d]",i),IntegerToString(AQCMProfileHidden[i]));
+   for(int i=0;i<ArraySize(AQCMProfileOutputs);i++)
+     {
+      string key=StringFormat("head[%d].",i);
+      Field(key+"name",AQCMProfileOutputs[i].name);
+      Field(key+"loss",IntegerToString(AQCMProfileOutputs[i].loss));
+      Field(key+"weight",DoubleToString(AQCMProfileOutputs[i].weight,16));
+      Field(key+"size",IntegerToString(AQCMProfileOutputs[i].size));
+      if(AQCMProfileOutputs[i].size<1||AQCMProfileOutputs[i].size>256)
+         return(Fail(key+"size must be 1..256"));
+      m_outputs+=AQCMProfileOutputs[i].size;
+     }
+   if(m_outputs!=ArraySize(AQCMProfileTargets))
+      return(Fail("targets: declare one target for each output element"));
+   int target_index=0;
+   for(int h=0;h<ArraySize(AQCMProfileOutputs);h++)
+      for(int j=0;j<AQCMProfileOutputs[h].size;j++,target_index++)
+        {
+         SAQCMProfileTarget target=AQCMProfileTargets[target_index];
+         string key=StringFormat("target[%d].",target_index);
+         if(target.name=="" || target.feature<0||target.feature>=channels ||
+            target.horizon<1||target.horizon>=AQCMProfileWindow ||
+            (target.kind!=AQCM_TARGET_RETURN&&target.kind!=AQCM_TARGET_POSITIVE))
+            return(Fail(key+"invalid name, feature, horizon or kind"));
+         if(AQCMProfileOutputs[h].loss==AQCM_PROFILE_BCE&&target.kind!=AQCM_TARGET_POSITIVE)
+            return(Fail(key+"BCE requires a binary target"));
+         for(int k=0;k<target_index;k++)
+            if(AQCMProfileTargets[k].name==target.name)
+               return(Fail(key+"duplicate name"));
+         m_horizon=MathMax(m_horizon,target.horizon);
+         Field(key+"name",target.name);
+         Field(key+"feature",IntegerToString(target.feature));
+         Field(key+"horizon",IntegerToString(target.horizon));
+         Field(key+"kind",IntegerToString(target.kind));
+        }
+   m_inputs=channels*AQCMProfileWindow+2*AQCMProfilePool;
+   m_inference_fields=ArraySize(m_fields);
+   Field("search.gpu.candidates",IntegerToString(AQCMProfileLearning.candidates));
+   Field("search.gpu.capacity",IntegerToString(AQCMProfileLearning.capacity));
+   Field("search.gpu.batch",IntegerToString(AQCMProfileLearning.batch));
+   Field("search.gpu.quantiles",IntegerToString(AQCMProfileLearning.quantiles));
+   Field("search.gpu.target_quantiles",IntegerToString(AQCMProfileLearning.target_quantiles));
+   Field("search.gpu.embedding",IntegerToString(AQCMProfileLearning.embedding));
+   Field("search.gpu.hidden",IntegerToString(AQCMProfileLearning.hidden));
+   Field("search.gpu.frequencies",IntegerToString(AQCMProfileLearning.frequencies));
+   Field("search.gpu.points",IntegerToString(AQCMProfileLearning.points));
+   Field("search.gpu.sync",IntegerToString(AQCMProfileLearning.sync));
+   Field("search.gpu.epsilon",DoubleToString(AQCMProfileLearning.epsilon,16));
+   Field("search.gpu.bonus",DoubleToString(AQCMProfileLearning.bonus,16));
+   Field("search.gpu.gamma",DoubleToString(AQCMProfileLearning.gamma,16));
+   Field("search.gpu.kappa",DoubleToString(AQCMProfileLearning.kappa,16));
+   Field("search.gpu.position_scale",DoubleToString(AQCMProfileLearning.position_scale,16));
+   return(!m_failed);
+  }
+
+//+------------------------------------------------------------------+
+//| ConfigureModel - Configure the search and output model           |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::ConfigureModel(CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
+                                                  CAlphaQCMProfileLearner &learner)
+  {
+   if(!search.Configure(AQCMProfileOperators,ArraySize(AQCMProfileFeatures),AQCMProfileWindow,
+                        AQCMProfileMaxTokens,AQCMProfileBudget,AQCMProfilePool,
+                        AQCMProfileSearchHorizon,AQCMProfileSeed,AQCMProfileScore))
+      return(Fail("invalid search grammar, budget, pool size or horizon"));
+   int arity[];
+   int lookback[];
+   if(!search.Grammar(arity,lookback)||
+      !learner.Configure(AQCMProfileLearning,AQCMProfileMaxTokens,AQCMProfileWindow,
+                         AQCMProfileBudget,ArraySize(AQCMProfileFeatures),arity,lookback,AQCMProfileSeed))
+      return(Fail("invalid GPU search learning configuration"));
+   if(!heads.Configure(AQCMProfileOutputs,AQCMProfileHidden,m_inputs,AQCMProfileSeed))
+      return(Fail(heads.Error()));
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Init - Initialize the requested analytical mode                  |
+//+------------------------------------------------------------------+
+int CAlphaQCMProfileApplication::Init(const bool study)
+  {
+   m_study=study;
+   if(!Describe())
+      return(INIT_PARAMETERS_INCORRECT);
+   string model_name=ModelFile,report_name=ProfileOutput;
+   StringToLower(model_name);
+   StringToLower(report_name);
+   if(StringLen(model_name)<4||StringSubstr(model_name,StringLen(model_name)-3)!=".nn" ||
+      (!study&&(StringLen(report_name)<5||StringSubstr(report_name,StringLen(report_name)-4)!=".csv")))
+     {
+      Fail("ModelFile requires a .nn extension and ProfileOutput requires a .csv extension");
+      return(INIT_PARAMETERS_INCORRECT);
+     }
+   if(!m_data.Configure(AQCMProfileFeatures,AQCMProfileClock,AQCMProfilePeriod,AQCMProfileWindow))
+     {
+      Fail(m_data.Error());
+      return(INIT_FAILED);
+     }
+   if((!study||ProfileContinue) ? !Load() : !ConfigureModel(m_search,m_heads,m_learner))
+      return(INIT_FAILED);
+   if(study||ProfileTestFrom!=0||ProfileTestUntil!=0)
+     {
+      m_first=(study ? (ProfileContinue ? m_last+1 : ProfileStudyFrom) : ProfileTestFrom);
+      m_until=(study ? ProfileStudyUntil : ProfileTestUntil);
+      datetime now=TimeCurrent();
+      if(!MQLInfoInteger(MQL_TESTER)&&!TerminalInfoInteger(TERMINAL_CONNECTED))
+         now=TimeLocal();
+      if(m_first<=0||m_first>=m_until||m_until>now||(!study&&m_first<=m_last))
+        {
+         Fail(study ? "Study interval must be nonempty and end in available history" :
+                      "offline Test interval must begin after training and end in available history");
+         return(INIT_PARAMETERS_INCORRECT);
+        }
+      if(!EventSetTimer(1))
+        {
+         Fail("could not start the offline profile timer");
+         return(INIT_FAILED);
+        }
+     }
+   if(!study)
+     {
+      m_report=FileOpen(ProfileOutput,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_COMMON,',',CP_UTF8);
+      if(m_report==INVALID_HANDLE ||
+         FileWrite(m_report,"profile","boundary","status","head","target","instrument","value")==0)
+        {
+         Fail("could not write ProfileOutput");
+         return(INIT_FAILED);
+        }
+     }
+   Print("AlphaQCM profile ",AQCMProfileName," READY ",m_data.Identity());
+   return(INIT_SUCCEEDED);
+  }
+
+//+------------------------------------------------------------------+
+//| Input - Build the normalized model input                         |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Input(const float &window[],float &model_input[])
+  {
+   float factors[];
+   bool valid[];
+   if(!m_search.Apply(window,factors,valid))
+      return(Fail("could not apply the fitted formula pool"));
+   if(ArraySize(factors)!=AQCMProfilePool||ArraySize(valid)!=AQCMProfilePool ||
+      ArrayResize(model_input,m_inputs)!=m_inputs)
+      return(Fail("invalid network input shape"));
+   int raw=ArraySize(window);
+   for(int offset=0;offset<raw;offset+=AQCMProfileWindow)
+     {
+      float minimum=window[offset],maximum=minimum;
+      for(int i=1;i<AQCMProfileWindow;i++)
+        {
+         minimum=MathMin(minimum,window[offset+i]);
+         maximum=MathMax(maximum,window[offset+i]);
+        }
+      double span=(double)maximum-minimum;
+      for(int i=0;i<AQCMProfileWindow;i++)
+         model_input[offset+i]=(span>0.0 ? (float)(((double)window[offset+i]-minimum)/span) : 0.0f);
+     }
+   for(int i=0;i<AQCMProfilePool;i++)
+     {
+      model_input[raw+i]=(valid[i] ? (float)MathTanh(factors[i]) : 0.0f);
+      model_input[raw+AQCMProfilePool+i]=(valid[i] ? 1.0f : 0.0f);
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Fit - Search and fit factors on the pinned window                |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Fit(const datetime boundary,const float &window[])
+  {
+   float labels[];
+   bool valid[];
+   int length=AQCMProfileWindow;
+   if(ArrayResize(labels,length)!=length||ArrayResize(valid,length)!=length)
+      return(Fail("could not allocate search labels"));
+   int offset=AQCMProfileSearchFeature*length;
+   for(int i=0;i<length;i++)
+     {
+      valid[i]=false;
+      labels[i]=0.0f;
+      int future=i+AQCMProfileSearchHorizon;
+      if(future>=length||window[offset+i]==0.0f)
+         continue;
+      labels[i]=(float)((double)window[offset+future]/window[offset+i]-1.0);
+      valid[i]=MathIsValidNumber(labels[i]);
+     }
+   if(!m_learner.Start(boundary)||!m_search.Select(window,labels,valid,GetPointer(m_learner)))
+      return(Fail("GPU Replay and Q/IQN search did not publish a fitted pool"));
+   m_pool_boundary=boundary;
+   PrintFormat("AlphaQCM profile %s POOL_READY %s attempts=%d factors=%d replay=%I64u q_iqn_updates=%I64u target_syncs=%I64u",
+               AQCMProfileName,TimeToString(boundary),m_search.Attempts(),m_search.Count(),
+               m_learner.Verified(),m_learner.Updates(),m_learner.Syncs());
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Sample - Train after the required labels are available           |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Sample(const datetime boundary)
+  {
+   float window[];
+   if(m_pool_boundary==0)
+     {
+      int status=m_data.Window(boundary,window);
+      if(status<0)
+         return(Fail(m_data.Error()));
+      if(status==0)
+        {
+         Print("AlphaQCM profile SKIP ",TimeToString(boundary)," ",m_data.Error());
+         return(true);
+        }
+      return(Fit(boundary,window));
+     }
+   // Reconstruct the historical example with the same frozen factors.
+   datetime clock[];
+   int shift=iBarShift(AQCMProfileClock,AQCMProfilePeriod,boundary,true);
+   if(shift<0||CopyTime(AQCMProfileClock,AQCMProfilePeriod,shift,m_horizon+1,clock)!=m_horizon+1)
+      return(Fail("Study decision history is unavailable"));
+   datetime decision=clock[0];
+   if(decision<m_pool_boundary)
+      return(true);
+   int status=m_data.Window(decision,window);
+   if(status<0)
+      return(Fail(m_data.Error()));
+   if(status==0)
+     {
+      Print("AlphaQCM profile SKIP ",TimeToString(decision)," ",m_data.Error());
+      return(true);
+     }
+   float model_input[],target[];
+   bool valid[];
+   if(!Input(window,model_input)||ArrayResize(target,m_outputs)!=m_outputs||ArrayResize(valid,m_outputs)!=m_outputs)
+      return(Fail("could not prepare Study sample"));
+   int present=0;
+   for(int i=0;i<m_outputs;i++)
+     {
+      SAQCMProfileTarget definition=AQCMProfileTargets[i];
+      float first=window[definition.feature*AQCMProfileWindow+AQCMProfileWindow-1];
+      float last=0;
+      int available=m_data.ClockValue(definition.feature,clock[definition.horizon],last);
+      if(available<0)
+         return(Fail(m_data.Error()));
+      valid[i]=(available>0&&first!=0.0f);
+      target[i]=0.0f;
+      if(!valid[i])
+        {
+         Print("AlphaQCM profile LABEL_MISSING ",TimeToString(decision)," ",definition.name);
+         continue;
+        }
+      double change=(double)last/first-1.0;
+      target[i]=(definition.kind==AQCM_TARGET_POSITIVE ? (change>0.0 ? 1.0f : 0.0f) : (float)change);
+      valid[i]=MathIsValidNumber(target[i]);
+      if(valid[i])
+         present++;
+     }
+   if(present==0)
+      return(true);
+   double loss=0.0;
+   if(!m_heads.Train(model_input,target,valid,loss))
+      return(Fail(m_heads.Error()));
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| OfflineStep - Process bounded historical batches                 |
+//+------------------------------------------------------------------+
+void CAlphaQCMProfileApplication::OfflineStep(void)
+  {
+   if(m_until==0)
+      return;
+   if(m_failed||m_done)
+     {
+      EventKillTimer();
+      return;
+     }
+   if(ArraySize(m_schedule)==0 &&
+      CopyTime(AQCMProfileClock,AQCMProfilePeriod,m_first,m_until-1,m_schedule)<=0)
+     {
+      if(++m_schedule_attempts>=10)
+        {
+         Fail("no decision boundaries in the requested offline interval");
+         EventKillTimer();
+        }
+      return;
+     }
+   int stop=MathMin(m_next+4,ArraySize(m_schedule));
+   for(;m_next<stop;m_next++)
+     {
+      datetime boundary=m_schedule[m_next];
+      if(!m_study)
+         PredictBoundary(boundary);
+      else if(Sample(boundary))
+         m_last=boundary;
+      if(m_failed)
+        {
+         EventKillTimer();
+         return;
+        }
+     }
+   if(m_next==ArraySize(m_schedule))
+     {
+      EventKillTimer();
+      m_done=true;
+      if(!m_study)
+        {
+         PrintFormat("AlphaQCM profile %s TEST_COMPLETE through=%s",AQCMProfileName,TimeToString(m_last));
+         return;
+        }
+      if(m_heads.Updates()==0||m_pool_boundary==0)
+        {
+         Fail("Study completed without a valid training sample");
+         return;
+        }
+      if(Save())
+         PrintFormat("AlphaQCM profile %s STUDY_COMPLETE updates=%d through=%s",
+                     AQCMProfileName,m_heads.Updates(),TimeToString(m_last));
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Test - Read the current decision boundary                        |
+//+------------------------------------------------------------------+
+void CAlphaQCMProfileApplication::Test(void)
+  {
+   if(m_failed||m_until!=0)
+      return;
+   PredictBoundary(iTime(AQCMProfileClock,AQCMProfilePeriod,0));
+  }
+
+//+------------------------------------------------------------------+
+//| PredictBoundary - Evaluate and report one decision               |
+//+------------------------------------------------------------------+
+void CAlphaQCMProfileApplication::PredictBoundary(const datetime boundary)
+  {
+   if(boundary<=m_last)
+      return;
+   m_last=boundary;
+   float window[],model_input[],output[];
+   int status=m_data.Window(boundary,window);
+   if(status<=0)
+     {
+      if(status<0)
+         Fail(m_data.Error());
+      else
+        {
+         Print("AlphaQCM profile SKIP ",TimeToString(boundary)," ",m_data.Error());
+         if(FileWrite(m_report,AQCMProfileName,TimeToString(boundary),"SKIP","","","",m_data.Error())==0)
+            Fail("could not write skipped decision");
+        }
+      return;
+     }
+   if(!Input(window,model_input))
+      return;
+   if(!m_heads.Predict(model_input,output)||ArraySize(output)!=m_outputs)
+     {
+      Fail(m_heads.Error());
+      return;
+     }
+   int row=0;
+   for(int i=0;i<ArraySize(AQCMProfileOutputs);i++)
+      for(int j=0;j<AQCMProfileOutputs[i].size;j++,row++)
+        {
+         int channel=AQCMProfileTargets[row].feature;
+         if(FileWrite(m_report,AQCMProfileName,TimeToString(boundary),"VALID",AQCMProfileOutputs[i].name,
+                      AQCMProfileTargets[row].name,AQCMProfileFeatures[channel].symbol,output[row])==0)
+           {
+            Fail("could not write profile result");
+            return;
+           }
+        }
+   FileFlush(m_report);
+  }
+
+//+------------------------------------------------------------------+
+//| WriteState - Write a verified-format profile checkpoint          |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::WriteState(const int handle)
+  {
+   dFileWriteUInt(handle,AQCM_ANALYSIS_FORMAT)
+   dFileWriteUInt(handle,ArraySize(m_fields))
+   for(int i=0;i<ArraySize(m_fields);i++)
+     {
+      const int length=StringLen(m_fields[i]);
+      dFileWriteUInt(handle,length)
+      if(FileWriteString(handle,m_fields[i],length)!=(uint)(length*sizeof(ushort)))
+        {
+         ReturnFalse
+        }
+     }
+   const string identity=m_data.CsvIdentity(m_last);
+   const int length=StringLen(identity);
+   if(length<1||length>65536||FileWriteLong(handle,m_last)!=sizeof(long)||
+      FileWriteLong(handle,m_pool_boundary)!=sizeof(long))
+     {
+      ReturnFalse
+     }
+   dFileWriteUInt(handle,length)
+   if(FileWriteString(handle,identity,length)!=(uint)(length*sizeof(ushort))||
+      !m_search.Save(handle)||!m_heads.Save(handle)||!m_learner.Save(handle))
+     {
+      ReturnFalse
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| CheckProfile - Identify the first incompatible profile field     |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::CheckProfile(const int handle,const bool prior_allowed,bool &prior)
+  {
+   if(FileSize(handle)<2*sizeof(int))
+      return(Fail("checkpoint.format is incompatible"));
+   const int version=FileReadInteger(handle);
+   prior=(version==AQCM_ANALYSIS_INFERENCE_FORMAT);
+   if(prior&&!prior_allowed)
+      return(Fail("prior analysis checkpoint supports Test only; start a fresh GPU Study"));
+   if(!prior&&version!=AQCM_ANALYSIS_FORMAT)
+      return(Fail("checkpoint.format is incompatible"));
+   const int expected=(prior?m_inference_fields:ArraySize(m_fields));
+   int count=FileReadInteger(handle);
+   if(count<0||count>65536)
+      return(Fail("checkpoint field count is invalid"));
+   int shared=MathMin(count,expected);
+   for(int i=0;i<shared;i++)
+     {
+      if(FileSize(handle)-FileTell(handle)<sizeof(int))
+         return(Fail("checkpoint profile is truncated"));
+      int length=FileReadInteger(handle);
+      if(length<1||length>16384||FileSize(handle)-FileTell(handle)<(ulong)length*sizeof(ushort))
+         return(Fail("checkpoint field length is invalid"));
+      if(FileReadString(handle,length)!=m_fields[i])
+        {
+         int split=StringFind(m_fields[i],"=");
+         return(Fail("checkpoint incompatible field "+StringSubstr(m_fields[i],0,split)));
+        }
+     }
+   if(count!=expected)
+      return(Fail("checkpoint profile field count is incompatible"));
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| ReadState - Read the fitted pool and model state                 |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::ReadState(const int handle,CAlphaQCMProfileSearch &search,
+                                           CAlphaQCMProfileHeads &heads,CAlphaQCMProfileLearner &learner,
+                                           const bool restore,const bool prior,datetime &last,datetime &pool_boundary)
+  {
+   if(FileSize(handle)-FileTell(handle)<2*sizeof(long)+sizeof(int))
+      return(Fail("checkpoint state is truncated"));
+   last=(datetime)FileReadLong(handle);
+   pool_boundary=(datetime)FileReadLong(handle);
+   int length=FileReadInteger(handle);
+   if(length<1||length>65536||FileSize(handle)-FileTell(handle)<(ulong)length*sizeof(ushort))
+      return(Fail("checkpoint data identity length is invalid"));
+   string identity=FileReadString(handle,length);
+   if(identity!=m_data.CsvIdentity(last))
+      return(Fail("checkpoint incompatible field data.csv_available_history"));
+   if(pool_boundary<=0||last<pool_boundary||!search.Load(handle)||!heads.Load(handle) ||
+      (!prior&&(!learner.Load(handle,restore)||learner.Boundary()!=(ulong)pool_boundary))||
+      FileTell(handle)!=FileSize(handle))
+      return(Fail("checkpoint state failed validation: "+heads.Error()));
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Load - Load the selected profile checkpoint                      |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Load(void)
+  {
+   int handle=FileOpen(ModelFile,FILE_READ|FILE_COMMON|FILE_BIN|FILE_UNICODE);
+   if(handle==INVALID_HANDLE)
+      return(Fail("could not open checkpoint "+ModelFile));
+   bool prior=false;
+   bool success=CheckProfile(handle,!m_study,prior)&&ConfigureModel(m_search,m_heads,m_learner)&&
+                ReadState(handle,m_search,m_heads,m_learner,m_study,prior,m_last,m_pool_boundary);
+   FileClose(handle);
+   return(success);
+  }
+
+//+------------------------------------------------------------------+
+//| Save - Verify and publish a profile checkpoint                   |
+//+------------------------------------------------------------------+
+bool CAlphaQCMProfileApplication::Save(void)
+  {
+   string temp=ModelFile+".tmp";
+   int handle=FileOpen(temp,FILE_WRITE|FILE_COMMON|FILE_BIN|FILE_UNICODE);
+   if(handle==INVALID_HANDLE)
+      return(Fail("could not open temporary checkpoint"));
+   bool written=WriteState(handle);
+   FileFlush(handle);
+   FileClose(handle);
+   if(!written)
+      return(Fail("could not write temporary checkpoint"));
+   CAlphaQCMProfileSearch search;
+   CAlphaQCMProfileHeads heads;
+   CAlphaQCMProfileLearner learner;
+   if(!ConfigureModel(search,heads,learner))
+      return(false);
+   handle=FileOpen(temp,FILE_READ|FILE_COMMON|FILE_BIN|FILE_UNICODE);
+   if(handle==INVALID_HANDLE)
+      return(Fail("could not reopen temporary checkpoint for VERIFY"));
+   datetime last=0,pool_boundary=0;
+   bool prior=false;
+   bool verified=CheckProfile(handle,false,prior)&&ReadState(handle,search,heads,learner,false,prior,last,pool_boundary);
+   FileClose(handle);
+   if(!verified||last!=m_last||pool_boundary!=m_pool_boundary||heads.Updates()!=m_heads.Updates())
+      return(Fail("checkpoint VERIFY failed"));
+   if(FileIsExist(ModelFile,FILE_COMMON) &&
+      !FileCopy(ModelFile,FILE_COMMON,ModelFile+".bak",FILE_COMMON|FILE_REWRITE))
+      return(Fail("could not back up checkpoint"));
+   if(!FileMove(temp,FILE_COMMON,ModelFile,FILE_COMMON|FILE_REWRITE))
+      return(Fail("could not publish verified checkpoint"));
+   Print("AlphaQCM profile VERIFY_OK ",ModelFile);
+   return(true);
+  }
+
+#ifdef AQCM_ENTRY_STUDY_ONLINE
+//+------------------------------------------------------------------+
+//| OnInit - Reject live training for the analytical profile         |
+//+------------------------------------------------------------------+
+int OnInit(void)
+  {
+   Print("AlphaQCM profile ",AQCMProfileName," does not support StudyOnline");
+   return(INIT_PARAMETERS_INCORRECT);
+  }
+
+//+------------------------------------------------------------------+
+//| OnTick - Leave the unsupported entry point inactive              |
+//+------------------------------------------------------------------+
+void OnTick(void)
+  {
+  }
+#else
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
+CAlphaQCMProfileApplication AlphaQCMProfile;
+
+#ifdef ALPHAGEN_STUDY
+//+------------------------------------------------------------------+
+//| OnInit - Initialize the analytical Study                         |
+//+------------------------------------------------------------------+
+int OnInit(void)
+  {
+   return(AlphaQCMProfile.Init(true));
+  }
+
+//+------------------------------------------------------------------+
+//| OnTimer - Advance the offline training schedule                  |
+//+------------------------------------------------------------------+
+void OnTimer(void)
+  {
+   AlphaQCMProfile.OfflineStep();
+  }
+
+//+------------------------------------------------------------------+
+//| OnDeinit - Stop the offline training timer                       |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   EventKillTimer();
+  }
+#else
+//+------------------------------------------------------------------+
+//| OnInit - Load an analytical checkpoint for inference             |
+//+------------------------------------------------------------------+
+int OnInit(void)
+  {
+   return(AlphaQCMProfile.Init(false));
+  }
+
+//+------------------------------------------------------------------+
+//| OnTick - Infer at eligible observation boundaries                |
+//+------------------------------------------------------------------+
+void OnTick(void)
+  {
+   AlphaQCMProfile.Test();
+  }
+
+//+------------------------------------------------------------------+
+//| OnTimer - Advance scheduled inference                            |
+//+------------------------------------------------------------------+
+void OnTimer(void)
+  {
+   AlphaQCMProfile.OfflineStep();
+  }
+
+//+------------------------------------------------------------------+
+//| OnDeinit - Stop the scheduled inference timer                    |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   EventKillTimer();
+  }
+#endif
+#endif
+
+#else
+
 #include "NeuroNet_AlphaQCMOpenCL.mqh"
 #include "NeuroNet_AlphaQCMExecution.mqh"
 
@@ -15,7 +1447,7 @@ CAlphaQCMOpenCL AlphaQCMRuntime;
 //+------------------------------------------------------------------+
 //| CAlphaQCMApplication - Run the AlphaQCM advisor                  |
 //+------------------------------------------------------------------+
-class CAlphaQCMApplication:public CAlphaQCMApplicationBase
+class CAlphaQCMApplication : public CAlphaQCMApplicationBase
   {
 public:
    bool              save_retry_pending;
@@ -44,12 +1476,11 @@ public:
 //+------------------------------------------------------------------+
 //| CAlphaQCMApplication - Initialize the object state               |
 //+------------------------------------------------------------------+
-   CAlphaQCMApplication():qcm(NULL),checkpoint_stage(0),working_boundary(0),
-                     resume_boundary(0),blocked_action_boundary(0),publication_checked_boundary(0),
-                     publication_only(false),pool_warmup_staged(false),signal_seen(false),rewarm_required(false),
-                     protective_flat_pending(false),
-                     recoverable_fault(false),recovery_saving(false),init_started(0),ready_at(0),save_ms(0),
-                     decisions(0),processed_bars(0),save_retry_pending(false) {}
+   CAlphaQCMApplication(void) :
+      save_retry_pending(false),qcm(NULL),checkpoint_stage(0),working_boundary(0),resume_boundary(0),
+      blocked_action_boundary(0),publication_checked_boundary(0),publication_only(false),pool_warmup_staged(false),
+      signal_seen(false),rewarm_required(false),protective_flat_pending(false),recoverable_fault(false),
+      recovery_saving(false),init_started(0),ready_at(0),save_ms(0),decisions(0),processed_bars(0) {}
    virtual bool      ReconcileDeals(datetime now) override;
    virtual bool      Config(float &config[]) override;
    bool              InitializeModel(const string path,const bool train,const bool common,bool &exists);
@@ -2181,5 +3612,7 @@ bool CAlphaQCMApplication::StudyStep()
   }
 
 #endif
+#endif
+
 #endif
 //+------------------------------------------------------------------+

@@ -96,7 +96,7 @@ public:
    //| CAlphaQCMEnvironment - Initialize the object state               |
    //+------------------------------------------------------------------+
    //--- Initialize owned runtime state and diagnostic counters.
-   CAlphaQCMEnvironment():virtual_mode(false),
+                     CAlphaQCMEnvironment():virtual_mode(false),
                      gross_profit(0),
                      gross_loss(0),
                      max_drawdown(0),
@@ -517,7 +517,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
      {
       ReturnFalseEx("Terminal is disconnected")
      }
-   // Close opposite exposure before checking incremental margin.
+// Close opposite exposure before checking incremental margin.
    double reduction_left=MathMax(MathAbs(volume)-MathAbs(a.volume),0);
    for(int i=PositionsTotal()-1;i>=0;i--)
      {
@@ -700,7 +700,7 @@ bool CAlphaQCMEnvironment::Segment(double from,double to,double spread,datetime 
    levels[0]=volume>0?sl:sl-spread;
    levels[1]=volume>0?tp:tp-spread;
    double slope=MathAbs(volume)*(volume>0?k_buy:-k_sell);
-   // Equity is linear between OHLC vertices while exposure is unchanged.
+// Equity is linear between OHLC vertices while exposure is unchanged.
    levels[2]=from+(AG_EQUITY_FLOOR*reference-equity)/slope;
    for(int i=0;i<3;i++)
      {
@@ -949,7 +949,7 @@ public:
    //| CAlphaQCMApplicationBase - Initialize the object state           |
    //+------------------------------------------------------------------+
    //--- Initialize owned runtime state and diagnostic counters.
-   CAlphaQCMApplicationBase():confirmed_requests(0),
+                     CAlphaQCMApplicationBase():confirmed_requests(0),
                      trained_money_msc(0),
                      confirmed_boundary(0),
                      snapshot_msc(0),
@@ -968,17 +968,17 @@ public:
                      event_id(0),
                      updates(0),
                      excluded(0),
-                      request_decision(0),
-                      last_deal_ticket(0),
-                      finance_deal_ticket(0),
-                      last_deal_msc(0),
-                      finance_boundary_msc(0),
-                      finance_deal_msc(0),
-                      finance_balance(0),
-                      finance_equity(0),
-                      finance_gross_profit(0),
-                      finance_gross_loss(0),
-                       ledger_volume(0),
+                     request_decision(0),
+                     last_deal_ticket(0),
+                     finance_deal_ticket(0),
+                     last_deal_msc(0),
+                     finance_boundary_msc(0),
+                     finance_deal_msc(0),
+                     finance_balance(0),
+                     finance_equity(0),
+                     finance_gross_profit(0),
+                     finance_gross_loss(0),
+                     ledger_volume(0),
                      Finalized(false),
                      failed(false),
                      stop_requested(false),
@@ -1051,7 +1051,7 @@ bool CAlphaQCMApplicationBase::RememberRequests()
         }
       request_owners[n].deal=money.request_deals[i];
       request_owners[n].order=money.request_orders[i];
-       request_owners[n].decision=request_decision;
+      request_owners[n].decision=request_decision;
      }
    ArrayResize(money.request_deals,0);
    ArrayResize(money.request_orders,0);
@@ -1234,8 +1234,8 @@ bool CAlphaQCMApplicationBase::CorrectSealedCash(ulong owner,long at,double diff
 
       ReturnFalse
      }
-   // The current confirmed equity already includes this cash correction.
-   // Remove it from the new interval rather than rewarding it twice.
+// The current confirmed equity already includes this cash correction.
+// Remove it from the new interval rather than rewarding it twice.
    if(open_decision)
      {
       last_equity+=difference;
@@ -1398,8 +1398,8 @@ void CAlphaQCMApplicationBase::RealMoneySample(bool terminal)
      {
       return;
      }
-   // Intrabar risk marks are not reward observations. A terminal event belongs
-   // to the right boundary of its bar, with exact boundary events ending there.
+// Intrabar risk marks are not reward observations. A terminal event belongs
+// to the right boundary of its bar, with exact boundary events ending there.
    int step=start-finish;
    if(terminal&&snapshot_msc>(long)iTime(_Symbol,TimeFrame,finish)*1000)
      {
@@ -1555,7 +1555,7 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
            }
         }
      }
-   // The ledger is append-only. Once confirmed, a request stays confirmed.
+// The ledger is append-only. Once confirmed, a request stays confirmed.
    int requests=ArraySize(request_owners);
    for(;confirmed_requests<requests;confirmed_requests++)
      {
@@ -1597,7 +1597,8 @@ void CAlphaQCMApplicationBase::Transaction(const MqlTradeTransaction &trans,cons
          money.stopout=true;
         }
      }
-   // Order and deal notification order is not a money confirmation.
+// Order and deal notification order is not a money confirmation.
   }
 
 #endif
+//+------------------------------------------------------------------+

@@ -14,7 +14,9 @@ input bool PPOProfile=false;
 #define ALPHAGEN_PPO_PROFILE PPOProfile
 input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
 #define ALPHAGEN_TRADE_BACKWARD_BARS TradeBackwardBars
+#define AQCM_ENTRY_STUDY_ONLINE
 #include "Trajectory.mqh"
+#ifndef AQCM_ANALYTIC_PROFILE
 //+------------------------------------------------------------------+
 //| Global variables                                                 |
 //+------------------------------------------------------------------+
@@ -81,3 +83,4 @@ void OnDeinit(const int reason)
    EventKillTimer();
   }
 //+------------------------------------------------------------------+
+#endif

@@ -1027,4 +1027,106 @@ bool AlphaQCMSkipNetwork(const int handle,const bool iqn,const int length,const 
    return(true);
   }
 
+//+------------------------------------------------------------------+
+//| AQCBuildEncoderGraph - Create the native Q or IQN graph          |
+//+------------------------------------------------------------------+
+bool AQCBuildEncoderGraph(CNet *net,COpenCLMy *context,const int length,const int actions,
+                          const int embedding,const int hidden,const int frequencies,
+                          const bool iqn,const bool configure)
+  {
+   CArrayObj descriptions;
+   CLayerDescription *sequence=new CLayerDescription();
+   CLayerDescription *encoder=new CLayerDescription();
+
+   if(!sequence||!encoder)
+     {
+      DeleteObj(sequence)
+      DeleteObj(encoder)
+      ReturnFalse
+     }
+
+   sequence.type=defNeuronBaseOCL;
+   sequence.count=length;
+   sequence.activation=None;
+   sequence.optimization=ADAM;
+   sequence.batch=1;
+   encoder.type=defNeuronAlphaQCMEncoderOCL;
+   encoder.count=actions;
+   encoder.activation=None;
+   encoder.optimization=ADAM;
+   encoder.batch=1;
+   if(!descriptions.Add(sequence))
+     {
+      DeleteObj(sequence)
+      DeleteObj(encoder)
+      ReturnFalse
+     }
+   if(!descriptions.Add(encoder))
+     {
+      DeleteObj(encoder)
+      ReturnFalse
+     }
+
+   if(!net.UseOpenCLRuntime(context)||!net.Create(GetPointer(descriptions)))
+     {
+      ReturnFalse
+     }
+
+   CNeuronAlphaQCMEncoderOCL *layer=(CNeuronAlphaQCMEncoderOCL *)net.Layer(1);
+   if(!layer||(configure&&!layer.Configure(context,iqn,length,actions,embedding,hidden,frequencies)))
+     {
+      ReturnFalse
+     }
+
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| AQCWriteEncoderFrame - Save one length-prefixed search encoder   |
+//+------------------------------------------------------------------+
+bool AQCWriteEncoderFrame(CNeuronBaseOCL *layer,const int handle)
+  {
+   const ulong marker=FileTell(handle);
+   if(!layer||layer.Type()!=defNeuronAlphaQCMEncoderOCL||
+      FileWriteLong(handle,0)!=sizeof(long)||!layer.Save(handle))
+     {
+      ReturnFalse
+     }
+
+   const ulong end=FileTell(handle);
+   if(end<=marker+sizeof(long)||!FileSeek(handle,(long)marker,SEEK_SET)||
+      FileWriteLong(handle,(long)(end-marker-sizeof(long)))!=sizeof(long)||
+      !FileSeek(handle,(long)end,SEEK_SET))
+     {
+      ReturnFalse
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| AQCReadEncoderFrame - Validate the encoder and locate its span   |
+//+------------------------------------------------------------------+
+bool AQCReadEncoderFrame(const int handle,const bool iqn,const int length,const int actions,
+                         const int embedding,const int hidden,const int frequencies,ulong &start,ulong &end)
+  {
+   const ulong total=FileSize(handle);
+   const ulong marker=FileTell(handle);
+   if(marker>total||total-marker<sizeof(long))
+     {
+      ReturnFalse
+     }
+   const long size=FileReadLong(handle);
+   start=FileTell(handle);
+   if(size<INT_VALUE||start>total||(ulong)size>total-start)
+     {
+      ReturnFalse
+     }
+   end=start+(ulong)size;
+   if(!AlphaQCMSkipNetwork(handle,iqn,length,actions,embedding,hidden,frequencies)||FileTell(handle)!=end)
+     {
+      ReturnFalse
+     }
+   return(true);
+  }
+
 #endif

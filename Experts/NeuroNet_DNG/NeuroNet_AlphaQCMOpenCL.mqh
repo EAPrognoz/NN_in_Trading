@@ -13,10 +13,11 @@
 #resource "AlphaQCM_Pool.cl" as string aqcm_pool_program
 #resource "AlphaQCM.cl" as string aqcm_program
 
-#define def_k_AQCMGenerate     620
-#define def_k_AQCMGridFeatures 621
-#define def_k_AQCMGridCosines  622
-#define AQCM_KERNEL_COUNT     640
+#define def_k_AQCMGenerate         620
+#define def_k_AQCMGridFeatures     621
+#define def_k_AQCMGridCosines      622
+#define def_k_AQCMProfileGenerate  623
+#define AQCM_KERNEL_COUNT          640
 
 //+------------------------------------------------------------------+
 //| CAlphaQCMOpenCL - Collect and build the model's kernel graph     |
@@ -226,8 +227,15 @@ int CAlphaQCMOpenCL::KernelEnd(const string &source,const int start) const
 bool CAlphaQCMOpenCL::SelectSource(string &source) const
   {
 //--- Helpers remain in their original order. Replay supplies Philox to both search modules.
+   const int profile_start=StringFind(aqcm_program,"//--- AlphaQCM analytical GPU generator");
+   if(profile_start<0)
+     {
+      ReturnFalseEx("AlphaQCM analytical generator section is missing")
+     }
+   const string generator=(m_required[def_k_AQCMProfileGenerate]!=""?aqcm_program:
+                           StringSubstr(aqcm_program,0,profile_start));
    const string full="\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program+"\n"+
-                     aqcm_replay_program+"\n"+aqcm_network_program+"\n"+aqcm_pool_program+"\n"+aqcm_program;
+                      aqcm_replay_program+"\n"+aqcm_network_program+"\n"+aqcm_pool_program+"\n"+generator;
    const string marker="\n__kernel void ";
    int seen[];
    if(ArrayResize(seen,AQCM_KERNEL_COUNT)!=AQCM_KERNEL_COUNT)
@@ -325,6 +333,9 @@ bool CAlphaQCMOpenCL::CreateKernels(const int program)
          minimum=id==AQCMPoolOrderedKernel?4:2;
       switch(id)
         {
+          case def_k_AQCMProfileGenerate:
+             minimum=2;
+             break;
          case def_k_AQCRecur:
          case def_k_AQCBPTT:
          case def_k_AQCRecurOuter:

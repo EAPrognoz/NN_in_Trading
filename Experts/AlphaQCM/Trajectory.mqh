@@ -5,8 +5,69 @@
 //+------------------------------------------------------------------+
 #ifndef ALPHAQCM_TRAJECTORY_MQH
 #define ALPHAQCM_TRAJECTORY_MQH
+
+// Uncomment to build the multi-instrument analysis example.
+//#define AQCM_ANALYTIC_PROFILE
+
 #define NN_ALPHAQCM
 #include "../NeuroNet_DNG/NeuroNet.mqh"
+
+#ifdef AQCM_ANALYTIC_PROFILE
+//+------------------------------------------------------------------+
+//| Input parameters                                                 |
+//+------------------------------------------------------------------+
+input string   ModelFile="AlphaQCM\\MultiInstrument-GPU.nn";
+input string   ProfileOutput="AlphaQCM\\MultiInstrument.csv";
+input datetime ProfileStudyFrom=D'2026.02.02 00:00:00';
+input datetime ProfileStudyUntil=D'2026.02.13 00:00:00';
+input bool     ProfileContinue=false;
+input datetime ProfileTestFrom=0;
+input datetime ProfileTestUntil=0;
+
+//+------------------------------------------------------------------+
+//| Analytical profile                                               |
+//+------------------------------------------------------------------+
+const string          AQCMProfileName="multi-instrument-returns";
+const string          AQCMProfileDataVersion="demo-v1";
+const string          AQCMProfileClock="EURUSD";
+const ENUM_TIMEFRAMES AQCMProfilePeriod=PERIOD_H1;
+const int             AQCMProfileWindow=32;
+const int             AQCMProfileMaxTokens=9;
+const int             AQCMProfileBudget=64;
+const int             AQCMProfilePool=4;
+const int             AQCMProfileSearchFeature=0;
+const int             AQCMProfileSearchHorizon=4;
+const int             AQCMProfileScore=AQCM_PROFILE_PEARSON;
+const ulong           AQCMProfileSeed=20261209;
+// Candidate wave, replay capacity and batch, IQN samples, encoder and optimizer settings.
+const SAQCMProfileLearning AQCMProfileLearning=
+  {4,64,8,4,4,4,8,4,4,4,0.125f,1.0f,0.95f,1.0f,1.0f};
+
+const SAQCMProfileFeature AQCMProfileFeatures[]=
+  {
+   {"EURUSD.close",AQCM_FEATURE_CLOSE,"EURUSD",PERIOD_H1,"",0,0,"quote price"},
+   {"GBPUSD.close",AQCM_FEATURE_CLOSE,"GBPUSD",PERIOD_H1,"",0,3600,"quote price"},
+   {"EURUSD.range",AQCM_FEATURE_INDICATOR,"EURUSD",PERIOD_H1,"AlphaQCMRange",0,0,"quote price"},
+   {"external.reference",AQCM_FEATURE_CSV,"",PERIOD_H1,"AlphaQCM\\ExternalReference.csv",0,604800,"index"}
+  };
+const ENUM_AQCM_PROFILE_OPERATOR AQCMProfileOperators[]=
+  {AQCM_PROFILE_ADD,AQCM_PROFILE_SUB,AQCM_PROFILE_MUL,AQCM_PROFILE_DELTA};
+const int AQCMProfileHidden[]={16,8};
+const SAQCMProfileHead AQCMProfileOutputs[]=
+  {
+   {"forward_return",AQCM_PROFILE_MSE,1.0f,2},
+   {"positive_return",AQCM_PROFILE_BCE,0.5f,2}
+  };
+const SAQCMProfileTarget AQCMProfileTargets[]=
+  {
+   {"EURUSD.return",0,2,AQCM_TARGET_RETURN},
+   {"GBPUSD.return",1,2,AQCM_TARGET_RETURN},
+   {"EURUSD.up",0,2,AQCM_TARGET_POSITIVE},
+   {"GBPUSD.up",1,2,AQCM_TARGET_POSITIVE}
+  };
+
+#property tester_indicator "AlphaQCMRange.ex5"
+#else
 
 //+------------------------------------------------------------------+
 //| AlphaQCM market and execution settings.                          |
@@ -107,6 +168,8 @@ input double   MaxBalance=1500;
 #define AQCM_PROFILE_PER_BETA 0.4
 #define AQCM_PROFILE_PER_BETA_UPDATES 200000
 #define AQCM_PROFILE_PER_ALPHA 0.5
+
+#endif
 
 #include "../NeuroNet_DNG/NeuroNet_AlphaQCMApplication.mqh"
 #endif
