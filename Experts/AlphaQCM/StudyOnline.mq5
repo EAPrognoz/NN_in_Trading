@@ -18,10 +18,6 @@ input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full
 #include "Trajectory.mqh"
 #ifndef AQCM_ANALYTIC_PROFILE
 //+------------------------------------------------------------------+
-//| Global variables                                                 |
-//+------------------------------------------------------------------+
-CAlphaQCMApplication App;
-//+------------------------------------------------------------------+
 //| OnInit - initialize the EA and its event resources.              |
 //+------------------------------------------------------------------+
 int OnInit()

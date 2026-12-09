@@ -9,91 +9,12 @@
 #ifdef AQCM_ANALYTIC_PROFILE
 
 //+------------------------------------------------------------------+
-//| SAQCMProfileObservation - Keep the event and publication times   |
-//+------------------------------------------------------------------+
-struct SAQCMProfileObservation
-  {
-   datetime       observed;
-   datetime       available;
-   float          value;
-  };
-
-//+------------------------------------------------------------------+
 //| UAQCMProfileFloat - Serialize a value by its binary32 bits       |
 //+------------------------------------------------------------------+
 union UAQCMProfileFloat
   {
    float          value;
    uint           bits;
-  };
-
-//+------------------------------------------------------------------+
-//| SAQCMProfileSeries - Own the resources for one feature           |
-//+------------------------------------------------------------------+
-struct SAQCMProfileSeries
-  {
-   SAQCMProfileFeature      feature;
-   int                      indicator;
-   SAQCMProfileObservation observations[];
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileData - Read observations at closed-bar cutoffs   |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileData
-  {
-private:
-   SAQCMProfileSeries m_series[];
-   string             m_clock_symbol;
-   ENUM_TIMEFRAMES    m_clock_period;
-   int                m_window;
-   string             m_error;
-   string             m_identity;
-   datetime           m_clock_opens[];
-   datetime           m_cutoffs[];
-   float              m_values[];
-   datetime           m_cached_cutoffs[];
-   float              m_cached_values[];
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileData - Start with no configured features         |
-//+------------------------------------------------------------------+
-                     CAlphaQCMProfileData():m_window(0) {}
-                    ~CAlphaQCMProfileData() { Clear(); }
-   bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
-                               const ENUM_TIMEFRAMES clock_period,const int window);
-//--- 1 = valid, 0 = missing/stale, -1 = technical or invalid value.
-//--- Window output is channel-major, oldest first. Value uses its cutoff directly.
-   int               Window(const datetime boundary,float &out[]);
-   int               Value(const int feature,const datetime boundary,float &out);
-   int               ClockValue(const int feature,const datetime boundary,float &out);
-   datetime          LastCutoff() const;
-   string            Error() const { return(m_error); }
-   string            Identity() const { return(m_identity); }
-   string            CsvIdentity(const datetime cutoff);
-
-private:
-   void              Clear();
-   bool              Setup(SAQCMProfileSeries &series);
-   bool              LoadCsv(SAQCMProfileSeries &series);
-   int               ReadClock(const datetime boundary,const int required,int &closed);
-   int               ClockCutoffs(const datetime boundary);
-   int               Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   int               ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   int               ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   static int        Published(const SAQCMProfileSeries &series,const datetime cutoff);
-   static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
-   bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
-   int               HistoryStatus(const string source,const int error);
-   int               Fail(const string message) { m_error=message; return(-1); }
-   int               Missing(const string message) { m_error=message; return(0); }
-   static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
-   static bool       ParseTimestamp(const string text,datetime &value);
-   static bool       ParseValue(const string text,float &value);
-   static string     CsvLine(const uchar &bytes[],int &position);
-   static int        ReadDigits(const string text,int &position);
-   static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
   };
 
 //+------------------------------------------------------------------+
@@ -118,7 +39,7 @@ void CAlphaQCMProfileData::Clear()
 //| Configure - Prepare the ordered features and decision clock      |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileData::Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
-                                    const ENUM_TIMEFRAMES clock_period,const int window)
+                                     const ENUM_TIMEFRAMES clock_period,const int window)
   {
    Clear();
    m_error="";
@@ -561,7 +482,7 @@ int CAlphaQCMProfileData::Read(const SAQCMProfileSeries &series,const datetime c
 //| Fresh - Test an observation against the profile's age bound      |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileData::Fresh(const SAQCMProfileFeature &feature,const datetime observed,
-                                const datetime cutoff) const
+                                 const datetime cutoff) const
   {
    return(observed<=cutoff&&cutoff-observed<=feature.max_age_seconds);
   }
@@ -698,62 +619,6 @@ int CAlphaQCMProfileData::ReadNative(const SAQCMProfileSeries &series,const date
    out=(float)value;
    return(1);
   }
-
-#define AQCM_ANALYSIS_FORMAT 0x41515003
-#define AQCM_ANALYSIS_INFERENCE_FORMAT 0x41515002
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileApplication - Run the analytical advisor         |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileApplication
-  {
-private:
-   CAlphaQCMProfileData    m_data;
-   CAlphaQCMProfileSearch  m_search;
-   CAlphaQCMProfileLearner m_learner;
-   CAlphaQCMProfileHeads   m_heads;
-   string                  m_fields[];
-   int                     m_inference_fields;
-   datetime                m_schedule[];
-   datetime                m_last;
-   datetime                m_pool_boundary;
-   datetime                m_first;
-   datetime                m_until;
-   int                     m_next;
-   int                     m_schedule_attempts;
-   int                     m_horizon;
-   int                     m_inputs;
-   int                     m_outputs;
-   int                     m_report;
-   bool                    m_failed;
-   bool                    m_done;
-   bool                    m_study;
-
-public:
-                      CAlphaQCMProfileApplication(void);
-                     ~CAlphaQCMProfileApplication(void);
-   int                Init(const bool study);
-   void               OfflineStep(void);
-   void               Test(void);
-
-private:
-   bool               Fail(const string message);
-   bool               Describe(void);
-   void               Field(const string name,const string value);
-   bool               ConfigureModel(CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
-                                     CAlphaQCMProfileLearner &learner);
-   bool               Input(const float &window[],float &model_input[]);
-   bool               Fit(const datetime boundary,const float &window[]);
-   bool               Sample(const datetime boundary);
-   void               PredictBoundary(const datetime boundary);
-   bool               CheckProfile(const int handle,const bool prior_allowed,bool &prior);
-   bool               ReadState(const int handle,CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
-                                CAlphaQCMProfileLearner &learner,const bool restore,const bool prior,
-                                datetime &last,datetime &pool_boundary);
-   bool               WriteState(const int handle);
-   bool               Save(void);
-   bool               Load(void);
-  };
 
 //+------------------------------------------------------------------+
 //| CAlphaQCMProfileApplication - Initialize the analytical advisor  |
@@ -896,7 +761,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
 //| ConfigureModel - Configure the search and output model           |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileApplication::ConfigureModel(CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
-                                                  CAlphaQCMProfileLearner &learner)
+                                                 CAlphaQCMProfileLearner &learner)
   {
    if(!search.Configure(AQCMProfileOperators,ArraySize(AQCMProfileFeatures),AQCMProfileWindow,
                         AQCMProfileMaxTokens,AQCMProfileBudget,AQCMProfilePool,
@@ -921,7 +786,8 @@ int CAlphaQCMProfileApplication::Init(const bool study)
    m_study=study;
    if(!Describe())
       return(INIT_PARAMETERS_INCORRECT);
-   string model_name=ModelFile,report_name=ProfileOutput;
+   string model_name=ModelFile;
+   string report_name=ProfileOutput;
    StringToLower(model_name);
    StringToLower(report_name);
    if(StringLen(model_name)<4||StringSubstr(model_name,StringLen(model_name)-3)!=".nn" ||
@@ -985,7 +851,8 @@ bool CAlphaQCMProfileApplication::Input(const float &window[],float &model_input
    int raw=ArraySize(window);
    for(int offset=0;offset<raw;offset+=AQCMProfileWindow)
      {
-      float minimum=window[offset],maximum=minimum;
+      float minimum=window[offset];
+      float maximum=minimum;
       for(int i=1;i<AQCMProfileWindow;i++)
         {
          minimum=MathMin(minimum,window[offset+i]);
@@ -1283,8 +1150,8 @@ bool CAlphaQCMProfileApplication::CheckProfile(const int handle,const bool prior
 //| ReadState - Read the fitted pool and model state                 |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileApplication::ReadState(const int handle,CAlphaQCMProfileSearch &search,
-                                           CAlphaQCMProfileHeads &heads,CAlphaQCMProfileLearner &learner,
-                                           const bool restore,const bool prior,datetime &last,datetime &pool_boundary)
+                                            CAlphaQCMProfileHeads &heads,CAlphaQCMProfileLearner &learner,
+                                            const bool restore,const bool prior,datetime &last,datetime &pool_boundary)
   {
    if(FileSize(handle)-FileTell(handle)<2*sizeof(long)+sizeof(int))
       return(Fail("checkpoint state is truncated"));
@@ -1336,11 +1203,14 @@ bool CAlphaQCMProfileApplication::Save(void)
    CAlphaQCMProfileHeads heads;
    CAlphaQCMProfileLearner learner;
    if(!ConfigureModel(search,heads,learner))
-      return(false);
+     {
+      ReturnFalse
+     }
    handle=FileOpen(temp,FILE_READ|FILE_COMMON|FILE_BIN|FILE_UNICODE);
    if(handle==INVALID_HANDLE)
       return(Fail("could not reopen temporary checkpoint for VERIFY"));
-   datetime last=0,pool_boundary=0;
+   datetime last=0;
+   datetime pool_boundary=0;
    bool prior=false;
    bool verified=CheckProfile(handle,false,prior)&&ReadState(handle,search,heads,learner,false,prior,last,pool_boundary);
    FileClose(handle);
@@ -1372,10 +1242,6 @@ void OnTick(void)
   {
   }
 #else
-//+------------------------------------------------------------------+
-//| Global variables                                                 |
-//+------------------------------------------------------------------+
-CAlphaQCMProfileApplication AlphaQCMProfile;
 
 #ifdef ALPHAGEN_STUDY
 //+------------------------------------------------------------------+
@@ -1438,81 +1304,7 @@ void OnDeinit(const int reason)
 
 #else
 
-#include "NeuroNet_AlphaQCMOpenCL.mqh"
 #include "NeuroNet_AlphaQCMExecution.mqh"
-
-// The runtime must outlive the inherited CNet and every borrowed buffer.
-CAlphaQCMOpenCL AlphaQCMRuntime;
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMApplication - Run the AlphaQCM advisor                  |
-//+------------------------------------------------------------------+
-class CAlphaQCMApplication : public CAlphaQCMApplicationBase
-  {
-public:
-   bool              save_retry_pending;
-
-private:
-   CNeuronAlphaQCMOCL *qcm;
-   int               checkpoint_stage;
-   datetime          working_boundary;
-   datetime          resume_boundary;
-   datetime          blocked_action_boundary;
-   datetime          publication_checked_boundary;
-   bool              publication_only;
-   bool              pool_warmup_staged;
-   bool              signal_seen;
-   bool              rewarm_required;
-   bool              protective_flat_pending;
-   bool              recoverable_fault;
-   bool              recovery_saving;
-   ulong             init_started;
-   ulong             ready_at;
-   ulong             save_ms;
-   ulong             decisions;
-   ulong             processed_bars;
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMApplication - Initialize the object state               |
-//+------------------------------------------------------------------+
-   CAlphaQCMApplication(void) :
-      save_retry_pending(false),qcm(NULL),checkpoint_stage(0),working_boundary(0),resume_boundary(0),
-      blocked_action_boundary(0),publication_checked_boundary(0),publication_only(false),pool_warmup_staged(false),
-      signal_seen(false),rewarm_required(false),protective_flat_pending(false),recoverable_fault(false),
-      recovery_saving(false),init_started(0),ready_at(0),save_ms(0),decisions(0),processed_bars(0) {}
-   virtual bool      ReconcileDeals(datetime now) override;
-   virtual bool      Config(float &config[]) override;
-   bool              InitializeModel(const string path,const bool train,const bool common,bool &exists);
-   bool              Init(bool train,bool offline);
-   bool              Context(int phase,int flags,datetime boundary);
-   string            ComputationStatus() const;
-   bool              Forward(int phase,int flags,datetime boundary);
-   bool              Train(bool drain=false);
-   bool              Feedback(bool terminal,bool ready,bool ruin,datetime boundary);
-   bool              AdvanceProtectiveFlat();
-   bool              StageHistory(MqlRates &bars[],int end,bool &valid);
-   bool              AdvancePoolWarmup();
-   void              ClearPoolWarmup();
-   bool              SkipBoundary(const datetime boundary);
-   bool              Boundary(MqlRates &bars[],int end,datetime boundary,double bid,double ask);
-   bool              SavePhase(int phase);
-   bool              Save();
-   bool              ConfirmFinanceBoundary();
-   void              PrintTestFinance(const bool complete);
-   void              PrintRunTiming();
-   bool              FinishTestReport();
-   bool              FinishExcluded(bool save,datetime time);
-   bool              Finish(bool ruin,bool save,bool final_pass=false,bool prepare_only=false,bool training_done=false);
-   void              Tick();
-#ifdef ALPHAGEN_STUDY
-   bool              WaitForRecovery();
-   void              StudyFinishProgress();
-   bool              BeginStudyFinish(int reason,bool ruin);
-   bool              StudyFinishStep();
-   bool              StudyStep();
-#endif
-  };
 
 //+------------------------------------------------------------------+
 //| ReconcileDeals - Guard the training model before reconciliation  |
@@ -1581,7 +1373,9 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
      {
       ReturnFalse
      }
-   float error=0,undefined=0,forecast=0;
+   float error=0;
+   float undefined=0;
+   float forecast=0;
    datetime stamp=0;
    if(exists)
      {
@@ -1693,8 +1487,10 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
    window=(int)qcm.ConfigValue(AG_CFG_W);
    context_bars=(int)qcm.ConfigValue(AG_CFG_CONTEXT);
    trade_gamma=(double)qcm.ConfigValue(AG_CFG_TRADE_GAMMA);
-   int  lookback=(int)qcm.ConfigValue(AG_CFG_LOOKBACK),norm=(int)qcm.ConfigValue(AG_CFG_NORM_WINDOW);
-   int  ic=(int)qcm.ConfigValue(AG_CFG_IC_WINDOW),horizon=(int)qcm.ConfigValue(AG_CFG_HORIZON);
+   int lookback=(int)qcm.ConfigValue(AG_CFG_LOOKBACK);
+   int norm=(int)qcm.ConfigValue(AG_CFG_NORM_WINDOW);
+   int ic=(int)qcm.ConfigValue(AG_CFG_IC_WINDOW);
+   int horizon=(int)qcm.ConfigValue(AG_CFG_HORIZON);
    long required=(long)window+context_bars-1;
    long inputs=(long)AG_CHANNELS*window+AG_ACCOUNT_SIZE;
    long metadata=(long)AG_CTX_SIZE+AG_CONTEXT_METADATA*window;
@@ -2726,7 +2522,8 @@ bool CAlphaQCMApplication::SavePhase(int phase)
       ReturnFalse
      }
    ulong begin=GetTickCount64();
-   string temp=ModelFile+".tmp",backup=ModelFile+".bak";
+   string temp=ModelFile+".tmp";
+   string backup=ModelFile+".bak";
    if(phase==0)
      {
       checkpoint_stage=0;
@@ -2751,7 +2548,9 @@ bool CAlphaQCMApplication::SavePhase(int phase)
         }
       int previous=AlphaQCMLoadMode;
       AlphaQCMLoadMode=AQCM_VERIFY;
-      float a=0,b=0,c=0;
+      float a=0;
+      float b=0;
+      float c=0;
       datetime t=0;
       bool valid=verify.Load(temp,a,b,c,t,true);
       AlphaQCMLoadMode=previous;
@@ -2952,7 +2751,8 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
      {
       return(true);
      }
-   double   bid=0,ask=0;
+   double bid=0;
+   double ask=0;
    datetime time=LastBarTime;
    if(simulated&&virtual_gap_terminal&&cursor<ArraySize(history))
      {

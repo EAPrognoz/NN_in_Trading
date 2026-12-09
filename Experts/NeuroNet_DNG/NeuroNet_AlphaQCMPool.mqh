@@ -6,15 +6,6 @@
 #ifndef NEURONET_ALPHAQCMPOOL_MQH
 #define NEURONET_ALPHAQCMPOOL_MQH
 
-enum ENUM_AQCM_POOL_KERNEL
-  {
-   AQCMPoolOrderedKernel=500,
-   AQCMPoolScoreKernel,
-   AQCMPoolAdvanceKernel,
-   AQCMPoolEvaluatePreparedKernel,
-   AQCMPoolHistoryGlobalKernel
-  };
-
 //+------------------------------------------------------------------+
 //| QCMStatus - Return the failure of the last AlphaQCM pool call    |
 //+------------------------------------------------------------------+

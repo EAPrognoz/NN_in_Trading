@@ -7,58 +7,6 @@
 #define NEURONET_ALPHAQCM_GENERATOR_MQH
 
 //+------------------------------------------------------------------+
-//| CAlphaQCMGenerator - Own transient prefix and QCM workspace.     |
-//+------------------------------------------------------------------+
-class CAlphaQCMGenerator
-  {
-private:
-   CAlphaQCMOpenCL *OpenCL;
-   CBufferFloat m_packed;
-   CBufferFloat m_work;
-   CBufferFloat m_flags;
-   CBufferFloat m_projection;
-   CBufferFloat m_basis;
-   CBufferFloat m_phi;
-   int m_capacity;
-   int m_length;
-   int m_embed;
-   int m_hidden;
-   int m_frequencies;
-   int m_points;
-   int m_chunk;
-   int m_steps;
-   int m_status;
-   uint m_lanes;
-   uint m_gridLanes;
-   float m_epsilon;
-   float m_bonus;
-   bool m_unknown;
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMGenerator - Initialize the object state                 |
-//+------------------------------------------------------------------+
-   CAlphaQCMGenerator():OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),m_unknown(false) {}
-//+------------------------------------------------------------------+
-//| Results - Return the results                                     |
-//+------------------------------------------------------------------+
-   CBufferFloat      *Results(void) { return(GetPointer(m_packed)); }
-//+------------------------------------------------------------------+
-//| Status - Return the status                                       |
-//+------------------------------------------------------------------+
-   int               Status(void) const { return(m_status); }
-   bool Configure(COpenCLMy *context,const int candidates,const int length,const int embed,
-                  const int hidden,const int points,const float epsilon,const float bonus,const int frequencies=0);
-   bool Generate(const int config_buffer,const SAQCInferenceView &q,const SAQCInferenceView &iqn,
-                 const ulong seed,const ulong first_candidate,const int count,const bool warmup);
-
-private:
-   bool Allocate(CBufferFloat &buffer,const long elements);
-   bool Complete(const int kernel);
-   bool Grid(const int weight);
-  };
-
-//+------------------------------------------------------------------+
 //| Allocate - Allocate or reuse an OpenCL buffer                    |
 //+------------------------------------------------------------------+
 bool CAlphaQCMGenerator::Allocate(CBufferFloat &buffer,const long elements)
@@ -292,61 +240,6 @@ bool CAlphaQCMGenerator::Generate(const int config_buffer,const SAQCInferenceVie
   }
 
 #ifdef AQCM_ANALYTIC_PROFILE
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileGenerator - Generate profile formulas on GPU     |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileGenerator
-  {
-private:
-   CAlphaQCMOpenCL *OpenCL;
-   CBufferFloat     m_grammar;
-   CBufferFloat     m_packed;
-   CBufferFloat     m_work;
-   CBufferFloat     m_flags;
-   CBufferFloat     m_projection;
-   CBufferFloat     m_basis;
-   CBufferFloat     m_phi;
-   int              m_capacity;
-   int              m_length;
-   int              m_embed;
-   int              m_hidden;
-   int              m_frequencies;
-   int              m_points;
-   int              m_actions;
-   int              m_channels;
-   int              m_window;
-   int              m_binary;
-   int              m_chunk;
-   int              m_steps;
-   int              m_status;
-   uint             m_lanes;
-   uint             m_gridLanes;
-   float            m_epsilon;
-   float            m_bonus;
-   float            m_positionScale;
-   bool             m_unknown;
-   bool             m_generated;
-
-public:
-                     CAlphaQCMProfileGenerator(void):OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),
-                                                     m_unknown(false),m_generated(false) {}
-   static bool       Register(CAlphaQCMOpenCL *context);
-   bool              Configure(CAlphaQCMOpenCL *context,const int candidates,const int length,const int window,
-                               const int &arity[],const int &lookback[],const int embed,const int hidden,
-                               const int points,const float epsilon,const float bonus,const int frequencies,
-                               const float position_scale);
-   bool              Generate(const SAQCInferenceView &q,const SAQCInferenceView &iqn,const ulong seed,
-                              const ulong first_candidate,const int count,const bool warmup);
-   CBufferFloat     *Results(void) { return(m_generated?GetPointer(m_packed):NULL); }
-   int               Status(void) const { return(m_status); }
-
-private:
-   bool              Allocate(CBufferFloat &buffer,const long elements);
-   bool              Complete(const int kernel);
-   bool              Grid(const int weights);
-   bool              CompatibleView(const SAQCInferenceView &view,const bool iqn);
-  };
 
 //+------------------------------------------------------------------+
 //| Register - Add the profile generator to the selective runtime    |
@@ -655,138 +548,13 @@ bool CAlphaQCMProfileGenerator::Generate(const SAQCInferenceView &q,const SAQCIn
    return(true);
   }
 
-#define AQCM_PROFILE_VOCABULARY 64
-#define AQCM_PROFILE_MAX_TOKENS 64
-#define AQCM_PROFILE_POOL_MAGIC 0x41515046
-#define AQCM_PROFILE_POOL_VERSION 1
-
-//+------------------------------------------------------------------+
-//| ENUM_AQCM_PROFILE_OPERATOR - Scalar formula operations           |
-//+------------------------------------------------------------------+
-enum ENUM_AQCM_PROFILE_OPERATOR
-  {
-   AQCM_PROFILE_ADD,
-   AQCM_PROFILE_SUB,
-   AQCM_PROFILE_MUL,
-   AQCM_PROFILE_DIV,
-   AQCM_PROFILE_ABS,
-   AQCM_PROFILE_NEG,
-   AQCM_PROFILE_DELTA,
-   AQCM_PROFILE_LOG,
-   AQCM_PROFILE_SQRT,
-   AQCM_PROFILE_OPERATOR_COUNT
-  };
-
-//+------------------------------------------------------------------+
-//| ENUM_AQCM_PROFILE_SCORE - Candidate ranking objective            |
-//+------------------------------------------------------------------+
-enum ENUM_AQCM_PROFILE_SCORE
-  {
-   AQCM_PROFILE_PEARSON,
-   AQCM_PROFILE_COVARIANCE
-  };
-
-//+------------------------------------------------------------------+
-//| AQCProfileFormula - Fitted formula and its normalized column     |
-//+------------------------------------------------------------------+
-struct AQCProfileFormula
-  {
-   int    length;
-   int    tokens[AQCM_PROFILE_MAX_TOKENS];
-   double score;
-   double mean;
-   double inverse_sd;
-   double weight;
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileEpisodes - Provide candidates and consume scores |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileEpisodes
-  {
-public:
-   virtual bool Next(const int attempt,float &episode[])=0;
-   virtual bool Commit(const float reward)=0;
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileSearch - Deterministic profile formula pool      |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileSearch
-  {
-private:
-   int               m_channels;
-   int               m_window;
-   int               m_max_tokens;
-   int               m_budget;
-   int               m_pool_size;
-   int               m_horizon;
-   int               m_score_kind;
-   int               m_actions;
-   int               m_attempts;
-   ulong             m_seed;
-   bool              m_has_binary;
-   double            m_intercept;
-   int               m_operators[AQCM_PROFILE_VOCABULARY];
-   int               m_arity[AQCM_PROFILE_VOCABULARY];
-   int               m_history[AQCM_PROFILE_VOCABULARY];
-   AQCProfileFormula m_formulas[];
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileSearch - Start without a profile                 |
-//+------------------------------------------------------------------+
-   CAlphaQCMProfileSearch(void):m_channels(0),m_window(0),m_max_tokens(0),m_budget(0),m_pool_size(0),
-                               m_horizon(0),m_score_kind(0),m_actions(0),m_attempts(0),m_seed(0),
-                               m_has_binary(false),m_intercept(0.0) {}
-   bool Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],const int channels,const int window,
-                  const int max_tokens,const int budget,const int pool_size,const int horizon,
-                  const ulong seed,const int score_kind=AQCM_PROFILE_PEARSON);
-   bool Select(const float &data[],const float &labels[],const bool &label_valid[],
-               CAlphaQCMProfileEpisodes *episodes=NULL);
-   bool Grammar(int &arity[],int &lookback[]) const;
-   bool Episode(const int attempt,float &payload[]) const;
-   bool Apply(const float &window_data[],float &features[]) const;
-   bool Apply(const float &window_data[],float &features[],bool &valid[]) const;
-   bool Forecast(const float &features[],double &value) const;
-   bool Save(const int file) const;
-   bool Load(const int file);
-//+------------------------------------------------------------------+
-//| Count - Return the number of selected formulas                   |
-//+------------------------------------------------------------------+
-   int Count(void) const { return(ArraySize(m_formulas)); }
-//+------------------------------------------------------------------+
-//| Attempts - Return the number of candidate attempts               |
-//+------------------------------------------------------------------+
-   int Attempts(void) const { return(m_attempts); }
-
-private:
-   ulong RandomWord(const int attempt,const int position) const;
-   int ResultHistory(const int token,const int depth,const int &history[]) const;
-   ulong Legal(const int position,const int depth,const int &history[]) const;
-   void Advance(const int token,int &depth,int &history[]) const;
-   void Generate(const int attempt,AQCProfileFormula &formula) const;
-   bool DecodeEpisode(const float &episode[],AQCProfileFormula &formula) const;
-   bool ValidFormula(const AQCProfileFormula &formula) const;
-   bool SameFormula(const AQCProfileFormula &left,const AQCProfileFormula &right) const;
-   double Calculate(const int op,const double left,const double right) const;
-   int Evaluate(const AQCProfileFormula &formula,const float &data[],const int stride,
-                const int rows,double &work[]) const;
-   bool FitColumn(AQCProfileFormula &formula,const float &labels[],const bool &label_valid[],
-                  const int rows,const double &work[],const int offset) const;
-   bool FitWeights(AQCProfileFormula &selected[],const int count,const float &data[],
-                   const float &labels[],const bool &label_valid[],const int stride,
-                   const int rows,double &work[],double &intercept) const;
-   bool Publish(const AQCProfileFormula &formulas[],const int count,const int attempts,const double intercept);
-  };
-
 //+------------------------------------------------------------------+
 //| Configure - Compile the ordered scalar grammar                   |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileSearch::Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],const int channels,
-                                      const int window,const int max_tokens,const int budget,
-                                      const int pool_size,const int horizon,const ulong seed,
-                                      const int score_kind)
+                                       const int window,const int max_tokens,const int budget,
+                                       const int pool_size,const int horizon,const ulong seed,
+                                       const int score_kind)
   {
    const int count=ArraySize(ops);
    const long actions=3L+channels+count;

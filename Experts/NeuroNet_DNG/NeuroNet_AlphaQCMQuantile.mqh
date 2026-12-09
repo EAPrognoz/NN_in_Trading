@@ -110,58 +110,6 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
    return(AlphaQCMProjection(projection,context,points,status));
   }
 
-class CAlphaQCMObjective
-  {
-protected:
-   COpenCLMy *OpenCL;
-   CBufferFloat m_next;
-   CBufferFloat m_qGradient;
-   CBufferFloat m_zGradient;
-   CBufferFloat m_qLoss;
-   CBufferFloat m_zLoss;
-   CBufferFloat m_target;
-   CBufferFloat m_rows;
-   CBufferFloat m_selected;
-   CBufferFloat m_priority;
-   CBufferFloat m_flags;
-   CBufferFloat m_tileFlags;
-   int          m_chunk;
-   int          m_status;
-   bool         m_ready;
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMObjective - Initialize the object state                 |
-//+------------------------------------------------------------------+
-   CAlphaQCMObjective(void):OpenCL(NULL),m_chunk(0),m_status(AG_OK),m_ready(false) {}
-//+------------------------------------------------------------------+
-//| Status - Return the status                                       |
-//+------------------------------------------------------------------+
-   int  Status(void) const { return(m_status); }
-//+------------------------------------------------------------------+
-//| QGradient - Return the q gradient                                |
-//+------------------------------------------------------------------+
-   int  QGradient(void) const { return(m_qGradient.GetIndex()); }
-//+------------------------------------------------------------------+
-//| ZGradient - Return the z gradient                                |
-//+------------------------------------------------------------------+
-   int  ZGradient(void) const { return(m_zGradient.GetIndex()); }
-//+------------------------------------------------------------------+
-//| PriorityLoss - Return the priority loss                          |
-//+------------------------------------------------------------------+
-   int  PriorityLoss(void) const { return(m_priority.GetIndex()); }
-   bool Prepare(COpenCLMy *context,AQCReplayBatch &batch,const int q,const int z,const int qt,const int zt,
-                const int rows,const int actions,const int n,const int nt,const float gamma,const float kappa,
-                const int logical,const int base);
-   bool Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNet *qnet,CNet *znet,CNet *qtarget,CNet *ztarget,
-                   const int rows,const int actions,const int n,const int nt,const float gamma,const float kappa,
-                   const float position_scale,const int flags);
-   bool Preflight(const int flags,const int offset);
-
-protected:
-   bool         Reserve(const int rows,const int actions,const int n,const int nt,const int logical);
-  };
-
 //+------------------------------------------------------------------+
 //| Reserve - Reserve target, loss and gradient buffers              |
 //+------------------------------------------------------------------+

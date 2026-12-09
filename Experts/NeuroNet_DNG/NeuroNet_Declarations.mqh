@@ -30209,8 +30209,1598 @@ protected:
 #ifdef NN_ALPHAQCM
 #include "AlphaQCM_Contract.mqh"
 #include "AlphaQCM_NetworkContract.mqh"
-#include "NeuroNet_AlphaQCMNetworkDeclarations.mqh"
+
+//+------------------------------------------------------------------+
+//| AlphaQCM kernel and file constants                               |
+//+------------------------------------------------------------------+
+
+#define def_k_AQReplayTreeLeaves       530
+#define def_k_AQReplayTreeLevel        531
+#define def_k_AQReplayStageEpisode     532
+#define def_k_AQReplayPublishEpisode   533
+#define def_k_AQReplaySample           534
+#define def_k_AQReplayGather           535
+#define def_k_AQReplayTau              536
+#define def_k_AQReplayStagePriorities  537
+#define def_k_AQReplayCommitPriorities 538
+#define def_k_AQReplayMirrorTree       539
+#define def_k_AQReplayCheckIntervals   540
+#define def_k_AQReplayStatus           541
+#define AQC_REPLAY_MAGIC        0x41515250
+#define AQC_REPLAY_VERSION      1
+#define AQC_REPLAY_ROW_HEADER   6
+#define AQC_REPLAY_META_WIDTH   6
+#define AQC_REPLAY_FILE_ROWS    256
+
+#define def_k_AQCMGenerate         620
+#define def_k_AQCMGridFeatures     621
+#define def_k_AQCMGridCosines      622
+#define def_k_AQCMProfileGenerate  623
+#define AQCM_KERNEL_COUNT          640
+
+#define AQCM_FILE_VERSION 1
+#define AQCM_NETWORK_COUNT 4
+
+#resource "AlphaQCM_Replay.cl" as string aqcm_replay_program
+#resource "AlphaQCM_Network.cl" as string aqcm_network_program
+#resource "AlphaQCM_Pool.cl" as string aqcm_pool_program
+#resource "AlphaQCM.cl" as string aqcm_program
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_LOAD_MODE - Select the checkpoint load mode            |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_LOAD_MODE
+  {
+   AQCM_TRAIN,
+   AQCM_INFER,
+   AQCM_VERIFY
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_CONFIG - Index the AlphaQCM configuration              |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_CONFIG
+  {
+   AQCM_CFG_BATCH=AG_CFG_SIZE,
+   AQCM_CFG_CANDIDATES,
+   AQCM_CFG_QUANTILES,
+   AQCM_CFG_TARGET_QUANTILES,
+   AQCM_CFG_POINTS,
+   AQCM_CFG_REPLAY,
+   AQCM_CFG_WARMUP,
+   AQCM_CFG_CREDIT,
+   AQCM_CFG_SYNC,
+   AQCM_CFG_GAMMA,
+   AQCM_CFG_KAPPA,
+   AQCM_CFG_EPSILON,
+   AQCM_CFG_BONUS,
+   AQCM_CFG_FREQUENCIES,
+   AQCM_CFG_PER_EPSILON,
+   AQCM_CFG_PER_BETA,
+   AQCM_CFG_PER_BETA_UPDATES,
+   AQCM_CFG_PER_ALPHA,
+   AQCM_CFG_SIZE
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_STATUS - Report AlphaQCM execution status              |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_STATUS
+  {
+   AQCM_RESOURCE_UNSUPPORTED=21,
+   AQCM_NUMERIC_ERROR,
+   AQCM_UPDATE_INCONSISTENT,
+   AQCM_INCOMPLETE_DATA,
+   AQCM_OPENCL_ERROR
+  };
+
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
+int AlphaQCMLoadMode=AQCM_TRAIN;
+float AlphaQCMExpectedConfig[];
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_POOL_KERNEL - Index the factor-pool kernels            |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_POOL_KERNEL
+  {
+   AQCMPoolOrderedKernel=500,
+   AQCMPoolScoreKernel,
+   AQCMPoolAdvanceKernel,
+   AQCMPoolEvaluatePreparedKernel,
+   AQCMPoolHistoryGlobalKernel
+  };
+
+class CNeuronAlphaQCMEncoderOCL;
+
+//+------------------------------------------------------------------+
+//| ENUM_AQC_MATRIX_LAYOUT - Describe encoder parameter storage      |
+//+------------------------------------------------------------------+
+enum ENUM_AQC_MATRIX_LAYOUT
+  {
+   AQC_EMBED_ROWS,
+   AQC_LSTM_FIOG_ROWS,
+   AQC_DENSE_BIAS_LAST_ROWS
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCInferenceMatrix - Borrowed row-major FP32 parameter matrix.  |
+//+------------------------------------------------------------------+
+struct SAQCInferenceMatrix
+  {
+   int                    buffer;
+   int                    width;
+   int                    rows;
+   ENUM_AQC_MATRIX_LAYOUT layout;
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCInferenceView - Short-lived parameter view from one encoder. |
+//+------------------------------------------------------------------+
+struct SAQCInferenceView
+  {
+   CNeuronAlphaQCMEncoderOCL *owner;
+   COpenCLMy                 *context;
+   ulong                     revision;
+   ulong                     lifetime;
+   int                       length;
+   int                       matrix_count;
+   bool                      iqn;
+   SAQCInferenceMatrix       matrices[6];
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMRecurrentOwner - Expose recurrent state buffers         |
+//+------------------------------------------------------------------+
+class CAlphaQCMRecurrentOwner : public CNeuronAlphaGenPolicyLSTMOCL
+  {
+public:
+//+------------------------------------------------------------------+
+//| FirstIndex - Return the first index                              |
+//+------------------------------------------------------------------+
+   int FirstIndex(void) const { return(m_cFirstMomentumLSTM.GetIndex()); }
+//+------------------------------------------------------------------+
+//| SecondIndex - Return the second index                            |
+//+------------------------------------------------------------------+
+   int SecondIndex(void) const { return(m_cSecondMomentumLSTM.GetIndex()); }
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMatrix - Describe encoder weights and optimizer state        |
+//+------------------------------------------------------------------+
+struct SAQCMatrix
+  {
+   int                    weights;
+   int                    gradient;
+   int                    first;
+   int                    second;
+   int                    width;
+   int                    rows;
+   ENUM_AQC_MATRIX_LAYOUT layout;
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQC_NET_BUFFER - Index the encoder work buffers             |
+//+------------------------------------------------------------------+
+enum ENUM_AQC_NET_BUFFER
+  {
+   AQX_EMBED,AQX_TAPE1,AQX_TAPE2,AQX_STATE,AQX_MEAN,AQX_COS,AQX_PHI,AQX_PRODUCT,
+   AQX_HIDDEN,AQX_RESULT,AQX_GHIDDEN,AQX_GPRODUCT,AQX_GPHI,AQX_GMEAN,AQX_GINTER,
+   AQX_GEMBED,AQX_GATES,AQX_FLAGS,AQX_COUNT
+  };
+
+//+------------------------------------------------------------------+
+//| CNeuronAlphaQCMEncoderOCL - Encode search prefixes               |
+//+------------------------------------------------------------------+
+class CNeuronAlphaQCMEncoderOCL : public CNeuronBaseOCL
+  {
+protected:
+   CNeuronAlphaGenDenseOCL  m_embedding;
+   CNeuronAlphaGenDenseOCL  m_tau;
+   CNeuronAlphaGenDenseOCL  m_hidden;
+   CNeuronAlphaGenDenseOCL  m_head;
+   CAlphaQCMRecurrentOwner  m_first;
+   CAlphaQCMRecurrentOwner  m_second;
+   CBufferFloat             m_work[AQX_COUNT];
+   int                      m_L;
+   int                      m_A;
+   int                      m_E;
+   int                      m_H;
+   int                      m_M;
+   int                      m_B;
+   int                      m_N;
+   int                      m_tokens;
+   int                      m_lengths;
+   int                      m_taus;
+   int                      m_prepared;
+   float                    m_position_scale;
+   bool                     m_iqn;
+   bool                     m_forward_ready;
+   bool                     m_gradient_ready;
+   bool                     m_bound;
+   ulong                    m_revision;
+   ulong                    m_viewLifetime;
+
+public:
+   CNeuronAlphaQCMEncoderOCL(void);
+   ~CNeuronAlphaQCMEncoderOCL(void);
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
+   virtual int Type(void) const override { return(defNeuronAlphaQCMEncoderOCL); }
+   bool Configure(COpenCLMy *context,const bool iqn,const int length,const int actions,
+                  const int embedding,const int hidden,const int frequencies);
+   bool InitializeWeights(const ulong seed,const uint stream);
+   bool ExportInferenceViews(SAQCInferenceView &view);
+   bool ValidateInferenceView(const SAQCInferenceView &view);
+   bool ReserveBatch(const int rows,const int quantiles);
+   void ReleaseWorkspace(void);
+   bool BindBatch(const int tokens,const int lengths,const int tau,const int rows,const int quantiles,
+                  const int first,const float position_scale);
+//+------------------------------------------------------------------+
+//| Result - Return the result                                       |
+//+------------------------------------------------------------------+
+   int Result(void) const { return(m_work[AQX_RESULT].GetIndex()); }
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
+   virtual int getOutputIndex(void) const override { return(Result()); }
+   bool BeginUpdate(void);
+   bool PrepareGradient(const int gradient);
+   bool Backward(const int gradient);
+   bool Preflight(const int flags,const int offset,const bool parameters=true);
+   bool Apply(void);
+   virtual bool WeightsUpdate(CNeuronBaseOCL *source,float fraction) override;
+   virtual bool Save(const int handle) override;
+   virtual bool Load(const int handle) override;
+
+protected:
+//+------------------------------------------------------------------+
+//| MatrixCount - Return the matrix count                            |
+//+------------------------------------------------------------------+
+   int  MatrixCount(void) const { return(m_iqn?6:5); }
+   bool MatrixView(const int id,SAQCMatrix &v);
+   bool Geometry(void);
+   bool Workspace(const bool backward);
+   bool ReserveInput(int &buffer,const long count);
+   void ReleaseInput(int &buffer);
+   bool Recur(const bool second);
+   bool Reverse(const bool second);
+   bool DenseRows(const int x,const int w,const int y,const int rows,const int inputs,const int outputs,const int relu);
+   bool DenseBackward(const int x,const int dy,const int dx,const int parameter,const int rows,const bool relu);
+   bool RunBackward(void);
+   virtual bool feedForward(CNeuronBaseOCL *previous) override;
+   virtual bool calcInputGradients(CNeuronBaseOCL *previous) override;
+   virtual bool updateInputWeights(CNeuronBaseOCL *previous) override;
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQC_REPLAY_STATUS - Replay transaction result               |
+//+------------------------------------------------------------------+
+enum ENUM_AQC_REPLAY_STATUS
+  {
+   AQC_REPLAY_OK=0,
+   AQC_REPLAY_NUMERIC=1,
+   AQC_REPLAY_PAYLOAD=2,
+   AQC_REPLAY_STALE=3,
+   AQC_REPLAY_RESOURCE=4,
+   AQC_REPLAY_INCONSISTENT=5,
+   AQC_REPLAY_OPENCL_ERROR=6
+  };
+
+//+------------------------------------------------------------------+
+//| AQCReplayBatch - Borrowed device views of one sampled minibatch  |
+//+------------------------------------------------------------------+
+struct AQCReplayBatch
+  {
+   int tokens;       // int[B,L]
+   int lengths;      // int[B]
+   int next_tokens;  // int[B,L]
+   int next_lengths; // int[B]
+   int next_legal;   // int[B,A]
+   int actions;      // int[B]
+   int rewards;      // float[B]
+   int done;         // int[B]
+   int weights;      // float[B]
+   int tau;          // float[B,N]
+   int next_tau;     // float[B,N']
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQC_REPLAY_BUFFER - Replay-owned typed OpenCL allocations   |
+//+------------------------------------------------------------------+
+enum ENUM_AQC_REPLAY_BUFFER
+  {
+   AQC_RB_STATE,
+   AQC_RB_METADATA,
+   AQC_RB_CHANGES,
+   AQC_RB_STATUS,
+   AQC_RB_PARTIAL,
+   AQC_RB_SCALAR,
+   AQC_RB_SELECTED,
+   AQC_RB_GENERATIONS,
+   AQC_RB_TOKENS,
+   AQC_RB_LENGTHS,
+   AQC_RB_NEXT_TOKENS,
+   AQC_RB_NEXT_LENGTHS,
+   AQC_RB_NEXT_LEGAL,
+   AQC_RB_ACTIONS,
+   AQC_RB_DONE,
+   AQC_RB_COUNT
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMReplay - GPU transition ring and prioritized sampling   |
+//+------------------------------------------------------------------+
+class CAlphaQCMReplay
+  {
+private:
+   COpenCLMy *OpenCL;
+   int        m_iBuffer[AQC_RB_COUNT];
+   int        m_iCapacity;
+   int        m_iLength;
+   int        m_iActions;
+   int        m_iBatch;
+   int        m_iQuantiles;
+   int        m_iTargetQuantiles;
+   int        m_iLeaves;
+   int        m_iDepth;
+   uint       m_uTreeLanes;
+   uint       m_uStatusLanes;
+   int        m_iSize;
+   int        m_iHead;
+   ulong      m_uVerified;
+   float      m_fPriorityEpsilon;
+   float      m_fBetaInitial;
+   ulong      m_uBetaUpdates;
+   bool       m_bReady;
+   bool       m_bConsistent;
+   bool       m_bSnapshot;
+   bool       m_bRestoring;
+   int        m_iDirty;
+   ENUM_AQC_REPLAY_STATUS m_eStatus;
+//--- Persistent float data and the fixed association CDF mirrors.
+   CBufferFloat m_cRewards;
+   CBufferFloat m_cPriorities;
+   CBufferFloat m_cLiveTree;
+   CBufferFloat m_cStagedTree;
+//--- Reload staging is released once the post-Build device restore completes.
+   int   m_iSavedState[];
+   ulong m_uSavedMetadata[];
+   float m_fSavedRewards[];
+   float m_fSavedPriorities[];
+//--- Batch float buffers share the lifetime of the typed batch views.
+   CBufferFloat m_cBatchRewards;
+   CBufferFloat m_cBatchWeights;
+   CBufferFloat m_cTau;
+   CBufferFloat m_cNextTau;
+
+public:
+   CAlphaQCMReplay(void);
+   ~CAlphaQCMReplay(void);
+   bool Configure(COpenCLMy *context,const int capacity,const int length,const int actions,
+                  const int batch,const int current_quantiles,const int target_quantiles,
+                  const float priority_epsilon,const float beta_initial,
+                  const ulong beta_updates,const float alpha);
+   bool Initialize(void);
+   bool PublishEpisode(const int results,const int row,const int steps,const int rewards,
+                       const int reward_index,const ulong candidate_id,const ulong window_revision,
+                       const ulong prepared_before,const ulong prepared_after,const ulong active_generation);
+   bool Sample(const ulong seed,const ulong logical_id,const ulong accepted,AQCReplayBatch &batch);
+   bool PreparePriorities(const int loss);
+   bool CommitPriorities(void);
+   bool ReleaseBatch(void);
+   bool Save(const int file);
+   bool Load(const int file,const int capacity,const int length,const int actions,
+             const ulong next_candidate,const bool restore);
+   bool Restore(void);
+//+------------------------------------------------------------------+
+//| Size - Return the size                                           |
+//+------------------------------------------------------------------+
+   int Size(void) const { return(m_iSize); }
+//+------------------------------------------------------------------+
+//| Verified - Return the verified                                   |
+//+------------------------------------------------------------------+
+   ulong Verified(void) const { return(m_uVerified); }
+//+------------------------------------------------------------------+
+//| Consistent - Check consistent                                    |
+//+------------------------------------------------------------------+
+   bool Consistent(void) const { return(m_bConsistent); }
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
+   ENUM_AQC_REPLAY_STATUS LastStatus(void) const { return(m_eStatus); }
+
+private:
+   void Clear(void);
+   void ClearRestore(void);
+   bool AllocateInteger(const ENUM_AQC_REPLAY_BUFFER slot,const long count,const int width);
+   bool AllocateFloat(CBufferFloat &buffer,const long count);
+   bool Fail(const ENUM_AQC_REPLAY_STATUS status,const string message);
+   bool Run(const int kernel,const uint first,const uint second=0,const uint local=0);
+   bool BuildTree(const int size,const int changes);
+   bool MirrorTree(const bool publish,const int changes);
+   bool CheckTree(const int size);
+   bool CheckStatus(const int count);
+   bool Discard(void);
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMOpenCL - Collect and build the model's kernel graph     |
+//+------------------------------------------------------------------+
+class CAlphaQCMOpenCL:public COpenCLMy
+  {
+private:
+   bool              m_collecting;
+   int               m_mode;
+   int               m_required_count;
+   string            m_required[];
+   long              m_kernel_group[];
+   long              m_kernel_local[];
+   long              m_local_memory;
+   long              m_global_memory;
+   long              m_max_allocation;
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMOpenCL - Initialize the object state                    |
+//+------------------------------------------------------------------+
+   CAlphaQCMOpenCL(void):m_collecting(false),m_mode(AQCM_TRAIN),m_required_count(0),
+                                           m_local_memory(0),m_global_memory(0),m_max_allocation(0) {}
+   bool Begin(const int device=CL_USE_GPU_ONLY);
+//+------------------------------------------------------------------+
+//| IsCollectingSelectiveKernels - Check selective kernel collection |
+//+------------------------------------------------------------------+
+   virtual bool IsCollectingSelectiveKernels(void) const override
+     {
+      return(m_collecting&&GetContext()!=INVALID_HANDLE);
+     }
+   bool Require(const int id,const string name);
+   virtual bool RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZATION optimizer) override;
+   bool Build(void);
+   uint GroupSize(const int kernel,const uint maximum,const uint minimum,const ulong dynamic_bytes=0) const;
+   bool ValidateLocalMemory(const int kernel);
+   bool ValidateTradingLocalMemory(const int hidden);
+   bool CanAllocate(const ulong elements,const uint bytes_per_element) const;
+
+private:
+   bool Supports12(const string version,const string prefix) const;
+   bool DeviceLimits(void);
+   int KernelEnd(const string &source,const int start) const;
+   bool SelectSource(string &source) const;
+   bool CreateKernels(const int program);
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMGenerator - Own transient prefix and QCM workspace.     |
+//+------------------------------------------------------------------+
+class CAlphaQCMGenerator
+  {
+private:
+   CAlphaQCMOpenCL *OpenCL;
+   CBufferFloat m_packed;
+   CBufferFloat m_work;
+   CBufferFloat m_flags;
+   CBufferFloat m_projection;
+   CBufferFloat m_basis;
+   CBufferFloat m_phi;
+   int m_capacity;
+   int m_length;
+   int m_embed;
+   int m_hidden;
+   int m_frequencies;
+   int m_points;
+   int m_chunk;
+   int m_steps;
+   int m_status;
+   uint m_lanes;
+   uint m_gridLanes;
+   float m_epsilon;
+   float m_bonus;
+   bool m_unknown;
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMGenerator - Initialize the object state                 |
+//+------------------------------------------------------------------+
+   CAlphaQCMGenerator():OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),m_unknown(false) {}
+//+------------------------------------------------------------------+
+//| Results - Return the results                                     |
+//+------------------------------------------------------------------+
+   CBufferFloat      *Results(void) { return(GetPointer(m_packed)); }
+//+------------------------------------------------------------------+
+//| Status - Return the status                                       |
+//+------------------------------------------------------------------+
+   int               Status(void) const { return(m_status); }
+   bool Configure(COpenCLMy *context,const int candidates,const int length,const int embed,
+                  const int hidden,const int points,const float epsilon,const float bonus,const int frequencies=0);
+   bool Generate(const int config_buffer,const SAQCInferenceView &q,const SAQCInferenceView &iqn,
+                 const ulong seed,const ulong first_candidate,const int count,const bool warmup);
+
+private:
+   bool Allocate(CBufferFloat &buffer,const long elements);
+   bool Complete(const int kernel);
+   bool Grid(const int weight);
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMObjective - Compute distributional search losses        |
+//+------------------------------------------------------------------+
+class CAlphaQCMObjective
+  {
+protected:
+   COpenCLMy *OpenCL;
+   CBufferFloat m_next;
+   CBufferFloat m_qGradient;
+   CBufferFloat m_zGradient;
+   CBufferFloat m_qLoss;
+   CBufferFloat m_zLoss;
+   CBufferFloat m_target;
+   CBufferFloat m_rows;
+   CBufferFloat m_selected;
+   CBufferFloat m_priority;
+   CBufferFloat m_flags;
+   CBufferFloat m_tileFlags;
+   int          m_chunk;
+   int          m_status;
+   bool         m_ready;
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMObjective - Initialize the object state                 |
+//+------------------------------------------------------------------+
+   CAlphaQCMObjective(void):OpenCL(NULL),m_chunk(0),m_status(AG_OK),m_ready(false) {}
+//+------------------------------------------------------------------+
+//| Status - Return the status                                       |
+//+------------------------------------------------------------------+
+   int  Status(void) const { return(m_status); }
+//+------------------------------------------------------------------+
+//| QGradient - Return the q gradient                                |
+//+------------------------------------------------------------------+
+   int  QGradient(void) const { return(m_qGradient.GetIndex()); }
+//+------------------------------------------------------------------+
+//| ZGradient - Return the z gradient                                |
+//+------------------------------------------------------------------+
+   int  ZGradient(void) const { return(m_zGradient.GetIndex()); }
+//+------------------------------------------------------------------+
+//| PriorityLoss - Return the priority loss                          |
+//+------------------------------------------------------------------+
+   int  PriorityLoss(void) const { return(m_priority.GetIndex()); }
+   bool Prepare(COpenCLMy *context,AQCReplayBatch &batch,const int q,const int z,const int qt,const int zt,
+                const int rows,const int actions,const int n,const int nt,const float gamma,const float kappa,
+                const int logical,const int base);
+   bool Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNet *qnet,CNet *znet,CNet *qtarget,CNet *ztarget,
+                   const int rows,const int actions,const int n,const int nt,const float gamma,const float kappa,
+                   const float position_scale,const int flags);
+   bool Preflight(const int flags,const int offset);
+
+protected:
+   bool         Reserve(const int rows,const int actions,const int n,const int nt,const int logical);
+  };
+
+//+------------------------------------------------------------------+
+//| CNeuronAlphaQCMOCL - Own the search and trading lifecycles.      |
+//+------------------------------------------------------------------+
+class CNeuronAlphaQCMOCL : public CNeuronAlphaGenOCL
+  {
+protected:
+   CNet                    m_qOnline;
+   CNet                    m_qTarget;
+   CNet                    m_zOnline;
+   CNet                    m_zTarget;
+   CAlphaQCMReplay         m_replay;
+   CAlphaQCMGenerator      m_generator;
+   CAlphaQCMObjective      m_objective;
+   AQCReplayBatch          m_batch;
+   CBufferFloat            m_reward;
+   CBufferFloat            m_preflight;
+   float                   m_qcmConfig[];
+   int                     m_loadMode;
+   ulong                   m_updates;
+   ulong                   m_syncs;
+   ulong                   m_candidate;
+   ulong                   m_lastEvent;
+   ulong                   m_lastDecision;
+   ulong                   m_preparedRevision;
+   ulong                   m_activeGeneration;
+   ulong                   m_preparedWindow;
+   float                   m_preparedIC;
+   bool                    m_preparedUsable;
+   ulong                   m_observationWatermark;
+   string                  m_historySymbol;
+   string                  m_historyServer;
+   ENUM_TIMEFRAMES         m_historyTimeframe;
+   bool                    m_qReady;
+   bool                    m_updateInProgress;
+   bool                    m_boundedLearner;
+   bool                    m_bootstrap;
+   bool                    m_recoverable;
+   ulong                   m_searchAttempts;
+   ulong                   m_searchEpisodes;
+
+public:
+   CNeuronAlphaQCMOCL(void);
+   virtual bool      Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
+   virtual int       Type(void) const override { return(defNeuronAlphaQCMOCL); }
+   virtual bool      Save(const int handle) override;
+   virtual bool      Load(const int handle) override;
+   bool              Configure(const float &config[],const ulong seed);
+   bool              AfterBuild(const bool created);
+   bool              FinishSearch(const bool drain=true);
+//+------------------------------------------------------------------+
+//| BootstrapPending - Check whether bootstrap is pending            |
+//+------------------------------------------------------------------+
+   bool              BootstrapPending(void) const { return(m_bootstrap&&m_bSearchBudgetPending); }
+   bool              ContinueBootstrap(void);
+//+------------------------------------------------------------------+
+//| SetBoundedLearner - Set bounded learner                          |
+//+------------------------------------------------------------------+
+   void              SetBoundedLearner(const bool bounded) { m_boundedLearner=bounded; }
+   bool              HasSearchDebt(void);
+   bool              DrainSearchStep(void);
+   bool              CanRecover(void) const;
+   bool              ResumeRecovery(void);
+//+------------------------------------------------------------------+
+//| SearchAttempts - Return the search attempts                      |
+//+------------------------------------------------------------------+
+   ulong             SearchAttempts(void) const { return(m_searchAttempts); }
+//+------------------------------------------------------------------+
+//| SearchEpisodes - Return the search episodes                      |
+//+------------------------------------------------------------------+
+   ulong             SearchEpisodes(void) const { return(m_searchEpisodes); }
+   bool              SafeToSave(void) const;
+   bool              CausalIdentity(const string symbol,const ENUM_TIMEFRAMES timeframe);
+//+------------------------------------------------------------------+
+//| LastServiceEvent - Return the last service event                 |
+//+------------------------------------------------------------------+
+   ulong             LastServiceEvent(void) const { return(m_lastEvent); }
+//+------------------------------------------------------------------+
+//| LastServiceDecision - Return the last service decision           |
+//+------------------------------------------------------------------+
+   ulong             LastServiceDecision(void) const { return(m_lastDecision); }
+   bool              IssueEvent(ulong &id);
+   bool              IssueDecision(ulong &id);
+//+------------------------------------------------------------------+
+//| SearchV - Return the search v                                    |
+//+------------------------------------------------------------------+
+   ulong             SearchV(void) { return(m_replay.Verified()); }
+//+------------------------------------------------------------------+
+//| SearchU - Return the search u                                    |
+//+------------------------------------------------------------------+
+   ulong             SearchU(void) const { return(m_updates); }
+//+------------------------------------------------------------------+
+//| TargetSyncs - Return the target syncs                            |
+//+------------------------------------------------------------------+
+   ulong             TargetSyncs(void) const { return(m_syncs); }
+//+------------------------------------------------------------------+
+//| ActiveGeneration - Return the active generation                  |
+//+------------------------------------------------------------------+
+   ulong             ActiveGeneration(void) const { return(m_activeGeneration); }
+//+------------------------------------------------------------------+
+//| PreparedRevision - Return the prepared revision                  |
+//+------------------------------------------------------------------+
+   ulong             PreparedRevision(void) const { return(m_preparedRevision); }
+//+------------------------------------------------------------------+
+//| CausalWatermark - Return the causal watermark                    |
+//+------------------------------------------------------------------+
+   ulong             CausalWatermark(void) const { return(m_observationWatermark); }
+//+------------------------------------------------------------------+
+//| SetPoolWarmupHistory - Set pool warmup history                   |
+//+------------------------------------------------------------------+
+   bool              SetPoolWarmupHistory(const float &history[],const int count)
+     {
+      return(m_cPool.SetWarmupHistory(history,count));
+     }
+
+protected:
+   bool     TradeWorkspace(void);
+   bool     SearchWorkspace(const bool create);
+   bool     BuildNetwork(CNet *net,const bool iqn,const bool configure=true);
+   bool     NetworkLoad(CNet *net,const int handle,const bool restore,const bool iqn);
+   bool     Search(CBufferFloat *market,const ulong boundary,const bool defer_publication=false);
+   bool     PreparePublication(CBufferFloat *market,const ulong boundary);
+   bool     TradingAction(CNeuronBaseOCL *source,const ulong boundary);
+   bool     CheckTradingAction(void);
+   bool     PublishPool(CNeuronBaseOCL *source,const int flags,const ulong boundary);
+   bool     ObservePool(CNeuronBaseOCL *source,const int flags,const ulong boundary);
+   bool     Learn(void);
+   bool     LearnBatch(AQCReplayBatch &batch);
+   bool     Broken(const int status,const bool recoverable=false);
+   int      ReplayFailure(void) const;
+   virtual bool feedForward(CNeuronBaseOCL *source) override;
+   virtual bool feedForward(CNeuronBaseOCL *source,CBufferFloat *context) override;
+  };
+
+#ifdef AQCM_ANALYTIC_PROFILE
+
+#define AQCM_PROFILE_VOCABULARY 64
+#define AQCM_PROFILE_MAX_TOKENS 64
+#define AQCM_PROFILE_POOL_MAGIC 0x41515046
+#define AQCM_PROFILE_POOL_VERSION 1
+
+#define AQCM_PROFILE_HEADS_MAGIC   0x41515048
+#define AQCM_PROFILE_HEADS_VERSION 1
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_FEATURE_SOURCE - Select the raw observation source     |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_FEATURE_SOURCE
+  {
+   AQCM_FEATURE_OPEN,
+   AQCM_FEATURE_HIGH,
+   AQCM_FEATURE_LOW,
+   AQCM_FEATURE_CLOSE,
+   AQCM_FEATURE_VOLUME,
+   AQCM_FEATURE_INDICATOR,
+   AQCM_FEATURE_CSV
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileFeature - Describe one feature in channel order      |
+//+------------------------------------------------------------------+
+struct SAQCMProfileFeature
+  {
+   string                   name;
+   ENUM_AQCM_FEATURE_SOURCE source;
+   string                   symbol;
+   ENUM_TIMEFRAMES          timeframe;
+   string                   location;
+   int                      buffer;
+   int                      max_age_seconds;
+   string                   units;
+  };
+
+enum ENUM_AQCM_PROFILE_TARGET
+  {
+   AQCM_TARGET_RETURN,
+   AQCM_TARGET_POSITIVE
+  };
+
+struct SAQCMProfileTarget
+  {
+   string                   name;
+   int                      feature;
+   int                      horizon;
+   ENUM_AQCM_PROFILE_TARGET kind;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileGenerator - Generate profile formulas on GPU     |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileGenerator
+  {
+private:
+   CAlphaQCMOpenCL *OpenCL;
+   CBufferFloat     m_grammar;
+   CBufferFloat     m_packed;
+   CBufferFloat     m_work;
+   CBufferFloat     m_flags;
+   CBufferFloat     m_projection;
+   CBufferFloat     m_basis;
+   CBufferFloat     m_phi;
+   int              m_capacity;
+   int              m_length;
+   int              m_embed;
+   int              m_hidden;
+   int              m_frequencies;
+   int              m_points;
+   int              m_actions;
+   int              m_channels;
+   int              m_window;
+   int              m_binary;
+   int              m_chunk;
+   int              m_steps;
+   int              m_status;
+   uint             m_lanes;
+   uint             m_gridLanes;
+   float            m_epsilon;
+   float            m_bonus;
+   float            m_positionScale;
+   bool             m_unknown;
+   bool             m_generated;
+
+public:
+                     CAlphaQCMProfileGenerator(void):OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),
+                                                     m_unknown(false),m_generated(false) {}
+   static bool       Register(CAlphaQCMOpenCL *context);
+   bool              Configure(CAlphaQCMOpenCL *context,const int candidates,const int length,const int window,
+                               const int &arity[],const int &lookback[],const int embed,const int hidden,
+                               const int points,const float epsilon,const float bonus,const int frequencies,
+                               const float position_scale);
+   bool              Generate(const SAQCInferenceView &q,const SAQCInferenceView &iqn,const ulong seed,
+                              const ulong first_candidate,const int count,const bool warmup);
+   CBufferFloat     *Results(void) { return(m_generated?GetPointer(m_packed):NULL); }
+   int               Status(void) const { return(m_status); }
+
+private:
+   bool              Allocate(CBufferFloat &buffer,const long elements);
+   bool              Complete(const int kernel);
+   bool              Grid(const int weights);
+   bool              CompatibleView(const SAQCInferenceView &view,const bool iqn);
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_PROFILE_OPERATOR - Scalar formula operations           |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_PROFILE_OPERATOR
+  {
+   AQCM_PROFILE_ADD,
+   AQCM_PROFILE_SUB,
+   AQCM_PROFILE_MUL,
+   AQCM_PROFILE_DIV,
+   AQCM_PROFILE_ABS,
+   AQCM_PROFILE_NEG,
+   AQCM_PROFILE_DELTA,
+   AQCM_PROFILE_LOG,
+   AQCM_PROFILE_SQRT,
+   AQCM_PROFILE_OPERATOR_COUNT
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_PROFILE_SCORE - Candidate ranking objective            |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_PROFILE_SCORE
+  {
+   AQCM_PROFILE_PEARSON,
+   AQCM_PROFILE_COVARIANCE
+  };
+
+//+------------------------------------------------------------------+
+//| AQCProfileFormula - Fitted formula and its normalized column     |
+//+------------------------------------------------------------------+
+struct AQCProfileFormula
+  {
+   int    length;
+   int    tokens[AQCM_PROFILE_MAX_TOKENS];
+   double score;
+   double mean;
+   double inverse_sd;
+   double weight;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileEpisodes - Provide candidates and consume scores |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileEpisodes
+  {
+public:
+   virtual bool Next(const int attempt,float &episode[])=0;
+   virtual bool Commit(const float reward)=0;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileSearch - Deterministic profile formula pool      |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileSearch
+  {
+private:
+   int               m_channels;
+   int               m_window;
+   int               m_max_tokens;
+   int               m_budget;
+   int               m_pool_size;
+   int               m_horizon;
+   int               m_score_kind;
+   int               m_actions;
+   int               m_attempts;
+   ulong             m_seed;
+   bool              m_has_binary;
+   double            m_intercept;
+   int               m_operators[AQCM_PROFILE_VOCABULARY];
+   int               m_arity[AQCM_PROFILE_VOCABULARY];
+   int               m_history[AQCM_PROFILE_VOCABULARY];
+   AQCProfileFormula m_formulas[];
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileSearch - Start without a profile                 |
+//+------------------------------------------------------------------+
+   CAlphaQCMProfileSearch(void):m_channels(0),m_window(0),m_max_tokens(0),m_budget(0),m_pool_size(0),
+                               m_horizon(0),m_score_kind(0),m_actions(0),m_attempts(0),m_seed(0),
+                               m_has_binary(false),m_intercept(0.0) {}
+   bool Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],const int channels,const int window,
+                  const int max_tokens,const int budget,const int pool_size,const int horizon,
+                  const ulong seed,const int score_kind=AQCM_PROFILE_PEARSON);
+   bool Select(const float &data[],const float &labels[],const bool &label_valid[],
+               CAlphaQCMProfileEpisodes *episodes=NULL);
+   bool Grammar(int &arity[],int &lookback[]) const;
+   bool Episode(const int attempt,float &payload[]) const;
+   bool Apply(const float &window_data[],float &features[]) const;
+   bool Apply(const float &window_data[],float &features[],bool &valid[]) const;
+   bool Forecast(const float &features[],double &value) const;
+   bool Save(const int file) const;
+   bool Load(const int file);
+//+------------------------------------------------------------------+
+//| Count - Return the number of selected formulas                   |
+//+------------------------------------------------------------------+
+   int Count(void) const { return(ArraySize(m_formulas)); }
+//+------------------------------------------------------------------+
+//| Attempts - Return the number of candidate attempts               |
+//+------------------------------------------------------------------+
+   int Attempts(void) const { return(m_attempts); }
+
+private:
+   ulong RandomWord(const int attempt,const int position) const;
+   int ResultHistory(const int token,const int depth,const int &history[]) const;
+   ulong Legal(const int position,const int depth,const int &history[]) const;
+   void Advance(const int token,int &depth,int &history[]) const;
+   void Generate(const int attempt,AQCProfileFormula &formula) const;
+   bool DecodeEpisode(const float &episode[],AQCProfileFormula &formula) const;
+   bool ValidFormula(const AQCProfileFormula &formula) const;
+   bool SameFormula(const AQCProfileFormula &left,const AQCProfileFormula &right) const;
+   double Calculate(const int op,const double left,const double right) const;
+   int Evaluate(const AQCProfileFormula &formula,const float &data[],const int stride,
+                const int rows,double &work[]) const;
+   bool FitColumn(AQCProfileFormula &formula,const float &labels[],const bool &label_valid[],
+                  const int rows,const double &work[],const int offset) const;
+   bool FitWeights(AQCProfileFormula &selected[],const int count,const float &data[],
+                   const float &labels[],const bool &label_valid[],const int stride,
+                   const int rows,double &work[],double &intercept) const;
+   bool Publish(const AQCProfileFormula &formulas[],const int count,const int attempts,const double intercept);
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileLearning - Configure distributional search           |
+//+------------------------------------------------------------------+
+struct SAQCMProfileLearning
+  {
+   int   candidates;
+   int   capacity;
+   int   batch;
+   int   quantiles;
+   int   target_quantiles;
+   int   embedding;
+   int   hidden;
+   int   frequencies;
+   int   points;
+   int   sync;
+   float epsilon;
+   float bonus;
+   float gamma;
+   float kappa;
+   float position_scale;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileLearner - Train the native search networks       |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileLearner : public CAlphaQCMProfileEpisodes
+  {
+private:
+   CAlphaQCMOpenCL           m_runtime;
+   CNet                      m_q;
+   CNet                      m_q_target;
+   CNet                      m_z;
+   CNet                      m_z_target;
+   CAlphaQCMReplay           m_replay;
+   CAlphaQCMObjective        m_objective;
+   CAlphaQCMProfileGenerator m_generator;
+   CBufferFloat              m_preflight;
+   CBufferFloat              m_reward;
+   SAQCMProfileLearning      m_config;
+   int                       m_arity[];
+   int                       m_lookback[];
+   float                     m_payload[];
+   int                       m_length;
+   int                       m_window;
+   int                       m_budget;
+   int                       m_actions;
+   int                       m_channels;
+   int                       m_wave;
+   int                       m_pending;
+   int                       m_steps;
+   ulong                     m_seed;
+   ulong                     m_next;
+   ulong                     m_updates;
+   ulong                     m_syncs;
+   ulong                     m_boundary;
+   bool                      m_consistent;
+
+public:
+                             CAlphaQCMProfileLearner(void);
+   bool                      Configure(const SAQCMProfileLearning &config,const int length,const int window,
+                                       const int budget,const int channels,const int &arity[],
+                                       const int &lookback[],const ulong seed);
+   bool                      Start(const datetime boundary);
+   virtual bool              Next(const int attempt,float &episode[]) override;
+   virtual bool              Commit(const float reward) override;
+   bool                      Save(const int handle);
+   bool                      Load(const int handle,const bool restore);
+   ulong                     Verified(void) const { return(m_replay.Verified()); }
+   ulong                     Updates(void) const { return(m_updates); }
+   ulong                     Syncs(void) const { return(m_syncs); }
+   ulong                     Boundary(void) const { return(m_boundary); }
+
+private:
+   CNeuronAlphaQCMEncoderOCL *Layer(CNet &net) { return((CNeuronAlphaQCMEncoderOCL *)net.Layer(1)); }
+   bool                      Graph(CNet &net,const bool iqn,const bool configure);
+   bool                      Begin(const bool create);
+   bool                      TrainMode(void);
+   bool                      Generate(const int count);
+   bool                      Learn(void);
+   bool                      LoadGraph(CNet &net,const int handle,const bool iqn,const bool restore);
+  };
+
+//+------------------------------------------------------------------+
+//| ENUM_AQCM_PROFILE_LOSS - Define the output objective             |
+//+------------------------------------------------------------------+
+enum ENUM_AQCM_PROFILE_LOSS
+  {
+   AQCM_PROFILE_MSE=0,
+   AQCM_PROFILE_BCE=1
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileHead - Describe an output slice and its loss         |
+//+------------------------------------------------------------------+
+struct SAQCMProfileHead
+  {
+   string                 name;
+   ENUM_AQCM_PROFILE_LOSS loss;
+   float                  weight;
+   int                    size;
+  };
+
+class CSelectiveOpenCL;
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileHeads - Train a configurable dense output model  |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileHeads
+  {
+private:
+   CSelectiveOpenCL  *m_context;
+   CNet              *m_net;
+   SAQCMProfileHead   m_heads[];
+   int                m_widths[];
+   int                m_updates;
+   bool               m_failed;
+   string             m_error;
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileHeads - Initialize an empty output model         |
+//+------------------------------------------------------------------+
+   CAlphaQCMProfileHeads(void):m_context(NULL),m_net(NULL),m_updates(0),m_failed(false) {}
+   ~CAlphaQCMProfileHeads(void);
+
+   bool   Configure(const SAQCMProfileHead &heads[],const int &hidden[],const int inputs,const ulong seed);
+   bool   Predict(const float &features[],float &output[]);
+   bool   Train(const float &features[],const float &target[],const bool &valid[],double &loss);
+   bool   Save(const int file);
+   bool   Save(const string path);
+   bool   Load(const int file);
+   bool   Load(const string path);
+
+//+------------------------------------------------------------------+
+//| Error - Report the latest operation error                        |
+//+------------------------------------------------------------------+
+   string Error(void) const { return(m_error); }
+//+------------------------------------------------------------------+
+//| Updates - Report the number of applied training examples         |
+//+------------------------------------------------------------------+
+   int    Updates(void) const { return(m_updates); }
+
+private:
+   bool   Fail(const string message);
+   bool   CreateNetwork(CNet *network,CSelectiveOpenCL *context,const int &widths[]);
+   bool   InitializeWeights(CNet *network,const int &widths[],const ulong seed);
+   bool   Forward(const float &features[],float &logits[]);
+   double Probability(const double logit) const;
+   bool   LoadState(const int file,const bool exact);
+   bool   MatchHeader(const int file,uint &updates);
+  };
+
+#ifdef AQCM_ADVISOR
+
+#define AQCM_ANALYSIS_FORMAT 0x41515003
+#define AQCM_ANALYSIS_INFERENCE_FORMAT 0x41515002
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileObservation - Keep the event and publication times   |
+//+------------------------------------------------------------------+
+struct SAQCMProfileObservation
+  {
+   datetime       observed;
+   datetime       available;
+   float          value;
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileSeries - Own the resources for one feature           |
+//+------------------------------------------------------------------+
+struct SAQCMProfileSeries
+  {
+   SAQCMProfileFeature      feature;
+   int                      indicator;
+   SAQCMProfileObservation observations[];
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Read observations at closed-bar cutoffs   |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileData
+  {
+private:
+   SAQCMProfileSeries m_series[];
+   string             m_clock_symbol;
+   ENUM_TIMEFRAMES    m_clock_period;
+   int                m_window;
+   string             m_error;
+   string             m_identity;
+   datetime           m_clock_opens[];
+   datetime           m_cutoffs[];
+   float              m_values[];
+   datetime           m_cached_cutoffs[];
+   float              m_cached_values[];
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Start with no configured features         |
+//+------------------------------------------------------------------+
+                     CAlphaQCMProfileData():m_window(0) {}
+                    ~CAlphaQCMProfileData() { Clear(); }
+   bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
+                               const ENUM_TIMEFRAMES clock_period,const int window);
+//--- 1 = valid, 0 = missing/stale, -1 = technical or invalid value.
+//--- Window output is channel-major, oldest first. Value uses its cutoff directly.
+   int               Window(const datetime boundary,float &out[]);
+   int               Value(const int feature,const datetime boundary,float &out);
+   int               ClockValue(const int feature,const datetime boundary,float &out);
+   datetime          LastCutoff() const;
+   string            Error() const { return(m_error); }
+   string            Identity() const { return(m_identity); }
+   string            CsvIdentity(const datetime cutoff);
+
+private:
+   void              Clear();
+   bool              Setup(SAQCMProfileSeries &series);
+   bool              LoadCsv(SAQCMProfileSeries &series);
+   int               ReadClock(const datetime boundary,const int required,int &closed);
+   int               ClockCutoffs(const datetime boundary);
+   int               Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   static int        Published(const SAQCMProfileSeries &series,const datetime cutoff);
+   static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
+   bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
+   int               HistoryStatus(const string source,const int error);
+   int               Fail(const string message) { m_error=message; return(-1); }
+   int               Missing(const string message) { m_error=message; return(0); }
+   static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
+   static bool       ParseTimestamp(const string text,datetime &value);
+   static bool       ParseValue(const string text,float &value);
+   static string     CsvLine(const uchar &bytes[],int &position);
+   static int        ReadDigits(const string text,int &position);
+   static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileApplication - Run the analytical advisor         |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileApplication
+  {
+private:
+   CAlphaQCMProfileData    m_data;
+   CAlphaQCMProfileSearch  m_search;
+   CAlphaQCMProfileLearner m_learner;
+   CAlphaQCMProfileHeads   m_heads;
+   string                  m_fields[];
+   int                     m_inference_fields;
+   datetime                m_schedule[];
+   datetime                m_last;
+   datetime                m_pool_boundary;
+   datetime                m_first;
+   datetime                m_until;
+   int                     m_next;
+   int                     m_schedule_attempts;
+   int                     m_horizon;
+   int                     m_inputs;
+   int                     m_outputs;
+   int                     m_report;
+   bool                    m_failed;
+   bool                    m_done;
+   bool                    m_study;
+
+public:
+                      CAlphaQCMProfileApplication(void);
+                     ~CAlphaQCMProfileApplication(void);
+   int                Init(const bool study);
+   void               OfflineStep(void);
+   void               Test(void);
+
+private:
+   bool               Fail(const string message);
+   bool               Describe(void);
+   void               Field(const string name,const string value);
+   bool               ConfigureModel(CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
+                                     CAlphaQCMProfileLearner &learner);
+   bool               Input(const float &window[],float &model_input[]);
+   bool               Fit(const datetime boundary,const float &window[]);
+   bool               Sample(const datetime boundary);
+   void               PredictBoundary(const datetime boundary);
+   bool               CheckProfile(const int handle,const bool prior_allowed,bool &prior);
+   bool               ReadState(const int handle,CAlphaQCMProfileSearch &search,CAlphaQCMProfileHeads &heads,
+                                CAlphaQCMProfileLearner &learner,const bool restore,const bool prior,
+                                datetime &last,datetime &pool_boundary);
+   bool               WriteState(const int handle);
+   bool               Save(void);
+   bool               Load(void);
+  };
+
+#ifndef AQCM_ENTRY_STUDY_ONLINE
+#define AQCM_DECLARE_ADVISOR_INSTANCES CAlphaQCMProfileApplication AlphaQCMProfile;
 #endif
+
+#endif // AQCM_ADVISOR
+
+#else
+
+#ifdef AQCM_ADVISOR
+
+#include <Trade/Trade.mqh>
+#include <Generic/HashMap.mqh>
+
+//+------------------------------------------------------------------+
+//| SAlphaQCMPart - Store entry and age for each added volume        |
+//+------------------------------------------------------------------+
+struct SAlphaQCMPart
+  {
+   double            volume;
+   double            entry;
+   datetime          time;
+  };
+
+//+------------------------------------------------------------------+
+//| SAlphaQCMTarget - Store protected target exposure                |
+//+------------------------------------------------------------------+
+struct SAlphaQCMTarget
+  {
+   double            volume;
+   double            sl;
+   double            tp;
+   bool              invalid;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMEnvironment - Reconcile and execute target exposure     |
+//+------------------------------------------------------------------+
+class CAlphaQCMEnvironment
+  {
+public:
+   bool              virtual_mode;
+   double            balance;
+   double            equity;
+   double            previous_balance;
+   double            previous_equity;
+   double            reference;
+   double            peak;
+   double            gross_profit;
+   double            gross_loss;
+   double            max_drawdown;
+   double            max_drawdown_fraction;
+   double            volume;
+   double            buy_profit;
+   double            sell_profit;
+   double            age_weight;
+   double            margin;
+   double            sl;
+   double            tp;
+   double            point;
+   double            tick;
+   double            lot_min;
+   double            lot_step;
+   double            lot_max;
+   double            lot_limit;
+   double            k_buy;
+   double            k_sell;
+   long              stops;
+   long              freeze;
+   long              trade_mode;
+   ulong             trades;
+   ulong             successful_requests;
+   datetime          entered;
+   SAlphaQCMPart     parts[];
+   CTrade            trade;
+   bool              pending;
+   bool              stopout;
+   bool              unknown_request;
+   bool              reconciling;
+   uint              request_id;
+   ulong             request_deals[];
+   ulong             request_orders[];
+   double            intended_volume;
+   double            intended_sl;
+   double            intended_tp;
+
+public:
+   //+------------------------------------------------------------------+
+   //| CAlphaQCMEnvironment - Initialize the object state               |
+   //+------------------------------------------------------------------+
+   //--- Initialize owned runtime state and diagnostic counters.
+                     CAlphaQCMEnvironment():virtual_mode(false),
+                     gross_profit(0),
+                     gross_loss(0),
+                     max_drawdown(0),
+                     max_drawdown_fraction(0),
+                     trades(0),
+                     successful_requests(0),
+                     pending(false),
+                     stopout(false),
+                     unknown_request(false),
+                     reconciling(false),
+                     request_id(0)
+     {
+     }
+   bool              Init(bool simulated,double capital);
+   void              Reset(double capital);
+   bool              Snapshot(double bid,double ask,datetime time);
+   bool              Account(datetime time,float &a[]);
+   //+------------------------------------------------------------------+
+   //| Commit - Record the confirmed state                              |
+   //+------------------------------------------------------------------+
+   //--- Record the confirmed starting snapshot before execution.
+   void              Commit()
+     {
+      previous_balance=balance;
+      previous_equity=equity;
+     }
+   double            Lot(double v);
+   bool              Map(const float &raw[],double bid,double ask,SAlphaQCMTarget &a);
+   bool              CloseVirtual(double amount,double bid,double ask,datetime time);
+   void              RecordRequest(MqlTradeResult &result);
+   bool              ConfirmRequest(bool sent);
+   bool              Execute(SAlphaQCMTarget &a,double bid,double ask,datetime time);
+   bool              PathPoint(double bid,double spread,datetime time);
+   bool              Segment(double from,double to,double spread,datetime time);
+   bool              Bar(MqlRates &bar);
+   bool              Exhausted(double bid,double ask);
+   bool              TradeSessionOpen(const datetime time);
+  };
+
+//+------------------------------------------------------------------+
+//| SAlphaQCMDeal - Track booked cash and decision ownership         |
+//+------------------------------------------------------------------+
+struct SAlphaQCMDeal
+  {
+   ulong             ticket;
+   double            cash;
+   double            volume;
+   long              milliseconds;
+   ulong             owner;
+  };
+
+//+------------------------------------------------------------------+
+//| SAlphaQCMInterval - Store decision cash and state                |
+//+------------------------------------------------------------------+
+struct SAlphaQCMInterval
+  {
+   ulong             decision;
+   datetime          start_boundary;
+   datetime          end_boundary;
+   long              start_msc;
+   long              end_msc;
+   double            reference;
+   double            gamma;
+   double            start_equity;
+   double            end_equity;
+   int               duration;
+   bool              trained;
+  };
+
+//+------------------------------------------------------------------+
+//| SAlphaQCMRequestOwner - Associate a request with a decision      |
+//+------------------------------------------------------------------+
+struct SAlphaQCMRequestOwner
+  {
+   ulong             deal;
+   ulong             order;
+   ulong             decision;
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMApplicationBase - Drive the model and finalize results  |
+//+------------------------------------------------------------------+
+class CAlphaQCMApplicationBase
+  {
+public:
+   CNet                     model;
+   SAlphaQCMDeal     ledger[];
+   CHashMap<ulong,int>ledger_index;
+   int                   confirmed_requests;
+   SAlphaQCMInterval     sealed[];
+   SAlphaQCMRequestOwner request_owners[];
+   long              snapshot_msc;
+   long              decision_start_msc;
+   bool              fault_announced;
+   bool              fault_settled;
+   long              trained_money_msc;
+   datetime          confirmed_boundary;
+   datetime          finance_started;
+   double            policy_cash;
+   double            service_cash;
+   double            excluded_cash;
+   double            reported_equity;
+   double            external_cash;
+   CAlphaQCMEnvironment money;
+   CBufferFloat      service;
+   CBufferFloat      raw;
+   CNeuronAlphaGenOCL *agent;
+   datetime          LastBarTime;
+   datetime          decision_time;
+   ulong             decision_id;
+   ulong             event_id;
+   ulong             updates;
+   ulong             excluded;
+   ulong             request_decision;
+   ulong             last_deal_ticket;
+   ulong             finance_deal_ticket;
+   long              last_deal_msc;
+   long              finance_boundary_msc;
+   long              finance_deal_msc;
+   double            finance_balance;
+   double            finance_equity;
+   double            finance_gross_profit;
+   double            finance_gross_loss;
+   double            ledger_volume;
+   bool              training;
+   bool              simulated;
+   bool              Finalized;
+   bool              failed;
+   bool              stop_requested;
+   bool              open_decision;
+   bool              invalid;
+   bool              cycle_complete;
+   bool              service_rebase;
+   datetime          observed_boundary;
+   datetime          sample_boundary;
+   datetime          pool_warmup_boundary;
+   datetime          virtual_open_boundary;
+   bool              virtual_gap_terminal;
+   bool              controlled_stopping;
+   int               pool_warmup_end;
+   int               study_finish_stage;
+   int               study_finish_reason;
+   int               study_finish_contour;
+   bool              study_finish_ruin;
+   bool              study_finish_saved;
+   int               study_finish_batch_total;
+   int               study_finish_batch_completed;
+   ulong             study_finish_updates;
+   ulong             study_finish_started;
+   double            start_equity;
+   double            last_equity;
+   double            interval_reward;
+   double            trade_gamma;
+   int               delta;
+   float             input_values[];
+   float             context[];
+   MqlRates          history[];
+   MqlRates          pool_warmup_rates[];
+   int               cursor;
+   int               epoch;
+   int               window;
+   int               context_bars;
+   int               warmup_bars;
+   ulong             prep_us;
+   ulong             forward_us;
+   ulong             ppo_us;
+   ulong             total_us;
+   ulong             max_us;
+   ulong             boundaries;
+   ulong             prep_calls;
+   ulong             forward_calls;
+   ulong             ppo_calls;
+   ulong             max_prep;
+   ulong             max_forward;
+   ulong             max_ppo;
+
+public:
+   //+------------------------------------------------------------------+
+   //| CAlphaQCMApplicationBase - Initialize the object state           |
+   //+------------------------------------------------------------------+
+   //--- Initialize owned runtime state and diagnostic counters.
+   CAlphaQCMApplicationBase(void);
+   bool              RememberRequests();
+   bool              ExecuteTarget(SAlphaQCMTarget &target,double bid,double ask,datetime time,const ulong owner=0);
+   void              FaultCleanup();
+   void              Fault(string reason);
+   bool              SealInterval(datetime boundary);
+   bool              CorrectSealedCash(ulong owner,long at,double difference);
+   virtual bool      Config(float &c[]);
+   void              ResetFinance();
+   double            Deposit();
+   bool              Pack(MqlRates &bars[],int end,datetime boundary,bool account);
+   void              RealMoneySample(bool terminal=false);
+   void              MoneySample();
+   virtual bool      ReconcileDeals(datetime now);
+   void              Transaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result);
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMApplication - Run the AlphaQCM advisor                  |
+//+------------------------------------------------------------------+
+class CAlphaQCMApplication : public CAlphaQCMApplicationBase
+  {
+public:
+   bool              save_retry_pending;
+
+private:
+   CNeuronAlphaQCMOCL *qcm;
+   int               checkpoint_stage;
+   datetime          working_boundary;
+   datetime          resume_boundary;
+   datetime          blocked_action_boundary;
+   datetime          publication_checked_boundary;
+   bool              publication_only;
+   bool              pool_warmup_staged;
+   bool              signal_seen;
+   bool              rewarm_required;
+   bool              protective_flat_pending;
+   bool              recoverable_fault;
+   bool              recovery_saving;
+   ulong             init_started;
+   ulong             ready_at;
+   ulong             save_ms;
+   ulong             decisions;
+   ulong             processed_bars;
+
+public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMApplication - Initialize the object state               |
+//+------------------------------------------------------------------+
+   CAlphaQCMApplication(void) :
+      save_retry_pending(false),qcm(NULL),checkpoint_stage(0),working_boundary(0),resume_boundary(0),
+      blocked_action_boundary(0),publication_checked_boundary(0),publication_only(false),pool_warmup_staged(false),
+      signal_seen(false),rewarm_required(false),protective_flat_pending(false),recoverable_fault(false),
+      recovery_saving(false),init_started(0),ready_at(0),save_ms(0),decisions(0),processed_bars(0) {}
+   virtual bool      ReconcileDeals(datetime now) override;
+   virtual bool      Config(float &config[]) override;
+   bool              InitializeModel(const string path,const bool train,const bool common,bool &exists);
+   bool              Init(bool train,bool offline);
+   bool              Context(int phase,int flags,datetime boundary);
+   string            ComputationStatus() const;
+   bool              Forward(int phase,int flags,datetime boundary);
+   bool              Train(bool drain=false);
+   bool              Feedback(bool terminal,bool ready,bool ruin,datetime boundary);
+   bool              AdvanceProtectiveFlat();
+   bool              StageHistory(MqlRates &bars[],int end,bool &valid);
+   bool              AdvancePoolWarmup();
+   void              ClearPoolWarmup();
+   bool              SkipBoundary(const datetime boundary);
+   bool              Boundary(MqlRates &bars[],int end,datetime boundary,double bid,double ask);
+   bool              SavePhase(int phase);
+   bool              Save();
+   bool              ConfirmFinanceBoundary();
+   void              PrintTestFinance(const bool complete);
+   void              PrintRunTiming();
+   bool              FinishTestReport();
+   bool              FinishExcluded(bool save,datetime time);
+   bool              Finish(bool ruin,bool save,bool final_pass=false,bool prepare_only=false,bool training_done=false);
+   void              Tick();
+#ifdef ALPHAGEN_STUDY
+   bool              WaitForRecovery();
+   void              StudyFinishProgress();
+   bool              BeginStudyFinish(int reason,bool ruin);
+   bool              StudyFinishStep();
+   bool              StudyStep();
+#endif
+  };
+
+// The runtime must outlive the inherited CNet and every borrowed buffer.
+#define AQCM_DECLARE_ADVISOR_INSTANCES \
+   CAlphaQCMOpenCL AlphaQCMRuntime;   \
+   CAlphaQCMApplication App;
+
+#endif // AQCM_ADVISOR
+
+#endif // AQCM_ANALYTIC_PROFILE
+
+#endif // NN_ALPHAQCM
 
 #endif // NEURONET_DECLARATIONS_MQH
 //+------------------------------------------------------------------+

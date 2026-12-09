@@ -13,10 +13,6 @@ input bool OpenCLWriteTrace=false;
 #include "Trajectory.mqh"
 #ifndef AQCM_ANALYTIC_PROFILE
 //+------------------------------------------------------------------+
-//| Global variables                                                 |
-//+------------------------------------------------------------------+
-CAlphaQCMApplication App;
-//+------------------------------------------------------------------+
 //| OnInit - initialize the EA and its event resources.              |
 //+------------------------------------------------------------------+
 int OnInit()

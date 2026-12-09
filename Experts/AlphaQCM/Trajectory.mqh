@@ -10,6 +10,7 @@
 //#define AQCM_ANALYTIC_PROFILE
 
 #define NN_ALPHAQCM
+#define AQCM_ADVISOR
 #include "../NeuroNet_DNG/NeuroNet.mqh"
 
 #ifdef AQCM_ANALYTIC_PROFILE
@@ -169,6 +170,15 @@ input double   MaxBalance=1500;
 #define AQCM_PROFILE_PER_BETA_UPDATES 200000
 #define AQCM_PROFILE_PER_ALPHA 0.5
 
+#endif
+
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
+// The advisor instances need the static state defined by the NeuroNet facade.
+#ifdef AQCM_DECLARE_ADVISOR_INSTANCES
+AQCM_DECLARE_ADVISOR_INSTANCES
+#undef AQCM_DECLARE_ADVISOR_INSTANCES
 #endif
 
 #include "../NeuroNet_DNG/NeuroNet_AlphaQCMApplication.mqh"

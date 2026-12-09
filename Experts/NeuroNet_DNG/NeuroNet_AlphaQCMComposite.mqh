@@ -6,145 +6,6 @@
 #ifndef NEURONET_ALPHAQCM_COMPOSITE_MQH
 #define NEURONET_ALPHAQCM_COMPOSITE_MQH
 
-#define AQCM_FILE_VERSION 1
-#define AQCM_NETWORK_COUNT 4
-
-//+------------------------------------------------------------------+
-//| CNeuronAlphaQCMOCL - Own the search and trading lifecycles.      |
-//+------------------------------------------------------------------+
-class CNeuronAlphaQCMOCL : public CNeuronAlphaGenOCL
-  {
-protected:
-   CNet                    m_qOnline;
-   CNet                    m_qTarget;
-   CNet                    m_zOnline;
-   CNet                    m_zTarget;
-   CAlphaQCMReplay         m_replay;
-   CAlphaQCMGenerator      m_generator;
-   CAlphaQCMObjective      m_objective;
-   AQCReplayBatch          m_batch;
-   CBufferFloat            m_reward;
-   CBufferFloat            m_preflight;
-   float                   m_qcmConfig[];
-   int                     m_loadMode;
-   ulong                   m_updates;
-   ulong                   m_syncs;
-   ulong                   m_candidate;
-   ulong                   m_lastEvent;
-   ulong                   m_lastDecision;
-   ulong                   m_preparedRevision;
-   ulong                   m_activeGeneration;
-   ulong                   m_preparedWindow;
-   float                   m_preparedIC;
-   bool                    m_preparedUsable;
-   ulong                   m_observationWatermark;
-   string                  m_historySymbol;
-   string                  m_historyServer;
-   ENUM_TIMEFRAMES         m_historyTimeframe;
-   bool                    m_qReady;
-   bool                    m_updateInProgress;
-   bool                    m_boundedLearner;
-   bool                    m_bootstrap;
-   bool                    m_recoverable;
-   ulong                   m_searchAttempts;
-   ulong                   m_searchEpisodes;
-
-public:
-   CNeuronAlphaQCMOCL(void);
-   virtual bool      Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
-   virtual int       Type(void) const override { return(defNeuronAlphaQCMOCL); }
-   virtual bool      Save(const int handle) override;
-   virtual bool      Load(const int handle) override;
-   bool              Configure(const float &config[],const ulong seed);
-   bool              AfterBuild(const bool created);
-   bool              FinishSearch(const bool drain=true);
-//+------------------------------------------------------------------+
-//| BootstrapPending - Check whether bootstrap is pending            |
-//+------------------------------------------------------------------+
-   bool              BootstrapPending(void) const { return(m_bootstrap&&m_bSearchBudgetPending); }
-   bool              ContinueBootstrap(void);
-//+------------------------------------------------------------------+
-//| SetBoundedLearner - Set bounded learner                          |
-//+------------------------------------------------------------------+
-   void              SetBoundedLearner(const bool bounded) { m_boundedLearner=bounded; }
-   bool              HasSearchDebt(void);
-   bool              DrainSearchStep(void);
-   bool              CanRecover(void) const;
-   bool              ResumeRecovery(void);
-//+------------------------------------------------------------------+
-//| SearchAttempts - Return the search attempts                      |
-//+------------------------------------------------------------------+
-   ulong             SearchAttempts(void) const { return(m_searchAttempts); }
-//+------------------------------------------------------------------+
-//| SearchEpisodes - Return the search episodes                      |
-//+------------------------------------------------------------------+
-   ulong             SearchEpisodes(void) const { return(m_searchEpisodes); }
-   bool              SafeToSave(void) const;
-   bool              CausalIdentity(const string symbol,const ENUM_TIMEFRAMES timeframe);
-//+------------------------------------------------------------------+
-//| LastServiceEvent - Return the last service event                 |
-//+------------------------------------------------------------------+
-   ulong             LastServiceEvent(void) const { return(m_lastEvent); }
-//+------------------------------------------------------------------+
-//| LastServiceDecision - Return the last service decision           |
-//+------------------------------------------------------------------+
-   ulong             LastServiceDecision(void) const { return(m_lastDecision); }
-   bool              IssueEvent(ulong &id);
-   bool              IssueDecision(ulong &id);
-//+------------------------------------------------------------------+
-//| SearchV - Return the search v                                    |
-//+------------------------------------------------------------------+
-   ulong             SearchV(void) { return(m_replay.Verified()); }
-//+------------------------------------------------------------------+
-//| SearchU - Return the search u                                    |
-//+------------------------------------------------------------------+
-   ulong             SearchU(void) const { return(m_updates); }
-//+------------------------------------------------------------------+
-//| TargetSyncs - Return the target syncs                            |
-//+------------------------------------------------------------------+
-   ulong             TargetSyncs(void) const { return(m_syncs); }
-//+------------------------------------------------------------------+
-//| ActiveGeneration - Return the active generation                  |
-//+------------------------------------------------------------------+
-   ulong             ActiveGeneration(void) const { return(m_activeGeneration); }
-//+------------------------------------------------------------------+
-//| PreparedRevision - Return the prepared revision                  |
-//+------------------------------------------------------------------+
-   ulong             PreparedRevision(void) const { return(m_preparedRevision); }
-//+------------------------------------------------------------------+
-//| CausalWatermark - Return the causal watermark                    |
-//+------------------------------------------------------------------+
-   ulong             CausalWatermark(void) const { return(m_observationWatermark); }
-//+------------------------------------------------------------------+
-//| SetPoolWarmupHistory - Set pool warmup history                   |
-//+------------------------------------------------------------------+
-   bool              SetPoolWarmupHistory(const float &history[],const int count)
-     {
-      return(m_cPool.SetWarmupHistory(history,count));
-     }
-
-protected:
-   bool     TradeWorkspace(void);
-   bool     SearchWorkspace(const bool create);
-   bool     BuildNetwork(CNet *net,const bool iqn,const bool configure=true);
-   bool     NetworkLoad(CNet *net,const int handle,const bool restore,const bool iqn);
-   bool     Search(CBufferFloat *market,const ulong boundary,const bool defer_publication=false);
-   bool     PreparePublication(CBufferFloat *market,const ulong boundary);
-   bool     TradingAction(CNeuronBaseOCL *source,const ulong boundary);
-   bool     CheckTradingAction(void);
-   bool     PublishPool(CNeuronBaseOCL *source,const int flags,const ulong boundary);
-   bool     ObservePool(CNeuronBaseOCL *source,const int flags,const ulong boundary);
-   bool     Learn(void);
-   bool     LearnBatch(AQCReplayBatch &batch);
-   bool     Broken(const int status,const bool recoverable=false);
-   int      ReplayFailure(void) const;
-   virtual bool feedForward(CNeuronBaseOCL *source) override;
-   virtual bool feedForward(CNeuronBaseOCL *source,CBufferFloat *context) override;
-  };
-
 //+------------------------------------------------------------------+
 //| IssueEvent - Issue an exact event identifier                     |
 //+------------------------------------------------------------------+
@@ -1268,88 +1129,6 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
 #ifdef AQCM_ANALYTIC_PROFILE
 
 //+------------------------------------------------------------------+
-//| SAQCMProfileLearning - Configure distributional search           |
-//+------------------------------------------------------------------+
-struct SAQCMProfileLearning
-  {
-   int   candidates;
-   int   capacity;
-   int   batch;
-   int   quantiles;
-   int   target_quantiles;
-   int   embedding;
-   int   hidden;
-   int   frequencies;
-   int   points;
-   int   sync;
-   float epsilon;
-   float bonus;
-   float gamma;
-   float kappa;
-   float position_scale;
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileLearner - Train the native search networks       |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileLearner : public CAlphaQCMProfileEpisodes
-  {
-private:
-   CAlphaQCMOpenCL           m_runtime;
-   CNet                      m_q;
-   CNet                      m_q_target;
-   CNet                      m_z;
-   CNet                      m_z_target;
-   CAlphaQCMReplay           m_replay;
-   CAlphaQCMObjective        m_objective;
-   CAlphaQCMProfileGenerator m_generator;
-   CBufferFloat              m_preflight;
-   CBufferFloat              m_reward;
-   SAQCMProfileLearning      m_config;
-   int                       m_arity[];
-   int                       m_lookback[];
-   float                     m_payload[];
-   int                       m_length;
-   int                       m_window;
-   int                       m_budget;
-   int                       m_actions;
-   int                       m_channels;
-   int                       m_wave;
-   int                       m_pending;
-   int                       m_steps;
-   ulong                     m_seed;
-   ulong                     m_next;
-   ulong                     m_updates;
-   ulong                     m_syncs;
-   ulong                     m_boundary;
-   bool                      m_consistent;
-
-public:
-                             CAlphaQCMProfileLearner(void);
-   bool                      Configure(const SAQCMProfileLearning &config,const int length,const int window,
-                                       const int budget,const int channels,const int &arity[],
-                                       const int &lookback[],const ulong seed);
-   bool                      Start(const datetime boundary);
-   virtual bool              Next(const int attempt,float &episode[]) override;
-   virtual bool              Commit(const float reward) override;
-   bool                      Save(const int handle);
-   bool                      Load(const int handle,const bool restore);
-   ulong                     Verified(void) const { return(m_replay.Verified()); }
-   ulong                     Updates(void) const { return(m_updates); }
-   ulong                     Syncs(void) const { return(m_syncs); }
-   ulong                     Boundary(void) const { return(m_boundary); }
-
-private:
-   CNeuronAlphaQCMEncoderOCL *Layer(CNet &net) { return((CNeuronAlphaQCMEncoderOCL *)net.Layer(1)); }
-   bool                      Graph(CNet &net,const bool iqn,const bool configure);
-   bool                      Begin(const bool create);
-   bool                      TrainMode(void);
-   bool                      Generate(const int count);
-   bool                      Learn(void);
-   bool                      LoadGraph(CNet &net,const int handle,const bool iqn,const bool restore);
-  };
-
-//+------------------------------------------------------------------+
 //| CAlphaQCMProfileLearner - Initialize the search lifecycle        |
 //+------------------------------------------------------------------+
 CAlphaQCMProfileLearner::CAlphaQCMProfileLearner(void):
@@ -1363,8 +1142,8 @@ CAlphaQCMProfileLearner::CAlphaQCMProfileLearner(void):
 //| Configure - Validate the profile and copy its grammar            |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileLearner::Configure(const SAQCMProfileLearning &config,const int length,const int window,
-                                       const int budget,const int channels,const int &arity[],
-                                       const int &lookback[],const ulong seed)
+                                        const int budget,const int channels,const int &arity[],
+                                        const int &lookback[],const ulong seed)
   {
    const int actions=ArraySize(arity);
    if(m_actions!=0||actions<AG_OPEN+channels||actions>64||ArraySize(lookback)!=actions||
@@ -1624,83 +1403,14 @@ bool CAlphaQCMProfileLearner::Load(const int handle,const bool restore)
 
 #include "NeuroNet_SelectiveOpenCL.mqh"
 
-#define AQCM_PROFILE_HEADS_MAGIC   0x41515048
-#define AQCM_PROFILE_HEADS_VERSION 1
-
-//+------------------------------------------------------------------+
-//| ENUM_AQCM_PROFILE_LOSS - Define the output objective             |
-//+------------------------------------------------------------------+
-enum ENUM_AQCM_PROFILE_LOSS
-  {
-   AQCM_PROFILE_MSE=0,
-   AQCM_PROFILE_BCE=1
-  };
-
-//+------------------------------------------------------------------+
-//| SAQCMProfileHead - Describe an output slice and its loss         |
-//+------------------------------------------------------------------+
-struct SAQCMProfileHead
-  {
-   string                 name;
-   ENUM_AQCM_PROFILE_LOSS loss;
-   float                  weight;
-   int                    size;
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileHeads - Train a configurable dense output model  |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileHeads
-  {
-private:
-   CSelectiveOpenCL  *m_context;
-   CNet              *m_net;
-   SAQCMProfileHead   m_heads[];
-   int                m_widths[];
-   int                m_updates;
-   bool               m_failed;
-   string             m_error;
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileHeads - Initialize an empty output model         |
-//+------------------------------------------------------------------+
-   CAlphaQCMProfileHeads(void):m_context(NULL),m_net(NULL),m_updates(0),m_failed(false) {}
 //+------------------------------------------------------------------+
 //| ~CAlphaQCMProfileHeads - Release the model and OpenCL context    |
 //+------------------------------------------------------------------+
-   ~CAlphaQCMProfileHeads(void)
-     {
-      DeleteObj(m_net)
-      DeleteObj(m_context)
-     }
-
-   bool   Configure(const SAQCMProfileHead &heads[],const int &hidden[],const int inputs,const ulong seed);
-   bool   Predict(const float &features[],float &output[]);
-   bool   Train(const float &features[],const float &target[],const bool &valid[],double &loss);
-   bool   Save(const int file);
-   bool   Save(const string path);
-   bool   Load(const int file);
-   bool   Load(const string path);
-
-//+------------------------------------------------------------------+
-//| Error - Report the latest operation error                        |
-//+------------------------------------------------------------------+
-   string Error(void) const { return(m_error); }
-//+------------------------------------------------------------------+
-//| Updates - Report the number of applied training examples         |
-//+------------------------------------------------------------------+
-   int    Updates(void) const { return(m_updates); }
-
-private:
-   bool   Fail(const string message);
-   bool   CreateNetwork(CNet *network,CSelectiveOpenCL *context,const int &widths[]);
-   bool   InitializeWeights(CNet *network,const int &widths[],const ulong seed);
-   bool   Forward(const float &features[],float &logits[]);
-   double Probability(const double logit) const;
-   bool   LoadState(const int file,const bool exact);
-   bool   MatchHeader(const int file,uint &updates);
-  };
+CAlphaQCMProfileHeads::~CAlphaQCMProfileHeads(void)
+  {
+   DeleteObj(m_net)
+   DeleteObj(m_context)
+  }
 
 //+------------------------------------------------------------------+
 //| Fail - Record and report a diagnostic                            |

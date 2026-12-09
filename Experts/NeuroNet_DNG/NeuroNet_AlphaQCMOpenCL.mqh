@@ -6,65 +6,6 @@
 #ifndef NEURONET_ALPHAQCM_OPENCL_MQH
 #define NEURONET_ALPHAQCM_OPENCL_MQH
 
-#include "AlphaQCM_NetworkContract.mqh"
-
-#resource "AlphaQCM_Replay.cl" as string aqcm_replay_program
-#resource "AlphaQCM_Network.cl" as string aqcm_network_program
-#resource "AlphaQCM_Pool.cl" as string aqcm_pool_program
-#resource "AlphaQCM.cl" as string aqcm_program
-
-#define def_k_AQCMGenerate         620
-#define def_k_AQCMGridFeatures     621
-#define def_k_AQCMGridCosines      622
-#define def_k_AQCMProfileGenerate  623
-#define AQCM_KERNEL_COUNT          640
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMOpenCL - Collect and build the model's kernel graph     |
-//+------------------------------------------------------------------+
-class CAlphaQCMOpenCL:public COpenCLMy
-  {
-private:
-   bool              m_collecting;
-   int               m_mode;
-   int               m_required_count;
-   string            m_required[];
-   long              m_kernel_group[];
-   long              m_kernel_local[];
-   long              m_local_memory;
-   long              m_global_memory;
-   long              m_max_allocation;
-
-public:
-//+------------------------------------------------------------------+
-//| CAlphaQCMOpenCL - Initialize the object state                    |
-//+------------------------------------------------------------------+
-   CAlphaQCMOpenCL(void):m_collecting(false),m_mode(AQCM_TRAIN),m_required_count(0),
-                                           m_local_memory(0),m_global_memory(0),m_max_allocation(0) {}
-   bool Begin(const int device=CL_USE_GPU_ONLY);
-//+------------------------------------------------------------------+
-//| IsCollectingSelectiveKernels - Check selective kernel collection |
-//+------------------------------------------------------------------+
-   virtual bool IsCollectingSelectiveKernels(void) const override
-     {
-      return(m_collecting&&GetContext()!=INVALID_HANDLE);
-     }
-   bool Require(const int id,const string name);
-   virtual bool RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZATION optimizer) override;
-   bool Build(void);
-   uint GroupSize(const int kernel,const uint maximum,const uint minimum,const ulong dynamic_bytes=0) const;
-   bool ValidateLocalMemory(const int kernel);
-   bool ValidateTradingLocalMemory(const int hidden);
-   bool CanAllocate(const ulong elements,const uint bytes_per_element) const;
-
-private:
-   bool Supports12(const string version,const string prefix) const;
-   bool DeviceLimits(void);
-   int KernelEnd(const string &source,const int start) const;
-   bool SelectSource(string &source) const;
-   bool CreateKernels(const int program);
-  };
-
 //+------------------------------------------------------------------+
 //| Supports12 - Check the reported OpenCL version                   |
 //+------------------------------------------------------------------+

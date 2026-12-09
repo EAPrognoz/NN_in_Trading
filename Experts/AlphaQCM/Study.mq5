@@ -17,7 +17,6 @@ input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full
 //+------------------------------------------------------------------+
 //| Global variables                                                 |
 //+------------------------------------------------------------------+
-CAlphaQCMApplication App;
 string               StopButton="AlphaQCMStop";
 //+------------------------------------------------------------------+
 //| OnInit - initialize the EA and its event resources.              |

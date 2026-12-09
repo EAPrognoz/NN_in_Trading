@@ -6,9 +6,6 @@
 #ifndef NEURONET_ALPHAQCM_EXECUTION_MQH
 #define NEURONET_ALPHAQCM_EXECUTION_MQH
 
-#include <Trade/Trade.mqh>
-#include <Generic/HashMap.mqh>
-
 // Market and financial execution adapted from AlphaGen/Trajectory.mqh.
 
 //+------------------------------------------------------------------+
@@ -21,120 +18,6 @@ void AlphaQCMInteger(float &data[],int offset,ulong value)
       data[offset+i]=(float)((value>>(AG_LIMB_BITS*i))&AG_LIMB_MASK);
      }
   }
-//+------------------------------------------------------------------+
-//| SAlphaQCMPart - Store entry and age for each added volume        |
-//+------------------------------------------------------------------+
-struct SAlphaQCMPart
-  {
-   double            volume;
-   double            entry;
-   datetime          time;
-  };
-//+------------------------------------------------------------------+
-//| SAlphaQCMTarget - Store protected target exposure                |
-//+------------------------------------------------------------------+
-struct SAlphaQCMTarget
-  {
-   double            volume;
-   double            sl;
-   double            tp;
-   bool              invalid;
-  };
-//+------------------------------------------------------------------+
-//| CAlphaQCMEnvironment - Reconcile and execute target exposure     |
-//+------------------------------------------------------------------+
-class CAlphaQCMEnvironment
-  {
-public:
-   bool              virtual_mode;
-   double            balance;
-   double            equity;
-   double            previous_balance;
-   double            previous_equity;
-   double            reference;
-   double            peak;
-   double            gross_profit;
-   double            gross_loss;
-   double            max_drawdown;
-   double            max_drawdown_fraction;
-   double            volume;
-   double            buy_profit;
-   double            sell_profit;
-   double            age_weight;
-   double            margin;
-   double            sl;
-   double            tp;
-   double            point;
-   double            tick;
-   double            lot_min;
-   double            lot_step;
-   double            lot_max;
-   double            lot_limit;
-   double            k_buy;
-   double            k_sell;
-   long              stops;
-   long              freeze;
-   long              trade_mode;
-   ulong             trades;
-   ulong             successful_requests;
-   datetime          entered;
-   SAlphaQCMPart     parts[];
-   CTrade            trade;
-   bool              pending;
-   bool              stopout;
-   bool              unknown_request;
-   bool              reconciling;
-   uint              request_id;
-   ulong             request_deals[];
-   ulong             request_orders[];
-   double            intended_volume;
-   double            intended_sl;
-   double            intended_tp;
-
-public:
-   //+------------------------------------------------------------------+
-   //| CAlphaQCMEnvironment - Initialize the object state               |
-   //+------------------------------------------------------------------+
-   //--- Initialize owned runtime state and diagnostic counters.
-                     CAlphaQCMEnvironment():virtual_mode(false),
-                     gross_profit(0),
-                     gross_loss(0),
-                     max_drawdown(0),
-                     max_drawdown_fraction(0),
-                     trades(0),
-                     successful_requests(0),
-                     pending(false),
-                     stopout(false),
-                     unknown_request(false),
-                     reconciling(false),
-                     request_id(0)
-     {
-     }
-   bool              Init(bool simulated,double capital);
-   void              Reset(double capital);
-   bool              Snapshot(double bid,double ask,datetime time);
-   bool              Account(datetime time,float &a[]);
-   //+------------------------------------------------------------------+
-   //| Commit - Record the confirmed state                              |
-   //+------------------------------------------------------------------+
-   //--- Record the confirmed starting snapshot before execution.
-   void              Commit()
-     {
-      previous_balance=balance;
-      previous_equity=equity;
-     }
-   double            Lot(double v);
-   bool              Map(const float &raw[],double bid,double ask,SAlphaQCMTarget &a);
-   bool              CloseVirtual(double amount,double bid,double ask,datetime time);
-   void              RecordRequest(MqlTradeResult &result);
-   bool              ConfirmRequest(bool sent);
-   bool              Execute(SAlphaQCMTarget &a,double bid,double ask,datetime time);
-   bool              PathPoint(double bid,double spread,datetime time);
-   bool              Segment(double from,double to,double spread,datetime time);
-   bool              Bar(MqlRates &bar);
-   bool              Exhausted(double bid,double ask);
-   bool              TradeSessionOpen(const datetime time);
-  };
 
 //+------------------------------------------------------------------+
 //| Init - validate the run and initialize the shared state.         |
@@ -809,233 +692,83 @@ bool CAlphaQCMEnvironment::TradeSessionOpen(const datetime time)
      }
    return(false);
   }
-//+------------------------------------------------------------------+
-//| SAlphaQCMDeal - Track booked cash and decision ownership         |
-//+------------------------------------------------------------------+
-struct SAlphaQCMDeal
-  {
-   ulong             ticket;
-   double            cash;
-   double            volume;
-   long              milliseconds;
-   ulong             owner;
-  };
-//+------------------------------------------------------------------+
-//| SAlphaQCMInterval - Store decision cash and state                |
-//+------------------------------------------------------------------+
-struct SAlphaQCMInterval
-  {
-   ulong             decision;
-   datetime          start_boundary;
-   datetime          end_boundary;
-   long              start_msc;
-   long              end_msc;
-   double            reference;
-   double            gamma;
-   double            start_equity;
-   double            end_equity;
-   int               duration;
-   bool              trained;
-  };
-//+------------------------------------------------------------------+
-//| SAlphaQCMRequestOwner - Associate a request with a decision      |
-//+------------------------------------------------------------------+
-struct SAlphaQCMRequestOwner
-  {
-   ulong             deal;
-   ulong             order;
-   ulong             decision;
-  };
 
 //+------------------------------------------------------------------+
-//| CAlphaQCMApplicationBase - Drive the model and finalize results  |
+//| CAlphaQCMApplicationBase - Initialize advisor state              |
 //+------------------------------------------------------------------+
-class CAlphaQCMApplicationBase
+CAlphaQCMApplicationBase::CAlphaQCMApplicationBase(void) :
+   confirmed_requests(0),
+   trained_money_msc(0),
+   confirmed_boundary(0),
+   snapshot_msc(0),
+   decision_start_msc(0),
+   fault_announced(false),
+   fault_settled(false),
+   policy_cash(0),
+   service_cash(0),
+   excluded_cash(0),
+   reported_equity(0),
+   external_cash(0),
+   agent(NULL),
+   LastBarTime(0),
+   decision_time(0),
+   decision_id(0),
+   event_id(0),
+   updates(0),
+   excluded(0),
+   request_decision(0),
+   last_deal_ticket(0),
+   finance_deal_ticket(0),
+   last_deal_msc(0),
+   finance_boundary_msc(0),
+   finance_deal_msc(0),
+   finance_balance(0),
+   finance_equity(0),
+   finance_gross_profit(0),
+   finance_gross_loss(0),
+   ledger_volume(0),
+   Finalized(false),
+   failed(false),
+   stop_requested(false),
+   open_decision(false),
+   invalid(false),
+   cycle_complete(false),
+   observed_boundary(0),
+   sample_boundary(0),
+   pool_warmup_boundary(0),
+   virtual_open_boundary(0),
+   virtual_gap_terminal(false),
+   controlled_stopping(false),
+   pool_warmup_end(0),
+   study_finish_stage(0),
+   study_finish_reason(0),
+   study_finish_contour(0),
+   study_finish_ruin(false),
+   study_finish_saved(false),
+   study_finish_batch_total(0),
+   study_finish_batch_completed(0),
+   study_finish_updates(0),
+   study_finish_started(0),
+   trade_gamma(AG_TRADE_GAMMA),
+   cursor(0),
+   epoch(0),
+   window(AG_WINDOW),
+   context_bars(AG_CONTEXT_BARS),
+   warmup_bars(AG_WARMUP_BARS),
+   prep_us(0),
+   forward_us(0),
+   ppo_us(0),
+   total_us(0),
+   max_us(0),
+   boundaries(0),
+   prep_calls(0),
+   forward_calls(0),
+   ppo_calls(0),
+   max_prep(0),
+   max_forward(0),
+   max_ppo(0)
   {
-public:
-   CNet                     model;
-   SAlphaQCMDeal     ledger[];
-   CHashMap<ulong,int>ledger_index;
-   int                   confirmed_requests;
-   SAlphaQCMInterval     sealed[];
-   SAlphaQCMRequestOwner request_owners[];
-   long              snapshot_msc;
-   long              decision_start_msc;
-   bool              fault_announced;
-   bool              fault_settled;
-   long              trained_money_msc;
-   datetime          confirmed_boundary;
-   datetime          finance_started;
-   double            policy_cash;
-   double            service_cash;
-   double            excluded_cash;
-   double            reported_equity;
-   double            external_cash;
-   CAlphaQCMEnvironment money;
-   CBufferFloat      service;
-   CBufferFloat      raw;
-   CNeuronAlphaGenOCL *agent;
-   datetime          LastBarTime;
-   datetime          decision_time;
-   ulong             decision_id;
-   ulong             event_id;
-   ulong             updates;
-   ulong             excluded;
-   ulong             request_decision;
-   ulong             last_deal_ticket;
-   ulong             finance_deal_ticket;
-   long              last_deal_msc;
-   long              finance_boundary_msc;
-   long              finance_deal_msc;
-   double            finance_balance;
-   double            finance_equity;
-   double            finance_gross_profit;
-   double            finance_gross_loss;
-   double            ledger_volume;
-   bool              training;
-   bool              simulated;
-   bool              Finalized;
-   bool              failed;
-   bool              stop_requested;
-   bool              open_decision;
-   bool              invalid;
-   bool              cycle_complete;
-   bool              service_rebase;
-   datetime          observed_boundary;
-   datetime          sample_boundary;
-   datetime          pool_warmup_boundary;
-   datetime          virtual_open_boundary;
-   bool              virtual_gap_terminal;
-   bool              controlled_stopping;
-   int               pool_warmup_end;
-   int               study_finish_stage;
-   int               study_finish_reason;
-   int               study_finish_contour;
-   bool              study_finish_ruin;
-   bool              study_finish_saved;
-   int               study_finish_batch_total;
-   int               study_finish_batch_completed;
-   ulong             study_finish_updates;
-   ulong             study_finish_started;
-   double            start_equity;
-   double            last_equity;
-   double            interval_reward;
-   double            trade_gamma;
-   int               delta;
-   float             input_values[];
-   float             context[];
-   MqlRates          history[];
-   MqlRates          pool_warmup_rates[];
-   int               cursor;
-   int               epoch;
-   int               window;
-   int               context_bars;
-   int               warmup_bars;
-   ulong             prep_us;
-   ulong             forward_us;
-   ulong             ppo_us;
-   ulong             total_us;
-   ulong             max_us;
-   ulong             boundaries;
-   ulong             prep_calls;
-   ulong             forward_calls;
-   ulong             ppo_calls;
-   ulong             max_prep;
-   ulong             max_forward;
-   ulong             max_ppo;
-
-public:
-   //+------------------------------------------------------------------+
-   //| CAlphaQCMApplicationBase - Initialize the object state           |
-   //+------------------------------------------------------------------+
-   //--- Initialize owned runtime state and diagnostic counters.
-                     CAlphaQCMApplicationBase():confirmed_requests(0),
-                     trained_money_msc(0),
-                     confirmed_boundary(0),
-                     snapshot_msc(0),
-                     decision_start_msc(0),
-                     fault_announced(false),
-                     fault_settled(false),
-                     policy_cash(0),
-                     service_cash(0),
-                     excluded_cash(0),
-                     reported_equity(0),
-                     external_cash(0),
-                     agent(NULL),
-                     LastBarTime(0),
-                     decision_time(0),
-                     decision_id(0),
-                     event_id(0),
-                     updates(0),
-                     excluded(0),
-                     request_decision(0),
-                     last_deal_ticket(0),
-                     finance_deal_ticket(0),
-                     last_deal_msc(0),
-                     finance_boundary_msc(0),
-                     finance_deal_msc(0),
-                     finance_balance(0),
-                     finance_equity(0),
-                     finance_gross_profit(0),
-                     finance_gross_loss(0),
-                     ledger_volume(0),
-                     Finalized(false),
-                     failed(false),
-                     stop_requested(false),
-                     open_decision(false),
-                     invalid(false),
-                     cycle_complete(false),
-                     observed_boundary(0),
-                     sample_boundary(0),
-                     pool_warmup_boundary(0),
-                     virtual_open_boundary(0),
-                     virtual_gap_terminal(false),
-                     controlled_stopping(false),
-                     pool_warmup_end(0),
-                     study_finish_stage(0),
-                     study_finish_reason(0),
-                     study_finish_contour(0),
-                     study_finish_ruin(false),
-                     study_finish_saved(false),
-                     study_finish_batch_total(0),
-                     study_finish_batch_completed(0),
-                     study_finish_updates(0),
-                     study_finish_started(0),
-                     trade_gamma(AG_TRADE_GAMMA),
-                     cursor(0),
-                     epoch(0),
-                     window(AG_WINDOW),
-                     context_bars(AG_CONTEXT_BARS),
-                     warmup_bars(AG_WARMUP_BARS),
-                     prep_us(0),
-                     forward_us(0),
-                     ppo_us(0),
-                     total_us(0),
-                     max_us(0),
-                     boundaries(0),
-                     prep_calls(0),
-                     forward_calls(0),
-                     ppo_calls(0),
-                     max_prep(0),
-                     max_forward(0),
-                     max_ppo(0)
-     {
-     }
-   bool              RememberRequests();
-   bool              ExecuteTarget(SAlphaQCMTarget &target,double bid,double ask,datetime time,const ulong owner=0);
-   void              FaultCleanup();
-   void              Fault(string reason);
-   bool              SealInterval(datetime boundary);
-   bool              CorrectSealedCash(ulong owner,long at,double difference);
-   virtual bool      Config(float &c[]);
-   void              ResetFinance();
-   double            Deposit();
-   bool              Pack(MqlRates &bars[],int end,datetime boundary,bool account);
-   void              RealMoneySample(bool terminal=false);
-   void              MoneySample();
-   virtual bool      ReconcileDeals(datetime now);
-   void              Transaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result);
-  };
+  }
 
 //+------------------------------------------------------------------+
 //| RememberRequests - bind new deal and order tickets.              |
