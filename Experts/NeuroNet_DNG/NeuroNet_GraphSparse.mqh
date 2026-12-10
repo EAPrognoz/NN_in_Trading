@@ -4198,17 +4198,21 @@ void CNeuronSSCNNEncoder::SetOpenCL(COpenCLMy*obj)
    cLongExtrapolate.SetOpenCL(OpenCL);
    cLongMeanSTDevTransp.SetOpenCL(OpenCL);
    cLongMeanExtrapolate.SetOpenCL(OpenCL);
+
    cSeasonTransp.SetOpenCL(OpenCL);
    cSeasonNorm.SetOpenCL(OpenCL);
    cUnSeasonTransp.SetOpenCL(OpenCL);
    cSeasonExtrapolate.SetOpenCL(OpenCL);
    cSeasonMeanExtrapolate.SetOpenCL(OpenCL);
+
    cShortNorm.SetOpenCL(OpenCL);
    cShortExtrapolate.SetOpenCL(OpenCL);
    cShortMeanExtrapolate.SetOpenCL(OpenCL);
+
    cSpatialNorm.SetOpenCL(OpenCL);
    cSpatialExtrapolate.SetOpenCL(OpenCL);
    cSpatialMeanExtrapolate.SetOpenCL(OpenCL);
+
    cConcatenated.SetOpenCL(OpenCL);
    cTranspose.SetOpenCL(OpenCL);
    cFusion.SetOpenCL(OpenCL);
@@ -4225,17 +4229,21 @@ void CNeuronSSCNNEncoder::TrainMode(bool flag)
    cLongExtrapolate.TrainMode(bTrain);
    cLongMeanSTDevTransp.TrainMode(bTrain);
    cLongMeanExtrapolate.TrainMode(bTrain);
+
    cSeasonTransp.TrainMode(bTrain);
    cSeasonNorm.TrainMode(bTrain);
    cUnSeasonTransp.TrainMode(bTrain);
    cSeasonExtrapolate.TrainMode(bTrain);
    cSeasonMeanExtrapolate.TrainMode(bTrain);
+
    cShortNorm.TrainMode(bTrain);
    cShortExtrapolate.TrainMode(bTrain);
    cShortMeanExtrapolate.TrainMode(bTrain);
+
    cSpatialNorm.TrainMode(bTrain);
    cSpatialExtrapolate.TrainMode(bTrain);
    cSpatialMeanExtrapolate.TrainMode(bTrain);
+
    cConcatenated.TrainMode(bTrain);
    cTranspose.TrainMode(bTrain);
    cFusion.TrainMode(bTrain);
@@ -7786,6 +7794,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
         }
       conv.SetActivationFunction(SoftPlus);
      }
+
    CNeuronBatchNormOCL *norm=new CNeuronBatchNormOCL();
    index++;
 
@@ -7856,6 +7865,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
         }
       conv.SetActivationFunction(SoftPlus);
      }
+
    norm=new CNeuronBatchNormOCL();
    index++;
 

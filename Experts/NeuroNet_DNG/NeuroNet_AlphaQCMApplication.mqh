@@ -61,8 +61,11 @@ bool CAlphaQCMProfileData::Configure(const SAQCMProfileFeature &features[],const
       m_error="Cannot allocate AlphaQCM profile features";
       ReturnFalseEx(m_error)
      }
+
    for(int i=0;i<count;i++)
       m_series[i].indicator=INVALID_HANDLE;
+
+//--- Configure each feature and include its definition in the profile identity.
    string identity="AQCMProfileData/1|"+IdentityField(clock_symbol)+
                    StringFormat("|%d|%d|%d",clock_period,window,count);
    for(int i=0;i<count;i++)
@@ -157,6 +160,7 @@ bool CAlphaQCMProfileData::LoadCsv(SAQCMProfileSeries &series)
       m_error="Invalid AlphaQCM CSV header in "+location;
       ReturnFalseEx(m_error)
      }
+
    int count=0;
    datetime previous_observed=0;
    datetime previous_available=0;
@@ -172,6 +176,7 @@ bool CAlphaQCMProfileData::LoadCsv(SAQCMProfileSeries &series)
          m_error=StringFormat("Invalid AlphaQCM CSV row %d in %s",count+2,location);
          ReturnFalseEx(m_error)
         }
+
       if(ArrayResize(series.observations,count+1,1024)!=count+1)
         {
          m_error="Cannot allocate AlphaQCM CSV observations for "+location;
@@ -680,6 +685,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
    Field("data.clock",AQCMProfileClock);
    Field("data.period",IntegerToString(AQCMProfilePeriod));
    Field("data.window",IntegerToString(AQCMProfileWindow));
+
    for(int i=0;i<channels;i++)
      {
       string key=StringFormat("feature[%d].",i);
@@ -699,6 +705,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
    Field("search.pool",IntegerToString(AQCMProfilePool));
    Field("search.score",IntegerToString(AQCMProfileScore));
    Field("search.seed",IntegerToString((long)AQCMProfileSeed));
+
    for(int i=0;i<ArraySize(AQCMProfileOperators);i++)
       Field(StringFormat("operator[%d]",i),IntegerToString(AQCMProfileOperators[i]));
    for(int i=0;i<ArraySize(AQCMProfileHidden);i++)
@@ -717,6 +724,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
    if(m_outputs!=ArraySize(AQCMProfileTargets))
       return(Fail("targets: declare one target for each output element"));
    int target_index=0;
+
    for(int h=0;h<ArraySize(AQCMProfileOutputs);h++)
       for(int j=0;j<AQCMProfileOutputs[h].size;j++,target_index++)
         {
@@ -728,6 +736,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
             return(Fail(key+"invalid name, feature, horizon or kind"));
          if(AQCMProfileOutputs[h].loss==AQCM_PROFILE_BCE&&target.kind!=AQCM_TARGET_POSITIVE)
             return(Fail(key+"BCE requires a binary target"));
+
          for(int k=0;k<target_index;k++)
             if(AQCMProfileTargets[k].name==target.name)
                return(Fail(key+"duplicate name"));
@@ -737,6 +746,7 @@ bool CAlphaQCMProfileApplication::Describe(void)
          Field(key+"horizon",IntegerToString(target.horizon));
          Field(key+"kind",IntegerToString(target.kind));
         }
+
    m_inputs=channels*AQCMProfileWindow+2*AQCMProfilePool;
    m_inference_fields=ArraySize(m_fields);
    Field("search.gpu.candidates",IntegerToString(AQCMProfileLearning.candidates));
@@ -786,6 +796,7 @@ int CAlphaQCMProfileApplication::Init(const bool study)
    m_study=study;
    if(!Describe())
       return(INIT_PARAMETERS_INCORRECT);
+
    string model_name=ModelFile;
    string report_name=ProfileOutput;
    StringToLower(model_name);
@@ -796,6 +807,7 @@ int CAlphaQCMProfileApplication::Init(const bool study)
       Fail("ModelFile requires a .nn extension and ProfileOutput requires a .csv extension");
       return(INIT_PARAMETERS_INCORRECT);
      }
+
    if(!m_data.Configure(AQCMProfileFeatures,AQCMProfileClock,AQCMProfilePeriod,AQCMProfileWindow))
      {
       Fail(m_data.Error());
@@ -803,6 +815,8 @@ int CAlphaQCMProfileApplication::Init(const bool study)
      }
    if((!study||ProfileContinue) ? !Load() : !ConfigureModel(m_search,m_heads,m_learner))
       return(INIT_FAILED);
+
+//--- Prepare the offline interval before opening an inference report.
    if(study||ProfileTestFrom!=0||ProfileTestUntil!=0)
      {
       m_first=(study ? (ProfileContinue ? m_last+1 : ProfileStudyFrom) : ProfileTestFrom);
@@ -822,6 +836,7 @@ int CAlphaQCMProfileApplication::Init(const bool study)
          return(INIT_FAILED);
         }
      }
+
    if(!study)
      {
       m_report=FileOpen(ProfileOutput,FILE_WRITE|FILE_CSV|FILE_ANSI|FILE_COMMON,',',CP_UTF8);
@@ -832,6 +847,7 @@ int CAlphaQCMProfileApplication::Init(const bool study)
          return(INIT_FAILED);
         }
      }
+
    Print("AlphaQCM profile ",AQCMProfileName," READY ",m_data.Identity());
    return(INIT_SUCCEEDED);
   }
@@ -939,6 +955,7 @@ bool CAlphaQCMProfileApplication::Sample(const datetime boundary)
    if(!Input(window,model_input)||ArrayResize(target,m_outputs)!=m_outputs||ArrayResize(valid,m_outputs)!=m_outputs)
       return(Fail("could not prepare Study sample"));
    int present=0;
+
    for(int i=0;i<m_outputs;i++)
      {
       SAQCMProfileTarget definition=AQCMProfileTargets[i];
@@ -954,6 +971,7 @@ bool CAlphaQCMProfileApplication::Sample(const datetime boundary)
          Print("AlphaQCM profile LABEL_MISSING ",TimeToString(decision)," ",definition.name);
          continue;
         }
+
       double change=(double)last/first-1.0;
       target[i]=(definition.kind==AQCM_TARGET_POSITIVE ? (change>0.0 ? 1.0f : 0.0f) : (float)change);
       valid[i]=MathIsValidNumber(target[i]);
@@ -991,6 +1009,7 @@ void CAlphaQCMProfileApplication::OfflineStep(void)
       return;
      }
    int stop=MathMin(m_next+4,ArraySize(m_schedule));
+
    for(;m_next<stop;m_next++)
      {
       datetime boundary=m_schedule[m_next];
@@ -1004,6 +1023,7 @@ void CAlphaQCMProfileApplication::OfflineStep(void)
          return;
         }
      }
+
    if(m_next==ArraySize(m_schedule))
      {
       EventKillTimer();
@@ -1369,6 +1389,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
      {
       ReturnFalse
      }
+
    if(!AlphaQCMRuntime.Begin()||!model.UseOpenCLRuntime(GetPointer(AlphaQCMRuntime)))
      {
       ReturnFalse
@@ -1392,6 +1413,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
         {
          ReturnFalse
         }
+
       if(!description.Add(in))
         {
          delete in;
@@ -1407,6 +1429,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
          delete out;
          ReturnFalse
         }
+
       in.type=defNeuronBaseOCL;
       in.count=AG_CHANNELS*window+AG_ACCOUNT_SIZE;
       in.activation=None;
@@ -1426,6 +1449,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
          ReturnFalse
         }
      }
+
    if(!model.Layer(0)||model.Layer(0).Type()!=defNeuronBaseOCL||!model.Layer(1)||CheckPointer(model.Layer(2))!=POINTER_INVALID||
       model.Layer(1).Type()!=defNeuronAlphaQCMOCL||
       model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
@@ -1501,6 +1525,7 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
      {
       ReturnFalse
      }
+
    warmup_bars=(int)MathMax(window,required);
    if(!model.TrainMode(train))
      {
@@ -1540,6 +1565,7 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
         {
          ReturnFalse
         }
+
       int copied=CopyRates(_Symbol,TimeFrame,last_shift,(int)requested,history);
       if(copied<=0)
         {
@@ -1678,6 +1704,7 @@ bool CAlphaQCMApplication::Train(bool drain)
         {
          ReturnFalse
         }
+
       CBufferFloat echo;
       float        zeros[];
       ArrayResize(zeros,AG_OUTPUT_SIZE);
@@ -1701,6 +1728,7 @@ bool CAlphaQCMApplication::Train(bool drain)
             trained_money_msc=MathMax(trained_money_msc,sealed[i].end_msc);
            }
         }
+
       if(!drain)
         {
          break;
@@ -1723,7 +1751,8 @@ bool CAlphaQCMApplication::Feedback(bool terminal,bool ready,bool ruin,datetime 
      {
       return(true);
      }
-   // Reconcile against the same available quote as the equity sample.
+
+//--- Reconcile against the same available quote as the equity sample.
    datetime confirmed_at=snapshot_msc>0?(datetime)(snapshot_msc/1000):TimeCurrent();
    if(!simulated&&!ReconcileDeals(confirmed_at))
      {
@@ -1731,6 +1760,8 @@ bool CAlphaQCMApplication::Feedback(bool terminal,bool ready,bool ruin,datetime 
 
       ReturnFalse
      }
+
+//--- Pass the confirmed equity reward and transition state to the model.
    if(!qcm.IssueEvent(event_id))
      {
       ReturnFalse
@@ -1744,6 +1775,8 @@ bool CAlphaQCMApplication::Feedback(bool terminal,bool ready,bool ruin,datetime 
      {
       ReturnFalse
      }
+
+//--- Seal the interval once the model and execution state confirm it.
    if(qcm.Status()!=AG_WAIT&&!money.pending&&!money.reconciling&&!money.unknown_request&&(terminal||ready))
      {
       if(!SealInterval(boundary))
@@ -1813,6 +1846,7 @@ bool CAlphaQCMApplication::AdvanceProtectiveFlat()
         {
          ReturnFalse
         }
+
       if(open_decision)
          return(true);
      }
@@ -1830,6 +1864,7 @@ bool CAlphaQCMApplication::AdvanceProtectiveFlat()
            {
             ReturnFalse
            }
+
          context[AG_CTX_TERMINAL]=0.0f;
          context[AG_CTX_MONEY_CONFIRMED]=0.0f;
         }
@@ -1902,6 +1937,7 @@ bool CAlphaQCMApplication::AdvancePoolWarmup()
             ReturnFalse
            }
          ClearPoolWarmup();
+
          return(true);
         }
       if(!Pack(pool_warmup_rates,end,pool_warmup_boundary,false)||
@@ -1932,6 +1968,7 @@ bool CAlphaQCMApplication::AdvancePoolWarmup()
      {
       ReturnFalse
      }
+
    bool published=qcm.Status()==AG_PUBLISHED;
    if(published)
      {
@@ -1996,6 +2033,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
       ClearPoolWarmup();
       publication_only=true;
      }
+
+//--- Finish work pinned to an earlier boundary before processing new bars.
    if(training&&working_boundary!=0&&working_boundary!=boundary)
      {
       if(qcm.BootstrapPending())
@@ -2024,6 +2063,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 
       return(true);
      }
+
+//--- Locate the market history needed to resume or warm up the pool.
    if(!Pack(bars,end,boundary,true))
      {
       return(SkipBoundary(boundary));
@@ -2046,6 +2087,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    if(market_cursor!=0)
      {
       count=0;
+
       for(int i=end-1;i>=0&&bars[i].time>=market_cursor;i--)
         {
          count++;
@@ -2063,9 +2105,12 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          ReturnFalse
         }
+
       if(!valid)
          return(SkipBoundary(boundary));
      }
+
+//--- Confirm the open interval and observe any newly closed bars.
    if(observed_boundary==boundary&&open_decision)
      {
       if(!Forward(AG_OBSERVE,AG_FLAG_VALUE,boundary))
@@ -2079,6 +2124,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          ReturnFalse
         }
+
       if(open_decision)
          return(true);
      }
@@ -2107,6 +2153,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            {
             flags|=AG_FLAG_VALUE;
            }
+
          if(!Forward(AG_OBSERVE,flags,at))
            {
             ReturnFalse
@@ -2122,6 +2169,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          return(SkipBoundary(boundary));
         }
+
       if(qcm.Status()==AG_INVALID)
         {
          if(reset)
@@ -2139,6 +2187,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
               {
                ReturnFalse
               }
+
             if(protective_flat_pending)
                return(true);
            }
@@ -2155,6 +2204,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
               {
                interval_reward+=MathPow(trade_gamma,MathMax(delta-1,0))*(money.equity-last_equity)/money.reference;
                last_equity=money.equity;
+
                if(!Feedback(true,false,false,boundary))
                  {
                   ReturnFalse
@@ -2171,6 +2221,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
                   context[AG_CTX_TERMINAL]=1.0f;
                   context[AG_CTX_MONEY_CONFIRMED]=1.0f;
                   context[AG_CTX_NEXT_READY]=0.0f;
+
                   if(!Forward(AG_FLUSH,0,boundary))
                     {
                      ReturnFalse
@@ -2191,6 +2242,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
             if(open_decision)
               {
                RealMoneySample();
+
                if(!Feedback(false,true,false,boundary))
                  {
                   ReturnFalse
@@ -2202,6 +2254,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         }
       observed_boundary=boundary;
      }
+
+//--- Complete pending training and pool publication before placing a new decision.
    if(training)
      {
       bool preparation_done=false;
@@ -2216,6 +2270,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
             return(true);
            }
         }
+
       if(simulated&&qcm.HasSearchDebt())
         {
          if(!qcm.DrainSearchStep())
@@ -2265,6 +2320,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            {
             publication_checked_boundary=boundary;
            }
+
          if(!simulated&&iTime(_Symbol,TimeFrame,0)!=boundary)
            {
             if(qcm.NeedsPoolWarmup()&&!qcm.AbortPoolWarmup())
@@ -2282,6 +2338,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
               }
             pool_warmup_boundary=boundary;
             pool_warmup_end=window;
+
             return(AdvancePoolWarmup());
            }
          if(qcm.NeedsPoolWarmup()&&!qcm.AbortPoolWarmup())
@@ -2300,6 +2357,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            {
             return(true);
            }
+
          if(qcm.Status()==AG_PUBLISHED)
            {
             service_rebase=true;
@@ -2343,6 +2401,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
       ask=current.ask;
       snapshot_msc=current.time_msc;
      }
+
    if(!simulated&&LastBarTime!=boundary)
       processed_bars++;
    LastBarTime=boundary;
@@ -2363,6 +2422,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      {
       ReturnFalse
      }
+
    if(!Forward(training?AG_ACT:AG_INFER,0,boundary))
      {
       ReturnFalse
@@ -2411,6 +2471,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      {
       ReturnFalse
      }
+
    if(!simulated&&iTime(_Symbol,TimeFrame,0)!=boundary)
      {
       if(training&&!qcm.DiscardDecision())
@@ -2467,6 +2528,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          ReturnFalse
         }
+
       if(protective_flat_pending)
          return(true);
      }
@@ -2533,6 +2595,7 @@ bool CAlphaQCMApplication::SavePhase(int phase)
         }
       checkpoint_stage=1;
       save_ms+=GetTickCount64()-begin;
+
       return(true);
      }
    if(checkpoint_stage!=phase)
@@ -2546,6 +2609,7 @@ bool CAlphaQCMApplication::SavePhase(int phase)
         {
          ReturnFalse
         }
+
       int previous=AlphaQCMLoadMode;
       AlphaQCMLoadMode=AQCM_VERIFY;
       float a=0;
@@ -2563,6 +2627,7 @@ bool CAlphaQCMApplication::SavePhase(int phase)
         }
       checkpoint_stage=2;
       save_ms+=GetTickCount64()-begin;
+
       return(true);
      }
    bool had=FileIsExist(ModelFile,FILE_COMMON);
@@ -2705,6 +2770,7 @@ bool CAlphaQCMApplication::FinishExcluded(bool save,datetime time)
       open_decision=false;
       invalid=false;
      }
+
    context[AG_CTX_TERMINAL]=context[AG_CTX_MONEY_CONFIRMED]=context[AG_CTX_NEXT_READY]=context[AG_CTX_REWARD]=0;
    if(training)
      {
@@ -2754,6 +2820,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
    double bid=0;
    double ask=0;
    datetime time=LastBarTime;
+
    if(simulated&&virtual_gap_terminal&&cursor<ArraySize(history))
      {
       MqlRates current=history[cursor];
@@ -2775,6 +2842,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
       else
         {
          MqlTick quote;
+
          if(!SymbolInfoTick(_Symbol,quote))
            {
             return(final_pass?FinishExcluded(save,time):false);
@@ -2800,6 +2868,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
      {
       settled=false;
      }
+
    if(!simulated&&!ReconcileDeals(time))
      {
       Fault("INCOMPLETE_DATA: terminal cash reconciliation failed");
@@ -2822,6 +2891,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
          interval_reward+=MathPow(trade_gamma,MathMax(delta-1,0))*(money.equity-last_equity)/money.reference;
          last_equity=money.equity;
         }
+
       if(stop_requested)
         {
          if(!qcm.DiscardDecision())
@@ -2841,6 +2911,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
          ReturnFalse
         }
      }
+
    if(training&&!training_done&&!qcm.FinishSearch(!stop_requested))
      {
       ReturnFalse
@@ -2856,6 +2927,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
          ReturnFalse
         }
      }
+
    if(training&&!training_done&&!stop_requested&&!Train(true))
      {
       ReturnFalse
@@ -2871,6 +2943,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
         }
       context[AG_CTX_TERMINAL]=context[AG_CTX_MONEY_CONFIRMED]=0.0f;
      }
+
    if(!open_decision)
      {
       service_cash+=money.equity-reported_equity;
@@ -2891,6 +2964,7 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
      {
       PrintTestFinance(ConfirmFinanceBoundary());
      }
+
    PrintFormat("AlphaQCM mean/max us preparation %.1f/%I64u forward %.1f/%I64u PPO %.1f/%I64u",
                prep_calls>0?(double)prep_us/prep_calls:0,max_prep,forward_calls>0?(double)forward_us/forward_calls:0,
                max_forward,ppo_calls>0?(double)ppo_us/ppo_calls:0,max_ppo);
@@ -2955,6 +3029,7 @@ void CAlphaQCMApplication::Tick()
         {
          ExpertRemove();
         }
+
       return;
      }
    if(protective_flat_pending||(money.volume!=0&&(money.sl<=0||money.tp<=0)))
@@ -2967,6 +3042,7 @@ void CAlphaQCMApplication::Tick()
       if(protective_flat_pending)
          return;
      }
+
    if(money.reconciling&&!money.pending)
      {
       SAlphaQCMTarget remaining;
@@ -2999,6 +3075,7 @@ void CAlphaQCMApplication::Tick()
      {
       return;
      }
+
    MqlRates bars[];
    int      required=warmup_bars;
    datetime previous=observed_boundary>0?observed_boundary:resume_boundary;
@@ -3129,6 +3206,7 @@ bool CAlphaQCMApplication::StudyFinishStep()
       StudyFinishProgress();
       return(true);
      }
+
    if(stop_requested&&study_finish_stage>1&&study_finish_stage<5)
      {
       if(!qcm.CancelTraining())
@@ -3150,6 +3228,7 @@ bool CAlphaQCMApplication::StudyFinishStep()
         {
          ReturnFalse
         }
+
       study_finish_batch_total=qcm.TrainingTotal();
       study_finish_batch_completed=qcm.TrainingCompleted();
       study_finish_stage=2;
@@ -3164,6 +3243,7 @@ bool CAlphaQCMApplication::StudyFinishStep()
               {
                ReturnFalse
               }
+
             study_finish_batch_completed=qcm.HasTraining()?qcm.TrainingCompleted():study_finish_batch_total;
            }
          else
@@ -3182,6 +3262,7 @@ bool CAlphaQCMApplication::StudyFinishStep()
               {
                ReturnFalse
               }
+
             study_finish_batch_total=qcm.TrainingTotal();
             study_finish_batch_completed=qcm.TrainingCompleted();
             study_finish_contour++;
@@ -3195,6 +3276,7 @@ bool CAlphaQCMApplication::StudyFinishStep()
                  {
                   ReturnFalse
                  }
+
                Finalized=false;
                bool save=stop_requested||study_finish_reason==2||
                          (study_finish_reason==1&&epoch>=Epochs);
@@ -3297,6 +3379,7 @@ bool CAlphaQCMApplication::StudyStep()
         {
          ReturnFalse
         }
+
       failed=false;
       recoverable_fault=false;
       recovery_saving=true;
@@ -3375,6 +3458,7 @@ bool CAlphaQCMApplication::StudyStep()
      {
       ReturnFalse
      }
+
    if(!cycle_complete)
      {
       string stage=StringFormat("IQN-QCM | V %I64u | U %I64u",qcm.SearchV(),qcm.SearchU());

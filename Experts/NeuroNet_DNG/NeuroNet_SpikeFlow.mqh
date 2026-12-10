@@ -13091,6 +13091,7 @@ bool CNeuronSpike2DSSMOCL::feedForwardSSM2D(void)
    setBuffer(kernel,def_k_ssm2d_px_time,x_time.getOutputIndex())
    setBuffer(kernel,def_k_ssm2d_px_var,x_var.getOutputIndex())
    setBuffer(kernel,def_k_ssm2d_y,getOutputIndex())
+
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!Output.BufferRead())
@@ -13136,12 +13137,14 @@ bool CNeuronSpike2DSSMOCL::calcInputGradientsSSM2D(void)
    setBuffer(kernel,def_k_ssm2dhg_grad_delta_time,cDelta_Time.getGradientIndex())
    setBuffer(kernel,def_k_ssm2dhg_delta_var,cDelta_Variable.getOutputIndex())
    setBuffer(kernel,def_k_ssm2dhg_grad_delta_var,cDelta_Variable.getGradientIndex())
+
    setBuffer(kernel,def_k_ssm2dhg_hidden,cHiddenStates.getOutputIndex())
    setBuffer(kernel,def_k_ssm2dhg_px_time,x_time.getOutputIndex())
    setBuffer(kernel,def_k_ssm2dhg_grad_px_time,x_time.getGradientIndex())
    setBuffer(kernel,def_k_ssm2dhg_px_var,x_var.getOutputIndex())
    setBuffer(kernel,def_k_ssm2dhg_grad_px_var,x_var.getGradientIndex())
    setBuffer(kernel,def_k_ssm2dhg_grad_y,getGradientIndex())
+
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!cA.getGradient().BufferRead())

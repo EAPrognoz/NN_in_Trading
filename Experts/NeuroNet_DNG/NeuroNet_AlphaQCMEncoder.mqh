@@ -149,6 +149,7 @@ bool CNeuronAlphaQCMEncoderOCL::MatrixView(const int id,SAQCMatrix &v)
       v.width=m_E;
       v.rows=m_A;
       v.layout=(id==0?AQC_EMBED_ROWS:AQC_DENSE_BIAS_LAST_ROWS);
+
       if(id==MatrixCount()-1)
         {
          owner=GetPointer(m_head);
@@ -486,6 +487,7 @@ bool CNeuronAlphaQCMEncoderOCL::feedForward(CNeuronBaseOCL *previous)
      {
       ReturnFalse
      }
+
    int state=m_work[AQX_MEAN].GetIndex(),rows=m_B*m_N;
    if(m_iqn)
      {
@@ -498,6 +500,7 @@ bool CNeuronAlphaQCMEncoderOCL::feedForward(CNeuronBaseOCL *previous)
         {
          ReturnFalse
         }
+
       k=def_k_AQCProduct;
       setBuffer(k,0,state)
       setBuffer(k,1,m_work[AQX_PHI].GetIndex())
@@ -653,6 +656,7 @@ bool CNeuronAlphaQCMEncoderOCL::RunBackward(void)
      {
       ReturnFalse
      }
+
    if(m_iqn)
      {
       int k=def_k_AQCProductGrad;
@@ -669,6 +673,7 @@ bool CNeuronAlphaQCMEncoderOCL::RunBackward(void)
          ReturnFalse
         }
      }
+
    if(!Reverse(true)||!Reverse(false))
      {
       ReturnFalse
@@ -740,6 +745,7 @@ bool CNeuronAlphaQCMEncoderOCL::Preflight(const int flags,const int offset,const
         {
          ReturnFalse
         }
+
       int k=def_k_AQCParameterCheck;
       setBuffer(k,0,v.weights)
       setBuffer(k,1,v.gradient)
@@ -759,6 +765,7 @@ bool CNeuronAlphaQCMEncoderOCL::Preflight(const int flags,const int offset,const
       count++;
      }
    int k=def_k_AQCSpanCheck;
+
    for(int i=0;i<AQX_FLAGS;i++)
      {
       if(m_work[i].GetIndex()<0) continue;
@@ -991,6 +998,8 @@ bool AlphaQCMSkipNetwork(const int handle,const bool iqn,const int length,const 
      {
       ReturnFalse
      }
+
+//--- Skip each serialized owner in graph order, using the LSTM layout for recurrent layers.
    const int owners=(iqn?6:5);
    for(int i=0;i<owners;i++)
      {
@@ -1002,6 +1011,7 @@ bool AlphaQCMSkipNetwork(const int handle,const bool iqn,const int length,const 
            {
             ReturnFalse
            }
+
          int count=(inputs+hidden+1)*4*hidden;
          for(int field=0;field<3;field++)
             if(!AQCReadNetworkSpan(handle,count,field==2))

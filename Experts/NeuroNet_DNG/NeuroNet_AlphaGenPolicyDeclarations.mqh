@@ -56,9 +56,8 @@ protected:
 public:
    CNeuronAlphaGenPolicyLSTMOCL(void);
    void Seed(const uint seed);
-//+------------------------------------------------------------------+
-//| RecurrentWeightsIndex - Return the recurrent weights index       |
-//+------------------------------------------------------------------+
+
+   //--- RecurrentWeightsIndex - Return the recurrent weights index
    int  RecurrentWeightsIndex(void)
      {
       return(m_cWeightsLSTM.GetIndex());

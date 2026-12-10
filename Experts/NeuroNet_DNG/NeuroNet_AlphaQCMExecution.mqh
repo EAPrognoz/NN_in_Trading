@@ -74,8 +74,10 @@ void CAlphaQCMEnvironment::Reset(double capital)
 bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
   {
    buy_profit=sell_profit=age_weight=margin=volume=0;
+
    if(virtual_mode)
      {
+      //--- Mark each part at the quote used to close it.
       for(int i=0;i<ArraySize(parts);i++)
         {
          double q=parts[i].volume;
@@ -90,6 +92,7 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            }
          age_weight+=MathAbs(p)*(double)(time-parts[i].time);
          volume+=q;
+
          double m=0;
          if(!OrderCalcMargin(q>0?ORDER_TYPE_BUY:ORDER_TYPE_SELL,_Symbol,MathAbs(q),q>0?ask:bid,m))
            {
@@ -97,14 +100,17 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            }
          margin+=m;
         }
+
       equity=balance+buy_profit+sell_profit;
      }
    else
      {
+      //--- Read broker account totals before reconciling open positions.
       balance=AccountInfoDouble(ACCOUNT_BALANCE);
       equity=AccountInfoDouble(ACCOUNT_EQUITY);
       margin=AccountInfoDouble(ACCOUNT_MARGIN);
       sl=tp=0;
+
       bool all_protected=true;
       for(int i=PositionsTotal()-1;i>=0;i--)
         {
@@ -112,6 +118,7 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            {
             ReturnFalse
            }
+
          double q=PositionGetDouble(POSITION_VOLUME);
          bool   buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;
          double p=PositionGetDouble(POSITION_PROFIT);
@@ -125,6 +132,7 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
             sell_profit+=p;
            }
          age_weight+=MathAbs(p)*(double)(time-(datetime)PositionGetInteger(POSITION_TIME));
+
          sl=PositionGetDouble(POSITION_SL);
          tp=PositionGetDouble(POSITION_TP);
          if(sl<=0||tp<=0)
@@ -132,19 +140,24 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
             all_protected=false;
            }
         }
+
       if(!all_protected)
         {
          sl=tp=0;
         }
-      // Synchronous requests are reconciled against orders and account state.
+
+      //--- Synchronous requests are reconciled against orders and account state.
       pending=unknown_request||OrdersTotal()>0;
      }
+
+//--- Update drawdown from the reconciled equity.
    peak=MathMax(peak,equity);
    max_drawdown=MathMax(max_drawdown,peak-equity);
    if(peak>0)
      {
       max_drawdown_fraction=MathMax(max_drawdown_fraction,(peak-equity)/peak);
      }
+
    if(!MathIsValidNumber(balance+equity+volume+margin+age_weight))
      {
       ReturnFalse
@@ -340,6 +353,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
      {
       return(true);
      }
+
+//--- Resolve the target and reject a volume change below the minimum lot.
    intended_volume=a.invalid?0:a.volume;
    intended_sl=a.sl;
    intended_tp=a.tp;
@@ -354,8 +369,10 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
       a.volume=0;
       intended_volume=0;
      }
+
    if(virtual_mode)
      {
+      //--- Close opposing or excess simulated exposure before adding volume.
       if(volume*a.volume<0||a.volume==0)
         {
          if(!CloseVirtual(MathAbs(volume),bid,ask,time))
@@ -371,6 +388,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
             ReturnFalse
            }
         }
+
       if(delta>=lot_min-AG_LOT_EPSILON)
         {
          double m=0;
@@ -384,6 +402,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
 
             return(CloseVirtual(MathAbs(volume),bid,ask,time));
            }
+
          int n=ArraySize(parts);
          ArrayResize(parts,n+1);
          parts[n].volume=a.volume>0?delta:-delta;
@@ -391,16 +410,19 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
          parts[n].time=time;
          trades++;
         }
+
       sl=a.sl;
       tp=a.tp;
 
       return(Snapshot(bid,ask,time));
      }
+
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)&&!MQLInfoInteger(MQL_TESTER))
      {
       ReturnFalseEx("Terminal is disconnected")
      }
-// Close opposite exposure before checking incremental margin.
+
+//--- Close opposite exposure before checking incremental margin.
    double reduction_left=MathMax(MathAbs(volume)-MathAbs(a.volume),0);
    for(int i=PositionsTotal()-1;i>=0;i--)
      {
@@ -418,6 +440,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
            {
             return(false);
            }
+
          if(pending)
            {
             return(true);
@@ -427,7 +450,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
         {
          if(reduction_left>=lot_step-AG_LOT_EPSILON)
            {
-            // Netting reduction uses an opposite deal; hedging closes by ticket.
+            //--- Netting reduction uses an opposite deal. Hedging closes by ticket.
             double reduction=MathMin(q,reduction_left);
             reduction_left-=reduction;
             bool hedging=AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
@@ -451,6 +474,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
            }
         }
      }
+
+//--- Reconcile the closes and finish a flat target before modifying protection.
    if(!Snapshot(bid,ask,time))
      {
       ReturnFalse
@@ -470,6 +495,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
 
       return(volume==0&&!pending);
      }
+
+//--- Apply the new protection to existing positions before increasing exposure.
    for(int i=PositionsTotal()-1;i>=0;i--)
      {
       ulong ticket=PositionGetTicket(i);
@@ -500,6 +527,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
          return(true);
         }
      }
+
+//--- Check free margin before submitting the remaining volume.
    double delta=MathAbs(a.volume)-MathAbs(volume);
    if(delta>=lot_min-AG_LOT_EPSILON)
      {
@@ -520,6 +549,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
 
          return(Execute(flat,bid,ask,time));
         }
+
+      //--- Record the order result and retain uncertain requests for reconciliation.
       bool           ok=a.volume>0?trade.Buy(delta,_Symbol,0,a.sl,a.tp):trade.Sell(delta,_Symbol,0,a.sl,a.tp);
       MqlTradeResult result;
       trade.Result(result);
@@ -534,6 +565,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
 
          return(true);
         }
+
       if(!ok||(code!=TRADE_RETCODE_DONE&&code!=TRADE_RETCODE_DONE_PARTIAL&&code!=TRADE_RETCODE_PLACED))
         {
          return(false);
@@ -544,6 +576,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
         }
       reconciling=(code==TRADE_RETCODE_DONE_PARTIAL||code==TRADE_RETCODE_PLACED);
      }
+
    intended_volume=a.volume;
    intended_sl=a.sl;
    intended_tp=a.tp;
@@ -578,13 +611,17 @@ bool CAlphaQCMEnvironment::Segment(double from,double to,double spread,datetime 
      {
       return(true);
      }
+
+//--- Compute the bid levels for protection and the equity floor.
+//    Equity is linear between OHLC vertices while exposure is unchanged.
    double end=to,nearest=AG_CONST_TWO;
    double levels[3];
    levels[0]=volume>0?sl:sl-spread;
    levels[1]=volume>0?tp:tp-spread;
    double slope=MathAbs(volume)*(volume>0?k_buy:-k_sell);
-// Equity is linear between OHLC vertices while exposure is unchanged.
    levels[2]=from+(AG_EQUITY_FLOOR*reference-equity)/slope;
+
+//--- Select the first crossing along the price path.
    for(int i=0;i<3;i++)
      {
       if(to==from)
@@ -598,6 +635,8 @@ bool CAlphaQCMEnvironment::Segment(double from,double to,double spread,datetime 
          end=levels[i];
         }
      }
+
+//--- Apply the crossing before marking the endpoint.
    if(!PathPoint(end,spread,time))
      {
       ReturnFalse
@@ -993,6 +1032,7 @@ bool CAlphaQCMApplicationBase::Config(float &c[])
   {
    ArrayResize(c,AG_CFG_SIZE);
    ArrayInitialize(c,0);
+
    c[AG_CFG_W]=(float)AG_WINDOW;
    c[AG_CFG_LOOKBACK]=(float)AG_LOOKBACK;
    c[AG_CFG_HORIZON]=(float)AG_HORIZON;
@@ -1001,16 +1041,19 @@ bool CAlphaQCMApplicationBase::Config(float &c[])
    c[AG_CFG_POOL]=(float)AG_POOL_SIZE;
    c[AG_CFG_MAX_TOKENS]=(float)AG_MAX_TOKENS;
    c[AG_CFG_CONTEXT]=(float)AG_CONTEXT_BARS;
+
    c[AG_CFG_EMBEDDING]=(float)AG_EMBEDDING;
    c[AG_CFG_SEARCH_HIDDEN]=(float)AG_SEARCH_HIDDEN;
    c[AG_CFG_TRADE_HIDDEN]=(float)AG_TRADE_HIDDEN;
    c[AG_CFG_MLP]=(float)AG_MLP_HIDDEN;
+
    c[AG_CFG_EPS_VAR]=(float)AG_EPSILON_VAR;
    c[AG_CFG_ABS_TOL]=(float)AG_ABSOLUTE_TOL;
    c[AG_CFG_REL_TOL]=(float)AG_RELATIVE_TOL;
    c[AG_CFG_RIDGE]=(float)AG_RIDGE;
    c[AG_CFG_SIGNAL_CLIP]=(float)AG_SIGNAL_CLIP;
    c[AG_CFG_SIGMA_FLOOR]=(float)AG_SIGMA_FLOOR;
+
    c[AG_CFG_PPO_CLIP]=(float)AG_CLIP;
    c[AG_CFG_VALUE_COEF]=(float)AG_VALUE_COEF;
    c[AG_CFG_ENTROPY_COEF]=(float)AG_ENTROPY_COEF;
@@ -1022,16 +1065,19 @@ bool CAlphaQCMApplicationBase::Config(float &c[])
    c[AG_CFG_TOKEN_ROLLOUT]=(float)AG_TOKEN_ROLLOUT;
    c[AG_CFG_WARMUP_TRIALS]=(float)AG_WARMUP_TRIALS;
    c[AG_CFG_SEARCH_TRIALS]=(float)AG_SEARCH_TRIALS;
+
    c[AG_CFG_CONSTANTS]=(float)AG_CONST_NEGATIVE_ONE;
    c[AG_CFG_CONSTANTS+1]=(float)AG_CONST_NEGATIVE_HALF;
    c[AG_CFG_CONSTANTS+2]=(float)AG_CONST_HALF;
    c[AG_CFG_CONSTANTS+3]=(float)AG_CONST_ONE;
    c[AG_CFG_CONSTANTS+4]=(float)AG_CONST_TWO;
+
    c[AG_CFG_INTERVALS]=(float)AG_INTERVAL_ONE;
    c[AG_CFG_INTERVALS+1]=(float)AG_INTERVAL_FIVE;
    c[AG_CFG_INTERVALS+2]=(float)AG_INTERVAL_TEN;
    c[AG_CFG_INTERVALS+3]=(float)AG_INTERVAL_TWENTY;
    c[AG_CFG_INTERVALS+4]=(float)AG_INTERVAL_SIXTY;
+
    c[AG_CFG_POSITION_SCALE]=(float)AG_POSITION_SCALE;
    c[AG_CFG_INVALID_TOKEN_REWARD]=(float)AG_INVALID_TOKEN_REWARD;
 
@@ -1168,6 +1214,8 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
 
       return(true);
      }
+
+//--- Reconcile broker deal history with the cash and exposure ledger.
    int total=HistoryDealsTotal();
    for(int i=0;i<total;i++)
      {
@@ -1186,12 +1234,14 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
         {
          money.stopout=true;
         }
+
       double cash=HistoryDealGetDouble(ticket,DEAL_PROFIT)+HistoryDealGetDouble(ticket,
                   DEAL_COMMISSION)+HistoryDealGetDouble(ticket,DEAL_SWAP)+HistoryDealGetDouble(ticket,DEAL_FEE);
       int found=-1;
       bool recorded=ledger_index.TryGetValue(ticket,found);
       if(recorded&&ledger[found].cash==cash)
          continue;
+
       double volume=0;
       ENUM_DEAL_TYPE type=(ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket,DEAL_TYPE);
       if(type==DEAL_TYPE_BUY||type==DEAL_TYPE_SELL)
@@ -1202,9 +1252,11 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
         {
          ReturnFalse
         }
+
       long at=HistoryDealGetInteger(ticket,DEAL_TIME_MSC);
       if(recorded)
         {
+         //--- Apply a correction to an existing deal and its owning interval.
          if(ledger[found].volume!=volume)
            {
             ledger_volume+=volume-ledger[found].volume;
@@ -1214,6 +1266,7 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
            {
             ReturnFalse
            }
+
          if(ledger[found].cash>=0)
            {
             money.gross_profit-=ledger[found].cash;
@@ -1234,6 +1287,7 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
         }
       else
         {
+         //--- Attribute the new deal to its request or current decision.
          ulong owner=0;
          ulong order=(ulong)HistoryDealGetInteger(ticket,DEAL_ORDER);
          for(int j=0;j<ArraySize(request_owners);j++)
@@ -1248,6 +1302,7 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
            {
             owner=decision_id;
            }
+
          int n=ArraySize(ledger);
          if(ArrayResize(ledger,n+1,256)!=n+1)
            {
@@ -1267,12 +1322,14 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
 
             ReturnFalse
            }
+
          ledger[n].ticket=ticket;
          ledger[n].cash=cash;
          ledger[n].volume=volume;
          ledger_volume+=volume;
          ledger[n].milliseconds=at;
          ledger[n].owner=owner;
+
          if(at>last_deal_msc||(at==last_deal_msc&&ticket>last_deal_ticket))
            {
             last_deal_msc=at;
@@ -1288,7 +1345,9 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
            }
         }
      }
-// The ledger is append-only. Once confirmed, a request stays confirmed.
+
+//--- Advance the confirmed request count only after deals appear in the ledger.
+//    The ledger is append-only. Once confirmed, a request stays confirmed.
    int requests=ArraySize(request_owners);
    for(;confirmed_requests<requests;confirmed_requests++)
      {

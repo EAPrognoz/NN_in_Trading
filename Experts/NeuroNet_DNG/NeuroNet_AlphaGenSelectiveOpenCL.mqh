@@ -16,9 +16,7 @@ class CAlphaGenSelectiveOpenCL:public CSelectiveOpenCL
 public:
    virtual bool RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZATION optimizer) override;
 protected:
-//+------------------------------------------------------------------+
-//| ProgramSource - Return the program source                        |
-//+------------------------------------------------------------------+
+   //--- ProgramSource - Return the program source
    virtual string ProgramSource(void) const override
      {
       return(cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
@@ -34,7 +32,7 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
       ReturnFalse
      }
 
-   //--- The composite owns the search and trading policies and the pool.
+//--- The composite owns the search and trading policies and the pool.
    if(type==defNeuronBaseOCL||type==defNeuronAlphaGenEvaluatorOCL||type==defNeuronLSTMOCL)
       return(true);
    if(type!=defNeuronAlphaGenOCL)
@@ -42,6 +40,7 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
       ReturnFalseEx(StringFormat("Unsupported AlphaGen layer type %d",type))
      }
 
+//--- Register the composite's OpenCL kernels.
    if(!Require(def_k_AGContextMetadata,"AGContextMetadata")||
       !Require(def_k_AGCopySlice,"AGCopySlice")||
       !Require(def_k_AGDenseGradient,"AGDenseGradient")||

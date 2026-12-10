@@ -94,6 +94,7 @@ bool CAlphaGenPool::Transaction(CBufferFloat*market,CBufferFloat*tokens,const in
                   CheckPointer(tokens)!=POINTER_INVALID?tokens.Total():-1);
       ReturnFalse
      }
+
    setBuffer(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_market,market.GetIndex())
    setBuffer(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_tokens,tokens.GetIndex())
    setArgument(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_length,length)
@@ -105,6 +106,7 @@ bool CAlphaGenPool::Transaction(CBufferFloat*market,CBufferFloat*tokens,const in
    setBuffer(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_signal,m_cSignal.GetIndex())
    setBuffer(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_context,m_cContext.GetIndex())
    setArgument(def_k_AGPoolTransaction,def_ag_AGPoolTransaction_mode,mode)
+
    long lane_limit=MathMin(OpenCL.GetMaxWorkGroupSize(),OpenCL.GetMaxLocalSize(0));
    lane_limit=MathMin(lane_limit,OpenCL.GetKernelInfoInteger(def_k_AGPoolTransaction,CL_KERNEL_WORK_GROUP_SIZE));
 
@@ -166,6 +168,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
       ReturnFalse
      }
 
+//--- Evaluate candidate formulas in parallel using separate work groups.
    setBuffer(def_k_AGPoolEvaluateBatch,def_ag_AGPoolEvaluateBatch_market,market.GetIndex())
    setBuffer(def_k_AGPoolEvaluateBatch,def_ag_AGPoolEvaluateBatch_candidates,candidates.GetIndex())
    setArgument(def_k_AGPoolEvaluateBatch,def_ag_AGPoolEvaluateBatch_batch,count)
@@ -182,7 +185,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
       ReturnFalse
      }
 
-//--- tree reductions in commit use a power-of-two group, at most 64 lanes.
+//--- Tree reductions in commit use a power-of-two group of at most 64 lanes.
    uint lanes=1;
    while(lanes<64&&2*(long)lanes<=lane_limit)
       lanes*=2;
@@ -209,6 +212,8 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 
    if(first_row==0)
       PrintFormat("AlphaGen parallel formula evaluation: groups=%d lanes=%d us=%I64u",count,lanes,GetMicrosecondCount()-eval_started);
+
+//--- Commit each candidate in order to the same pool state.
    int capacity=samples.Total();
    setBuffer(def_k_AGPoolCommitBatch,def_ag_AGPoolCommitBatch_market,market.GetIndex())
    setBuffer(def_k_AGPoolCommitBatch,def_ag_AGPoolCommitBatch_candidates,candidates.GetIndex())
@@ -328,6 +333,7 @@ bool CAlphaGenPool::SignalStep(CBufferFloat*market,const int mode,const bool fir
       long bytes_per_bar=8*(long)m_iTokens;
       tile-=(int)MathMax(1,(kernel_local_bytes-available+bytes_per_bar-1)/bytes_per_bar);
      }
+
    if(tile<=m_iLookback)
      {
       PrintFormat("AlphaGen history local memory insufficient: device=%I64d kernel=%I64d lookback=%d tokens=%d",
@@ -347,6 +353,7 @@ bool CAlphaGenPool::SignalStep(CBufferFloat*market,const int mode,const bool fir
    setArgument(def_k_AGPoolEvaluateHistory,6,start)
    setArgument(def_k_AGPoolEvaluateHistory,7,tile)
    uint evaluation_lanes=OpenCL.AlphaGenGroupSize(def_k_AGPoolEvaluateHistory,64,1);
+
    if(evaluation_lanes==0)
      {
       ReturnFalse
@@ -486,7 +493,7 @@ bool CAlphaGenPool::Load(const int file_handle)
       ReturnFalse
      }
 
-//--- every persisted scalar must be finite before any working state changes.
+//--- Validate the persisted scalars before changing any working state.
    for(int i=0;i<banks.Total();i++)
      {
       if(!MathIsValidNumber(banks.At(i)))
@@ -501,6 +508,7 @@ bool CAlphaGenPool::Load(const int file_handle)
          ReturnFalse
         }
      }
+
    for(int i=0;i<control.Total();i++)
      {
       if(!MathIsValidNumber(control.At(i)))
@@ -527,6 +535,7 @@ bool CAlphaGenPool::Load(const int file_handle)
       ReturnFalse
      }
 
+//--- Validate each bank header and the formulas stored in that bank.
    for(int b=0;b<4;b++)
      {
       int offset=b*m_iBankSize;

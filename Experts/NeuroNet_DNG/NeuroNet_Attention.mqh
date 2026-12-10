@@ -45628,6 +45628,7 @@ bool CNeuronDictionaryCrossAtt::MHCrossAttvsSimGrad(void)
                                iHeads
                              };
    uint local_work_size[]={1,global_work_size[1],1};
+
    uint kernel=def_k_MHCrossAttvsSimGrad;
    setBuffer(kernel,def_k_casimgr_query,cQuerys.getOutputIndex())
    setBuffer(kernel,def_k_casimgr_key,cDictionaryKeys.getOutputIndex())
@@ -45637,6 +45638,7 @@ bool CNeuronDictionaryCrossAtt::MHCrossAttvsSimGrad(void)
    setBuffer(kernel,def_k_casimgr_logsumexp,bufLogSumExp)
    setBuffer(kernel,def_k_casimgr_output_at,cAttentionOut.getOutputIndex())
    setBuffer(kernel,def_k_casimgr_similarity,cSimilarity.getOutputIndex())
+
    setBuffer(kernel,def_k_casimgr_grad_output_at,cAttentionOut.getGradientIndex())
    setBuffer(kernel,def_k_casimgr_grad_similarity,cSimilarity.getGradientIndex())
    setBuffer(kernel,def_k_casimgr_grad_query,cQuerys.getGradientIndex())
@@ -45646,6 +45648,7 @@ bool CNeuronDictionaryCrossAtt::MHCrossAttvsSimGrad(void)
    setBuffer(kernel,def_k_casimgr_grad_levels,cLevels.getGradientIndex())
    setArgument(kernel,def_k_casimgr_dimension,(int)iHiddenDimension)
    setArgument(kernel,def_k_casimgr_total_X,(int)iDictionarySize)
+
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef _DEBUG
    if(!cQuerys.getGradient().BufferRead())
@@ -45972,6 +45975,7 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
    m_frame_gradients_ready=false;
    m_frame_updated=false;
    m_frame_update_started=false;
+
    m_frame_horizon=m_frame_rows=m_frame_width=m_frame_heads=0;
    m_frame_max_frames=m_frame_count=m_frame_active_rows=m_frame_next=m_frame_current=0;
    m_frame_k=m_frame_v=m_frame_market_horizon=m_frame_dimension=0;
@@ -45982,6 +45986,7 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
    m_frame_cache_decision=m_frame_cache_market=m_frame_cache_weights=0;
    m_frame_cache_context=NULL;
    m_frame_probability_tolerance=0;
+
    ArrayInitialize(m_frame_input,0);
    ArrayInitialize(m_frame_output,0);
    ArrayInitialize(m_frame_affine_rows,0);
@@ -46003,6 +46008,7 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
 
    for(uint i=0;i<5;i++)
       m_frame_work[i]=NULL;
+
    cNeck=NULL;
    ZeroMemory(m_config);
    ZeroMemory(m_composition);
@@ -46013,6 +46019,7 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
    m_contract_admitted=false;
    m_transfer_pending=false;
    m_transfer_target=NULL;
+
    ArrayInitialize(m_size,0);
    ArrayInitialize(m_input,0);
    ArrayInitialize(m_output,0);
@@ -46025,6 +46032,7 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
 
    for(uint i=0;i<84;i++)
       m_tape[i]=NULL;
+
    m_r=0;
    m_f=0;
    m_capacity=0;
@@ -46038,12 +46046,14 @@ CNeuronPlanDenoiserOCL::CNeuronPlanDenoiserOCL(void)
    m_public_valid=false;
    m_failed=false;
    m_status=DPCC_CONTRACT_MISMATCH;
+
    m_source=NULL;
    m_source_output=NULL;
    m_second=NULL;
    m_second_owner=NULL;
    m_source_index=INVALID_HANDLE;
    m_second_index=INVALID_HANDLE;
+
    m_market_launches=0;
    m_cache_hits=0;
    m_next_decision=0;
@@ -48909,6 +48919,7 @@ bool CNeuronPlanDenoiserOCL::Load(const int file_handle)
       if(StringLen(texts[i])!=length)
          return(Fail(DPCC_INVALID_INPUT,true));
      }
+
    ZeroMemory(m_composition);
    m_composition.graph.architecture=texts[0];
    m_composition.graph.graph_id=texts[1];
@@ -48917,18 +48928,21 @@ bool CNeuronPlanDenoiserOCL::Load(const int file_handle)
    m_composition.graph.feedforward_activation=texts[4];
    m_composition.graph.attention_backward=texts[5];
    m_composition.graph.backward_profile=texts[6];
+
    m_composition.optimizer_profile=texts[7];
    m_composition.parallel.program=texts[8];
    m_composition.parallel.self_attention_fold=texts[9];
    m_composition.parallel.cross_attention_fold=texts[10];
    m_composition.parallel.activation_lifetime=texts[11];
    m_composition.parallel.legacy_slice_use=texts[12];
+
    m_composition.graph.embedding=header[20];
    m_composition.graph.heads=header[21];
    m_composition.graph.key_dimension=header[22];
    m_composition.graph.depth=header[23];
    m_composition.graph.padding_mask=(bool)header[24];
    m_composition.graph.temporal_mask=(bool)header[25];
+
    m_composition.parallel.version=header[26];
    m_composition.parallel.training_plan_batch=header[27];
    m_composition.parallel.deployment_plan_batch=header[28];
@@ -49143,6 +49157,7 @@ bool CNeuronPlanDenoiserOCL::FrameAllocate(void)
    const ulong low_rows=rows*r;
    const ulong market_tokens=(ulong)m_frame_k*m_frame_v*m_frame_market_horizon;
    const ulong bound=MathMin((ulong)INT_MAX,(ulong)UINT_MAX/sizeof(float));
+
    const ulong input_widths[]={109,(ulong)m_frame_dimension+1,(ulong)m_frame_dimension+1,w,
                                  6,16,w,w,w,w,w,2*w,2*w,w,w,w,w,w,2*w,w,w
                                 };
@@ -49153,12 +49168,14 @@ bool CNeuronPlanDenoiserOCL::FrameAllocate(void)
                                 lh,lh,low_rows,low_rows,low_rows,low_rows,low_rows,
                                 low_rows,low_rows,low_rows,lh
                                };
+
    const ulong tapes[]={lh*6,16,lh*w,lh*w,lh*w,lh*w,2*lh*w,
                           lh*w,lh*m_frame_heads,lh*w,lh*w,2*lh*w,lh*w,
                           2*low_rows*w,low_rows*w,2*low_rows*w,low_rows*w,
                           low_rows*m_frame_heads,low_rows*w,low_rows*w,2*low_rows*w,
                           low_rows*w,lh*w,lh*w,lh*w,lh*6
                          };
+
    const ulong market_scalars=market_tokens*((ulong)m_frame_dimension+1);
    const ulong scenario_width=(ulong)m_frame_k*w;
    const ulong common[]={109,market_tokens*((ulong)m_frame_dimension+1),m_frame_k,218,

@@ -30,9 +30,8 @@ struct SHabiFrame
    uint id;
    int  mode;
    bool live;
-   //+------------------------------------------------------------------+
-   //| Reset - Implement Reset                                          |
-   //+------------------------------------------------------------------+
+
+   //--- Reset - Implement Reset
    void Reset()
      {
       id=0;
@@ -179,61 +178,53 @@ protected:
 public:
                      CNeuronHabiLeafOCL();
    virtual bool Configure(CLayerDescription*d);
-//+------------------------------------------------------------------+
-//| SupportsOpenCLChecked - Report success without changing state    |
-//+------------------------------------------------------------------+
+
+   //--- SupportsOpenCLChecked - Report success without changing state
    virtual bool SupportsOpenCLChecked(void)const override
      {
       return(true);
      }
    virtual bool SetOpenCLChecked(COpenCLMy*cl);
-//+------------------------------------------------------------------+
-//| SetOpenCL - Assign the OpenCL context                            |
-//+------------------------------------------------------------------+
+
+   //--- SetOpenCL - Assign the OpenCL context
    virtual void SetOpenCL(COpenCLMy*cl)override
      {
       SetOpenCLChecked(cl);
      }
-   //+------------------------------------------------------------------+
-   //| ReleaseFrame - Implement ReleaseFrame                            |
-   //+------------------------------------------------------------------+
+
+   //--- ReleaseFrame - Implement ReleaseFrame
    void ReleaseFrame()
      {
       frame.Reset();
      }
-   //+------------------------------------------------------------------+
-   //| Rows - Implement Rows                                            |
-   //+------------------------------------------------------------------+
+
+   //--- Rows - Implement Rows
    uint Rows()const
      {
       return(N);
      }
-   //+------------------------------------------------------------------+
-   //| Latent - Implement Latent                                        |
-   //+------------------------------------------------------------------+
+
+   //--- Latent - Implement Latent
    uint Latent()const
      {
       return(L);
      }
-   //+------------------------------------------------------------------+
-   //| Geometry - Implement Geometry                                    |
-   //+------------------------------------------------------------------+
+
+   //--- Geometry - Implement Geometry
    bool Geometry(uint n,uint l,uint a,uint m,bool post)const
      {
       return((n==0||N==n)&&L==l&&A==a&&M==m&&posterior==post);
      }
-//+------------------------------------------------------------------+
-//| Clear - Reset stored data                                        |
-//+------------------------------------------------------------------+
+
+   //--- Clear - Reset stored data
    virtual bool Clear()override
      {
       frame.Reset();
 
       return(CNeuronBaseOCL::Clear());
      }
-//+------------------------------------------------------------------+
-//| WeightsUpdate - Copy weights from the source layer               |
-//+------------------------------------------------------------------+
+
+   //--- WeightsUpdate - Copy weights from the source layer
    virtual bool WeightsUpdate(CNeuronBaseOCL*s,float tau)override
      {
       return(s&&s.Type()==Type()&&s.Neurons()==Neurons()&&tau>=0&&tau<=1);
@@ -241,31 +232,26 @@ public:
    virtual bool Save(const int h);
    virtual bool Load(const int h);
 protected:
-//+------------------------------------------------------------------+
-//| updateInputWeights - Complete without updating weights           |
-//+------------------------------------------------------------------+
+   //--- updateInputWeights - Complete without updating weights
    virtual bool updateInputWeights(CNeuronBaseOCL*p)override
      {
       return(true);
      }
-//+------------------------------------------------------------------+
-//| updateInputWeights - Update the input weights                    |
-//+------------------------------------------------------------------+
+
+   //--- updateInputWeights - Update the input weights
    virtual bool updateInputWeights(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(updateInputWeights(p));
      }
-   //+------------------------------------------------------------------+
-   //| Ready - Implement Ready                                          |
-   //+------------------------------------------------------------------+
+
+   //--- Ready - Implement Ready
    bool Ready(int slot,int count)
      {
       return(HabiScratch(GetPointer(scratch[slot]),OpenCL,count));
      }
    bool Finite(int count);
-   //+------------------------------------------------------------------+
-   //| Pass - Implement Pass                                            |
-   //+------------------------------------------------------------------+
+
+   //--- Pass - Implement Pass
    bool Pass(CNeuronBaseOCL*p)
      {
       return(p&&p.Neurons()==Neurons()&&CopyBufferRaw(p.getOutput(),Output,Neurons()));
@@ -382,25 +368,21 @@ protected:
    CNeuronBatchNormOCL bn;
    bool                initialized;
 public:
-                     //+------------------------------------------------------------------+
-                     //| CNeuronHabiObservationOCL - Implement CNeuronHabiObservationOCL  |
-                     //+------------------------------------------------------------------+
+   //--- CNeuronHabiObservationOCL - Implement CNeuronHabiObservationOCL
                      CNeuronHabiObservationOCL()
      {
       initialized=false;
      }
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiObservationOCL);
      }
    bool BNReady();
    bool BNStateValid(bool ready);
-   //+------------------------------------------------------------------+
-   //| BNStateValid - Implement BNStateValid                            |
-   //+------------------------------------------------------------------+
+
+   //--- BNStateValid - Implement BNStateValid
    bool BNStateValid()
      {
       return(BNStateValid(initialized));
@@ -727,32 +709,28 @@ protected:
    double cached_K;
 public:
                      CNeuronHabiGaussianOCL();
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiGaussianOCL);
      }
    bool Beta(bool use_adaptive,double value,double lr_beta,double k_target,
              double r1,double r2,double epsilon);
-//+------------------------------------------------------------------+
-//| LastKL - Return the latest KL divergence                         |
-//+------------------------------------------------------------------+
+
+   //--- LastKL - Return the latest KL divergence
    double LastKL()const
      {
       return(cached_K);
      }
-//+------------------------------------------------------------------+
-//| IsBetaAdaptive - Check beta adaptive                             |
-//+------------------------------------------------------------------+
+
+   //--- IsBetaAdaptive - Check beta adaptive
    bool   IsBetaAdaptive()const
      {
       return(adaptive);
      }
-   //+------------------------------------------------------------------+
-   //| EffectiveBeta - Implement EffectiveBeta                          |
-   //+------------------------------------------------------------------+
+
+   //--- EffectiveBeta - Implement EffectiveBeta
    float EffectiveBeta()
      {
       return((float)(adaptive?MathExp(b):beta_fixed));
@@ -1012,62 +990,54 @@ protected:
    CBufferFloat flags;
 public:
                      CNeuronHabiVAEOCL();
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiVAEOCL);
      }
    virtual bool Configure(CLayerDescription*d);
-   //+------------------------------------------------------------------+
-   //| ReleaseFrame - Implement ReleaseFrame                            |
-   //+------------------------------------------------------------------+
+
+   //--- ReleaseFrame - Implement ReleaseFrame
    void ReleaseFrame()
      {
       frame.Reset();
      }
-   //+------------------------------------------------------------------+
-   //| Rows - Implement Rows                                            |
-   //+------------------------------------------------------------------+
+
+   //--- Rows - Implement Rows
    uint Rows()const
      {
       return(N);
      }
-   //+------------------------------------------------------------------+
-   //| Latent - Implement Latent                                        |
-   //+------------------------------------------------------------------+
+
+   //--- Latent - Implement Latent
    uint Latent()const
      {
       return(L);
      }
-//+------------------------------------------------------------------+
-//| Clear - Reset stored data                                        |
-//+------------------------------------------------------------------+
+
+   //--- Clear - Reset stored data
    virtual bool Clear()override
      {
       frame.Reset();
 
       return(CVAE::Clear());
      }
-//+------------------------------------------------------------------+
-//| SupportsOpenCLChecked - Report success without changing state    |
-//+------------------------------------------------------------------+
+
+   //--- SupportsOpenCLChecked - Report success without changing state
    virtual bool SupportsOpenCLChecked()const override
      {
       return(true);
      }
    virtual bool SetOpenCLChecked(COpenCLMy*cl)override;
-//+------------------------------------------------------------------+
-//| SetOpenCL - Assign the OpenCL context                            |
-//+------------------------------------------------------------------+
+
+   //--- SetOpenCL - Assign the OpenCL context
    virtual void SetOpenCL(COpenCLMy*cl)override
      {
       SetOpenCLChecked(cl);
      }
-//+------------------------------------------------------------------+
-//| WeightsUpdate - Copy weights from the source layer               |
-//+------------------------------------------------------------------+
+
+   //--- WeightsUpdate - Copy weights from the source layer
    virtual bool WeightsUpdate(CNeuronBaseOCL*src,float tau)override
      {
       return(src&&src.Type()==Type()&&src.Neurons()==Neurons());
@@ -1247,17 +1217,13 @@ bool CNeuronHabiVAEOCL::Load(const int h)
 class CNeuronHabiDecoderHeadOCL:public CNeuronHabiLeafOCL
   {
 public:
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiDecoderHeadOCL);
      }
 protected:
-//+------------------------------------------------------------------+
-//| feedForward - Compute the layer output                           |
-//+------------------------------------------------------------------+
+   //--- feedForward - Compute the layer output
    virtual bool feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(frame.Forward(ctx,0,bTrain)&&frame.mode==21&&Pass(p));
@@ -1302,23 +1268,19 @@ class CNeuronHabiCriticInputOCL:public CNeuronHabiLeafOCL
 protected:
    bool direct_valid;
 public:
-//+------------------------------------------------------------------+
-//| CNeuronHabiCriticInputOCL - Initialize the object state          |
-//+------------------------------------------------------------------+
+   //--- CNeuronHabiCriticInputOCL - Initialize the object state
    CNeuronHabiCriticInputOCL()
      {
       direct_valid=false;
      }
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiCriticInputOCL);
      }
-   //+------------------------------------------------------------------+
-   //| DirectGradient - Implement DirectGradient                        |
-   //+------------------------------------------------------------------+
+
+   //--- DirectGradient - Implement DirectGradient
    bool DirectGradient(float&v[])
      {
       return(direct_valid&&scratch[2].GetData(v)==(int)(2*L));
@@ -1397,16 +1359,13 @@ class CNeuronHabiCriticHeadOCL:public CNeuronHabiLeafOCL
 protected:
    float gamma;
 public:
-                     //+------------------------------------------------------------------+
-                     //| CNeuronHabiCriticHeadOCL - Implement CNeuronHabiCriticHeadOCL    |
-                     //+------------------------------------------------------------------+
+   //--- CNeuronHabiCriticHeadOCL - Implement CNeuronHabiCriticHeadOCL
                      CNeuronHabiCriticHeadOCL()
      {
       gamma=.5f;
      }
-//+------------------------------------------------------------------+
-//| Type - Return the layer type identifier                          |
-//+------------------------------------------------------------------+
+
+   //--- Type - Return the layer type identifier
    virtual int Type()const override
      {
       return(defNeuronHabiCriticHeadOCL);
@@ -1415,9 +1374,7 @@ public:
    virtual bool Save(const int h)override;
    virtual bool Load(const int h)override;
 protected:
-//+------------------------------------------------------------------+
-//| feedForward - Compute the layer output                           |
-//+------------------------------------------------------------------+
+   //--- feedForward - Compute the layer output
    virtual bool feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(frame.Forward(ctx,2*L,bTrain)&&(frame.mode==31||frame.mode==35||

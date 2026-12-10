@@ -272,6 +272,7 @@ bool CAlphaQCMOpenCL::CreateKernels(const int program)
       long minimum=1;
       if(id>=AQCMPoolOrderedKernel&&id<=AQCMPoolHistoryGlobalKernel)
          minimum=id==AQCMPoolOrderedKernel?4:2;
+
       switch(id)
         {
           case def_k_AQCMProfileGenerate:

@@ -9502,10 +9502,12 @@ CNeuronScenarioRolloutOCL::CNeuronScenarioRolloutOCL(void)
    m_configured=false;
    m_fixed=false;
    m_public_valid=false;
+
    m_states=NULL;
    m_validity=NULL;
    m_violations=NULL;
    m_diagnostics=NULL;
+
    m_return_scratch=NULL;
    m_state_scratch=NULL;
    m_violation_scratch=NULL;
@@ -9516,6 +9518,7 @@ CNeuronScenarioRolloutOCL::CNeuronScenarioRolloutOCL(void)
    m_slice_active=NULL;
    m_batch_validity=NULL;
    m_batch_diagnostics=NULL;
+
    m_open_context=NULL;
    m_open_state=NULL;
    m_open_risk=NULL;
@@ -9536,6 +9539,7 @@ CNeuronScenarioRolloutOCL::~CNeuronScenarioRolloutOCL(void)
    DeleteObj(m_validity)
    DeleteObj(m_violations)
    DeleteObj(m_diagnostics)
+
    DeleteObj(m_return_scratch)
    DeleteObj(m_state_scratch)
    DeleteObj(m_violation_scratch)
@@ -9546,6 +9550,7 @@ CNeuronScenarioRolloutOCL::~CNeuronScenarioRolloutOCL(void)
    DeleteObj(m_slice_active)
    DeleteObj(m_batch_validity)
    DeleteObj(m_batch_diagnostics)
+
    DeleteObj(m_open_context)
    DeleteObj(m_open_state)
    DeleteObj(m_open_risk)
@@ -15803,6 +15808,7 @@ bool CNeuronDPCCOCL::Action6Profile(const int f,const bool restore,SDPCCConfig&c
       c.shape.Heads=n[11];
       c.shape.KeyDimension=n[12];
       c.shape.Depth=n[13];
+
       c.contract_version=n[14];
       c.binary_layer_version=n[15];
       c.mode=(ENUM_DPCC_MODE)n[16];
@@ -15818,6 +15824,7 @@ bool CNeuronDPCCOCL::Action6Profile(const int f,const bool restore,SDPCCConfig&c
       c.randomness_version=n[26];
       c.margin_fx_profile=n[27];
       c.account_currency_digits=n[28];
+
       c.projection_improvement_atol=r[0];
       c.projection_distance_tie_atol=r[1];
       c.volume_scale=r[2];
@@ -15974,6 +15981,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    m_actor_market_horizon=0;
    m_actor_latent_dimension=0;
    m_actor_projector=NULL;
+
    m_action_context=NULL;
    m_action_condition=NULL;
    m_action_noise=NULL;
@@ -15992,11 +16000,13 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    m_action_q2_scores=NULL;
    m_action_rank_scores=NULL;
    m_action_numeric_flags=NULL;
+
    m_policy_market=NULL;
    m_policy_q1=NULL;
    m_policy_q2=NULL;
    m_policy_networks_bound=false;
    m_policy_state_valid=false;
+
    ZeroMemory(m_action_context_layout);
    ZeroMemory(m_action_meta);
    m_action_market_generation=0;
@@ -16011,6 +16021,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    m_action_selected=UINT_MAX;
    ArrayInitialize(m_actor_scale,0);
    ArrayInitialize(m_actor_bias,0);
+
    ZeroMemory(m_shape);
    ZeroMemory(m_config);
    ZeroMemory(m_c_layout);
@@ -16018,6 +16029,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    ZeroMemory(m_snapshot);
    ZeroMemory(m_decoder_composition);
    ZeroMemory(m_denoiser_composition);
+
    m_decoder=NULL;
    m_denoiser=NULL;
    m_rollout=NULL;
@@ -16035,6 +16047,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
 
    for(uint i=0;i<8;i++)
       m_transferred[i]=false;
+
    m_bar_identity_valid=false;
    m_bar_symbol="";
    m_bar_timeframe=0;
@@ -16044,6 +16057,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    m_decision_serial=0;
    m_snapshot_device_hash=0;
    m_snapshot_staged=false;
+
    m_admitted_profile=0;
    m_admitted=false;
    m_loading=false;
@@ -16054,6 +16068,7 @@ CNeuronDPCCOCL::CNeuronDPCCOCL(void)
    m_failed=false;
    m_snapshot_valid=false;
    m_busy=false;
+
    m_transfer_pending=false;
    m_transfer_source=NULL;
    m_transfer_target=NULL;
@@ -16123,10 +16138,12 @@ void CNeuronDPCCOCL::ReleaseOwned(void)
    m_rollout=NULL;
    m_denoiser=NULL;
    m_decoder=NULL;
+
    DeleteObj(m_denorm)
    DeleteObj(m_normalizer)
    m_denorm=NULL;
    m_normalizer=NULL;
+
    DeleteObj(m_decoder_source)
    DeleteObj(m_plan_source)
    m_decoder_source=NULL;
@@ -16138,6 +16155,7 @@ void CNeuronDPCCOCL::ReleaseOwned(void)
       m_work[i]=NULL;
       m_sizes[i]=0;
      }
+
    DeleteObj(m_action_context)
    DeleteObj(m_action_condition)
    DeleteObj(m_action_noise)
@@ -16156,6 +16174,7 @@ void CNeuronDPCCOCL::ReleaseOwned(void)
    DeleteObj(m_action_q2_scores)
    DeleteObj(m_action_rank_scores)
    DeleteObj(m_action_numeric_flags)
+
    m_action_context=NULL;
    m_action_condition=NULL;
    m_action_noise=NULL;
@@ -16174,6 +16193,7 @@ void CNeuronDPCCOCL::ReleaseOwned(void)
    m_action_q2_scores=NULL;
    m_action_rank_scores=NULL;
    m_action_numeric_flags=NULL;
+
    ZeroMemory(m_action_context_layout);
    ZeroMemory(m_action_meta);
    m_action_market_generation=0;
@@ -16186,6 +16206,7 @@ void CNeuronDPCCOCL::ReleaseOwned(void)
    m_action_backward_ready=false;
    m_action_update_started=false;
    m_action_selected=UINT_MAX;
+
    m_shaped=false;
    m_configured=false;
    m_imported=false;
@@ -17368,6 +17389,7 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    c.shape.Heads=n[11];
    c.shape.KeyDimension=n[12];
    c.shape.Depth=n[13];
+
    c.contract_version=n[14];
    c.binary_layer_version=n[15];
    c.mode=(ENUM_DPCC_MODE)n[16];
@@ -17412,6 +17434,7 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    denoiser.graph.depth=g[3];
    denoiser.graph.padding_mask=(bool)g[4];
    denoiser.graph.temporal_mask=(bool)g[5];
+
    denoiser.parallel.version=g[6];
    denoiser.parallel.training_plan_batch=g[7];
    denoiser.parallel.deployment_plan_batch=g[8];
@@ -17420,6 +17443,7 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    denoiser.parallel.key_dimension=g[11];
    denoiser.parallel.shared_projection_weights=(bool)g[12];
    denoiser.parallel.binary_layer_version=g[13];
+
    c.projection_improvement_atol=r[0];
    c.projection_distance_tie_atol=r[1];
    c.volume_scale=r[2];
@@ -17457,6 +17481,7 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    decoder.backward_profile=texts[2];
    decoder.optimizer_profile=texts[3];
    decoder.graph_digest=texts[4];
+
    denoiser.graph.architecture=texts[5];
    denoiser.graph.graph_id=texts[6];
    denoiser.graph.graph_sha256=texts[7];
@@ -17464,6 +17489,7 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    denoiser.graph.feedforward_activation=texts[9];
    denoiser.graph.attention_backward=texts[10];
    denoiser.graph.backward_profile=texts[11];
+
    denoiser.optimizer_profile=texts[12];
    denoiser.parallel.program=texts[13];
    denoiser.parallel.self_attention_fold=texts[14];

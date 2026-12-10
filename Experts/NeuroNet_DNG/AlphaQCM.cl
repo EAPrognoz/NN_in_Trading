@@ -194,6 +194,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
          status[candidate]=0.0f;
          choice=AG_BOS;
         }
+
       if(!warmup)
          for(int d=lane;d<10*hidden;d+=lanes)
             q_state[d]=0.0f;
@@ -211,6 +212,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
                status[candidate]=(float)(4*begin+1);
            }
         }
+
    barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
    if(cfg[AG_CFG_MAX_TOKENS]!=(float)length||cfg[AG_CFG_EMBEDDING]!=(float)embed||
       cfg[AG_CFG_SEARCH_HIDDEN]!=(float)hidden||!(cfg[AG_CFG_POSITION_SCALE]>0.0f)||
@@ -274,6 +276,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
       counts[owner]=count;
       winner[owner]=action;
       barrier(CLK_LOCAL_MEM_FENCE);
+
       for(int span=lanes/2;span>0;span/=2)
         {
          if(lane<span)
@@ -286,6 +289,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
            }
          barrier(CLK_LOCAL_MEM_FENCE);
         }
+
       if(lane==0)
         {
          choice=-1;
@@ -302,6 +306,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
                  {
                   int rank=AQCMGenRank(seed,warmup?AQC_STREAM_WARMUP:AQC_STREAM_LEGAL,id,t,(uint)counts[1]);
                   selected=-1;
+
                   if(rank>=0)
                     {
                      int node=1;
@@ -315,6 +320,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
                           }
                        }
                      int first=(node-lanes)*A/lanes,last=(node-lanes+1)*A/lanes;
+
                      for(int a=first;a<last;a++)
                         if(row[4+a]!=0.0f&&rank--==0)
                           {
@@ -528,6 +534,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
       counts[leaf]=count;
       winner[leaf]=selected;
       barrier(CLK_LOCAL_MEM_FENCE);
+
       for(int span=lanes/2;span>0;span/=2)
         {
          if(lane<span)
@@ -565,6 +572,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
                const int rank=AQCMGenRank(seed,stream,id,position,(uint)counts[1]);
                selected=AQCMProfileAction(rank,lanes,actions,counts,legal);
               }
+
             if(selected<AG_STOP||selected>=actions||legal[selected]!=1.0f)
                status[candidate]=(float)(4*position+1);
             else

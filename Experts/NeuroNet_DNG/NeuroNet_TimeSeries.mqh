@@ -20949,6 +20949,7 @@ bool CNeuronComplexConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(kernel,def_k_uwcm_step,(int)iStep)
          kernelExecute(kernel,global_work_offset,global_work_size)
          break;
+
       case ADAM:
          kernel=def_k_UpdateWeightsComplexConvAdam;
          setBuffer(kernel,def_k_uwca_matrix_w,WeightsConv.GetIndex())
@@ -20969,6 +20970,7 @@ bool CNeuronComplexConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          kernelExecute(kernel,global_work_offset,global_work_size)
          t++;
          break;
+
       default:
          ReturnFalse
 
@@ -41969,6 +41971,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
 
       return(false);
      }
+
    iVariables=variables;
    iScenarios=scenarios;
    iTopK=top_k;
@@ -41976,6 +41979,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
    iDimension=dimension;
    bLastTargetAccepted=false;
    bLastControlValid=false;
+
    ORION_FORECAST_INIT_STAGE(CNeuronBaseOCL::Init(numOutputs,myIndex,open_cl,iScenarios*iVariables*iHorizon*iDimension,optimization_type,batch),"base output");
    ORION_FORECAST_INIT_STAGE(cConfidence.BufferInit(iScenarios*iVariables*iHorizon,1.0f),"confidence BufferInit");
    ORION_FORECAST_INIT_STAGE(cConfidence.BufferCreate(OpenCL),"confidence BufferCreate");
@@ -41987,6 +41991,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
    ORION_FORECAST_INIT_STAGE(cResponsibilities.BufferCreate(OpenCL),"responsibilities BufferCreate");
    ORION_FORECAST_INIT_STAGE(cTarget.BufferInit(iVariables*iHorizon*iDimension,0),"target BufferInit");
    ORION_FORECAST_INIT_STAGE(cTarget.BufferCreate(OpenCL),"target BufferCreate");
+
    ORION_FORECAST_INIT_STAGE(cBatchControl.BufferInit(1,0)&&cBatchControl.BufferCreate(OpenCL),"batch-control buffer");
    ORION_FORECAST_INIT_STAGE(cRecovery.BufferInit(iScenarios,0)&&cRecovery.BufferCreate(OpenCL),"recovery buffer");
    ORION_FORECAST_INIT_STAGE(cRecoveryEvents.BufferInit(iScenarios,0)&&cRecoveryEvents.BufferCreate(OpenCL),"recovery-events buffer");
@@ -41995,6 +42000,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
    ORION_FORECAST_INIT_STAGE(cDiagnosticPartials.BufferInit(3*iScenarios,0)&&cDiagnosticPartials.BufferCreate(OpenCL),"diagnostic-partials buffer");
    ORION_FORECAST_INIT_STAGE(cEpochDiagnostics.BufferInit(12,0)&&cEpochDiagnostics.BufferCreate(OpenCL),"epoch-diagnostics buffer");
    ORION_FORECAST_INIT_STAGE(cDiagnosticScratch.BufferInit((iScenarios*(iScenarios-1)/2>iScenarios?iScenarios*(iScenarios-1)/2:iScenarios),0)&&cDiagnosticScratch.BufferCreate(OpenCL),"diagnostic-scratch buffer");
+
    ORION_FORECAST_INIT_STAGE(cCodebook.Init(iScenarios,iVariables*iHorizon*iDimension,OpenCL),"codebook");
    ORION_FORECAST_INIT_STAGE(cGeneratorInput.Init(0,myIndex+1,OpenCL,iScenarios*iVariables*iHorizon*2*iDimension,optimization,iBatch),"generator input");
    ORION_FORECAST_INIT_STAGE(cRouterInput.Init(0,myIndex+2,OpenCL,iScenarios*2*iVariables*iDimension,optimization,iBatch),"router input");
@@ -42005,6 +42011,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
    ORION_FORECAST_INIT_STAGE(cRouterSoftmax.Init(0,myIndex+7,OpenCL,iScenarios,optimization,iBatch),"router softmax");
    ORION_FORECAST_INIT_STAGE(cResponsibilityScores.Init(0,myIndex+8,OpenCL,iScenarios,optimization,iBatch),"responsibility scores");
    ORION_FORECAST_INIT_STAGE(cTopKSelector.Init(0,myIndex+9,OpenCL,1,iScenarios,iTopK,optimization,iBatch),"TopK selector");
+
    SetActivationFunction(None);
    cGeneratorInput.SetActivationFunction(None);
    cRouterInput.SetActivationFunction(None);
@@ -42049,6 +42056,7 @@ bool CNeuronScenarioForecast::feedForward(CNeuronBaseOCL*NeuronOCL)
    setBuffer(kernel,def_k_sff_log_u,cLogConfidence.GetIndex())
    setArgument(kernel,def_k_sff_variables,(int)iVariables)
    setBuffer(kernel,def_k_sff_forward_validity,cForwardValidity.GetIndex())
+
    CBufferFloat *generator_weights=cGenerator.GetWeightsConv();
    CBufferFloat *router_weights=cRouter.GetWeightsConv();
    CBufferFloat *confidence_weights=cConfidenceHead.GetWeightsConv();
@@ -42417,6 +42425,7 @@ bool CNeuronScenarioForecast::UpdateCodebook(CBufferFloat*delta_target,float dec
    setBuffer(kernel,def_k_sce_recovery_events,cRecoveryEvents.GetIndex())
    setBuffer(kernel,def_k_sce_age_zero_events,cAgeZeroEvents.GetIndex())
    kernelExecute(kernel,global_work_offset,global_work_size)
+
    global_work_size[0]=iDimension;
    global_work_size[1]=iVariables;
    global_work_size[2]=iScenarios;

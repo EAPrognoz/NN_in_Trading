@@ -29,6 +29,8 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
         }
       design[k][0]=1; design[k][1]=z; design[k][2]=z*z-1; design[k][3]=z*(z*z-3);
      }
+
+//--- Reject an ill-conditioned quantile design before orthogonalizing it.
    matrix u;
    matrix v;
    vector singular;
@@ -42,6 +44,8 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
      {
       ReturnFalse
      }
+
+//--- Compute the QR factors with two orthogonalization passes.
    q=design;
    for(int j=0;j<4;j++)
      {
@@ -63,6 +67,8 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
       r[j][j]=norm;
       for(int k=0;k<points;k++) q[k][j]/=norm;
      }
+
+//--- Solve the transposed triangular system for the linear basis coefficient.
    double dual[4];
    for(int j=0;j<4;j++)
      {
@@ -75,6 +81,8 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
       status=AQCM_RESOURCE_UNSUPPORTED;
       ReturnFalse
      }
+
+//--- Store the weights and verify their moments at float precision.
    double check[4]={0,0,0,0};
    for(int k=0;k<points;k++)
      {
@@ -316,6 +324,7 @@ bool CAlphaQCMObjective::Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNe
      {
       const int first=tile*chunk;
       const bool last=(tile+1==tiles);
+
       if(!q.BindBatch(batch.tokens,batch.lengths,-1,chunk,1,first,position_scale)||
          !qnet.FeedForwardLayer(qnet.Layer(0))||
          !z.BindBatch(batch.tokens,batch.lengths,batch.tau,chunk,n,first,position_scale)||
@@ -333,6 +342,7 @@ bool CAlphaQCMObjective::Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNe
          ReturnFalse
         }
      }
+
    int k=def_k_AQCSpanCheck;
    setBuffer(k,0,m_tileFlags.GetIndex())
    setBuffer(k,1,flags)

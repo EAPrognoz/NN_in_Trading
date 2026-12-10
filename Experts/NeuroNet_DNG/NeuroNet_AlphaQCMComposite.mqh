@@ -635,6 +635,7 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
          m_iStatus=AG_OK;
          return(true);
         }
+
       if(status!=AG_OK)
          return(Broken(AG_TECHNICAL));
       if(m_cPool.QCMChanged()||m_preparedWindow!=boundary)
@@ -956,6 +957,7 @@ bool CNeuronAlphaQCMOCL::Save(const int handle)
      {
       dFileWriteUInt(handle,vocabulary[i])
      }
+
    dFileWriteUInt(handle,m_iFinanceRandom)
    dFileWriteUInt(handle,m_bWarmBudget)
    dFileWriteUInt(handle,m_historyTimeframe)
@@ -1028,6 +1030,7 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
          ReturnFalse
         }
      }
+
    for(int i=0;i<AQCM_CFG_SIZE-AG_CFG_SIZE;i++)
      {
       dFileReadUFloat(handle,m_qcmConfig[i])
@@ -1066,6 +1069,7 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
    m_preparedUsable=(aggregate==1);
    m_historyTimeframe=(ENUM_TIMEFRAMES)tf;
    ulong state[11];
+
    for(int i=0;i<ArraySize(state);i++)
      {
       if(FileSize(handle)-FileTell(handle)<sizeof(long))
@@ -1086,6 +1090,7 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
    m_lastEvent=state[9];
    m_lastDecision=state[10];
    string identity[2];
+
    for(int i=0;i<ArraySize(identity);i++)
      {
       dFileReadUInt(handle,length)

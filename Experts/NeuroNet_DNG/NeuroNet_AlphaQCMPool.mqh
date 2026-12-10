@@ -172,6 +172,7 @@ bool CAlphaGenPool::QCMCache(CBufferFloat *market,CBufferFloat *source,CBufferFl
       m_iQCMStatus=AQCM_RESOURCE_UNSUPPORTED;
       ReturnFalseEx("RESOURCE_UNSUPPORTED: scratch for one AlphaQCM formula")
      }
+
    m_iQCMStatus=AQCM_OPENCL_ERROR;
    if(packed&&chunk==count)
      {
@@ -183,6 +184,7 @@ bool CAlphaGenPool::QCMCache(CBufferFloat *market,CBufferFloat *source,CBufferFl
       setBuffer(def_k_AGPoolEvaluateBatch,5,result.GetIndex())
       return(QCMRun(def_k_AGPoolEvaluateBatch,count));
      }
+
    int layout=packed?1:0;
    setBuffer(AQCMPoolEvaluatePreparedKernel,0,market.GetIndex())
    setBuffer(AQCMPoolEvaluatePreparedKernel,1,m_cConfig.GetIndex())
@@ -228,6 +230,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
      {
       ReturnFalse
      }
+
    if(!QCMReadStatus(-1))
      {
       if((mode==0||mode==2)&&(m_iQCMStatus==AG_TECHNICAL||m_iQCMStatus==AQCM_NUMERIC_ERROR))
@@ -250,6 +253,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
                   OpenCL.BufferRead(m_cBanks.GetIndex(),record,offset,0,ArraySize(record)))
                  {
                   ulong identifier=0;
+
                   for(int i=0;i<4;i++)
                      identifier|=(ulong)record[1+i]<<(16*i);
                   factor=IntegerToString((long)identifier);
@@ -264,6 +268,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
             const string stage_name=stage==1?"target_return":stage==2?"prepared_factor":stage==3?"ridge":"unknown";
             PrintFormat("AlphaQCM refresh failure stage=%s bar_index=%d factor_id=%s column=%d raw_status=%d window=%d tokens=%s",
                         stage_name,bar,factor,column,raw_status,m_iWindow,tokens);
+
             if(bar>=0)
               {
                float snapshot[];
@@ -284,6 +289,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
               }
            }
         }
+
       ReturnFalse
      }
    if(!m_cQCMFit.BufferRead())
@@ -319,6 +325,7 @@ bool CAlphaGenPool::QCMRefresh(CBufferFloat *market,const bool pin,const ulong w
      {
       ReturnFalse
      }
+
    if(!QCMOrdered(market,GetPointer(m_cDummy),GetPointer(m_cHistoryValues),0,pin?2:0))
      {
       ReturnFalseEx("AlphaQCM refresh boundary "+TimeToString((datetime)window,TIME_DATE|TIME_SECONDS))
@@ -398,6 +405,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
      {
       ReturnFalse
      }
+
    if(!QCMEnsure(m_cHistoryValues,2*(long)m_iCapacity*span)||
       !QCMEnsure(m_cQCMScores,2*(long)span+1))
      {
@@ -415,6 +423,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
          tile/=2;
          continue;
         }
+
       long actual=OpenCL.GetKernelInfoInteger(def_k_AGPoolEvaluateHistory,CL_KERNEL_LOCAL_MEM_SIZE);
       if(actual<0)
         {
@@ -424,6 +433,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
          break;
       tile-=(int)MathMax(1,(actual-available+8*m_iTokens-1)/(8*m_iTokens));
      }
+
    if(tile>m_iLookback)
      {
       setBuffer(def_k_AGPoolEvaluateHistory,0,market.GetIndex())
@@ -446,6 +456,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
       int chunk=MathMin(8,m_iCapacity);
       while(chunk>0&&!QCMEnsure(m_cEvaluationWork,stride*chunk))
          chunk/=2;
+
       if(!chunk)
         {
          m_iQCMStatus=AQCM_RESOURCE_UNSUPPORTED;
@@ -480,6 +491,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
      {
       ReturnFalse
      }
+
    int signal_index=mode==2?m_cPreparedSignal.GetIndex():m_cSignal.GetIndex();
    int context_index=mode==2?m_cPreparedContext.GetIndex():m_cContext.GetIndex();
    setBuffer(AQCMPoolAdvanceKernel,0,m_cConfig.GetIndex())

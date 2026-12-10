@@ -435,6 +435,7 @@ bool CLayer::CreateElement(int index)
    CNeuronTEMPOOCL               *tempo=NULL;
    CNeuronInjectTST              *inject=NULL;
    CNeuronMambaOCL               *mamba=NULL;
+
    CNeuronTrajLLMOCL             *traj=NULL;
    CNeuronUniTraj                *utraj=NULL;
    CNeuronHiVTOCL                *hivt=NULL;
@@ -466,6 +467,7 @@ bool CLayer::CreateElement(int index)
    CNeuronPSBlock                *ps_block=NULL;
    CNeuronPSformer               *psformer=NULL;
    CNeuronMASA                   *masa=NULL;
+
    CNeuronMarketObserver         *mo=NULL;
    CNeuronRLAgent                *rl_ag=NULL;
    CNeuronControlAgent           *contr_ag=NULL;
@@ -475,12 +477,14 @@ bool CLayer::CreateElement(int index)
    CNeuronDMHAttention           *dmhat=NULL;
    CNeuronCrossDMHAttention      *crdmhat=NULL;
    CNeuronMultitaskStockformer   *mtstockf=NULL;
+
    CNeuronFinMem                 *fin_mem=NULL;
    CNeuronFinAgent               *fin_agent=NULL;
    CNeuronFinConManager          *fin_con=NULL;
    CNeuronMacroHFT               *mhft=NULL;
    CNeuronMacroHFTHyperAgent     *mhft_hyp=NULL;
    CNeuronMacroHFTvsRiskManager  *mhft_risk=NULL;
+
    CNeuronHidformer              *hidf=NULL;
    CNeuronResNeXtBlock           *resnext=NULL;
    CNeuronChimera                *chimera=NULL;
@@ -503,6 +507,7 @@ bool CLayer::CreateElement(int index)
    CMamba4CastEmbeding                   *m4cemb=NULL;
    CNeuronMultiWindowsConvWPadOCL        *mwconvpad=NULL;
    CNeuronConcatDiff                     *condiff=NULL;
+
    CNeuronMantisPatching                 *mantpatch=NULL;
    CNeuronMantisAttentionUnit            *mantatt=NULL;
    CNeuronTimeFoundPatching              *tf_patch=NULL;
@@ -518,6 +523,7 @@ bool CLayer::CreateElement(int index)
    CNeuronGinAR                          *ginar=NULL;
    CNeuronPeriodNorm                     *per_norm=NULL;
    CNeuronAdaptSpatialNorm               *adapt_norm=NULL;
+
    CNeuronSCNNEncoder                    *scnn_enc=NULL;
    CNeuronSCNN                           *scnn=NULL;
    CNeuronAttentNorm                     *atn=NULL;
@@ -541,6 +547,7 @@ bool CLayer::CreateElement(int index)
    CNeuronSparseGraphAttention           *sgratt=NULL;
    CNeuronGlobLocGraphAtt                *glgratt=NULL;
    CNeuronExtralongerGraph               *exlongr=NULL;
+
    CNeuronSpikeConv                      *spike=NULL;
    CNeuronGateLineAttention              *glineatt=NULL;
    CNeuronSpikeSparseAttention           *spikeatt=NULL;
@@ -579,6 +586,7 @@ bool CLayer::CreateElement(int index)
    CNeuronSDformerUBlock                 *sdublock=NULL;
    CNeuronSDformerFlow                   *sdflow=NULL;
    CNeuronSpikePatchStak                 *sp_patch_stak=NULL;
+
    CNeuronSpike2DSSMOCL                  *sp_ssm=NULL;
    CNeuronSpikeMamba2D                   *sp_mamba=NULL;
    CNeuronSpikeSTSSM                     *sp_stssm=NULL;
@@ -619,6 +627,7 @@ bool CLayer::CreateElement(int index)
    CNeuronResFlow                        *resflow=NULL;
    CNeuronConfGateTailAwareMoE           *tailaware=NULL;
    CNeuronResFlowLattice                 *lattice=NULL;
+
    CFieldAwareParams                     *fapar=NULL;
    CNeuronFieldAwareConv                 *faconv=NULL;
    CNeuronMHFAT                          *fat=NULL;
@@ -648,6 +657,7 @@ bool CLayer::CreateElement(int index)
    CNeuronUniMixer                       *unimix=NULL;
    CNeuronSiameseNorm                    *siamnorm=NULL;
    CNeuronUniMixerBlock                  *umblock=NULL;
+
    CNeuronINFNetScenarios                *infnscen=NULL;
    CNeuronINFNetHUBSequence              *hub=NULL;
    CNeuronINFNetBlock                    *infnblock=NULL;
@@ -659,6 +669,7 @@ bool CLayer::CreateElement(int index)
    CNeuronDictionaryCrossAtt             *dict_cross=NULL;
    CNeuronGDformerBackbone               *gdformer_backbone=NULL;
    CNeuronGDformer                       *gdformer=NULL;
+
    CNeuronMomADTTM                       *momad_ttm=NULL;
    CNeuronMomADMPI                       *momad_mpi=NULL;
    CNeuronVLADriverRAGMPI                *vladriver_rag_mpi=NULL;
@@ -668,10 +679,12 @@ bool CLayer::CreateElement(int index)
    CNeuronUncAD_UGPL                     *uncad_ugpl=NULL;
    CNeuronUncAD                          *uncad=NULL;
    CNeuronMomAD                          *momad=NULL;
+
    CNeuronCogDriverData                  *cogdriver_data=NULL;
    CNeuronCogDriverRankTCM               *cogdriver_rank=NULL;
    CNeuronCogDriverForecastHead          *cogdriver_forecast=NULL;
    CNeuronCogDriverForecastToken         *cogdriver_token=NULL;
+
    CNeuronScenarioForecast               *scenario_forecast=NULL;
    CNeuronScenarioForecastPriceOCL       *scenario_forecast_price=NULL;
    CNeuronScenarioRolloutOCL             *scenario_rollout=NULL;
@@ -682,6 +695,7 @@ bool CLayer::CreateElement(int index)
    CNeuronPlanProjectionTraceOCL         *plan_projection_trace=NULL;
    CNeuronScenarioCrossAttention         *scenario_cross=NULL;
    CNeuronScenarioCrossAttentionPriceOCL *scenario_cross_price=NULL;
+
    CD2Skill                              *d2_skill=NULL;
    CNeuronRAGMemory                      *rag_memory=NULL;
 
@@ -6919,6 +6933,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronTEMPOOCL              *tempo=NULL;
          CNeuronInjectTST             *inject=NULL;
          CNeuronMambaOCL              *mamba=NULL;
+
          CNeuronTrajLLMOCL            *traj=NULL;
          CNeuronUniTraj               *utraj=NULL;
          CNeuronHiVTOCL               *hivt=NULL;
@@ -6945,6 +6960,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronPSBlock               *ps_block=NULL;
          CNeuronPSformer              *psformer=NULL;
          CNeuronMASA                  *masa=NULL;
+
          CNeuronMarketObserver        *mo=NULL;
          CNeuronRLAgent               *rl_agent=NULL;
          CNeuronControlAgent          *contr_ag=NULL;
@@ -6954,12 +6970,14 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronDMHAttention          *dmhat=NULL;
          CNeuronCrossDMHAttention     *crdmhat=NULL;
          CNeuronMultitaskStockformer  *mtstockf=NULL;
+
          CNeuronFinMem                *fin_mem=NULL;
          CNeuronFinAgent              *fin_agent=NULL;
          CNeuronFinConManager         *fin_con=NULL;
          CNeuronMacroHFT              *mhft=NULL;
          CNeuronMacroHFTHyperAgent    *mhft_hyp=NULL;
          CNeuronMacroHFTvsRiskManager *mhft_risk=NULL;
+
          CNeuronHidformer             *hidf=NULL;
          CNeuronResNeXtBlock          *resnext=NULL;
          CNeuronChimera               *chimera=NULL;
@@ -6982,6 +7000,7 @@ bool CNet::Create(CArrayObj*Description)
          CMamba4CastEmbeding                   *m4cemb=NULL;
          CNeuronMultiWindowsConvWPadOCL        *mwconvpad=NULL;
          CNeuronConcatDiff                     *condiff=NULL;
+
          CNeuronMantisPatching                 *mantpatch=NULL;
          CNeuronMantisAttentionUnit            *mantatt=NULL;
          CNeuronTimeFoundPatching              *tf_patch=NULL;
@@ -6997,6 +7016,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronGinAR                          *ginar=NULL;
          CNeuronPeriodNorm                     *per_norm=NULL;
          CNeuronAdaptSpatialNorm               *adapt_norm=NULL;
+
          CNeuronSCNNEncoder                    *scnn_enc=NULL;
          CNeuronSCNN                           *scnn=NULL;
          CNeuronAttentNorm                     *atn=NULL;
@@ -7013,6 +7033,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronGlobalLocalAttention           *glatt=NULL;
          CNeuronExtralonger                    *exlon=NULL;
          CNeuronExtralongerGraph               *exlongr=NULL;
+
          CNeuronSpikeConv                      *spike=NULL;
          CNeuronGateLineAttention              *glineatt=NULL;
          CNeuronSpikeSparseAttention           *spikeatt=NULL;
@@ -7051,6 +7072,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronSDformerUBlock                 *sdublock=NULL;
          CNeuronSDformerFlow                   *sdflow=NULL;
          CNeuronSpikePatchStak                 *sp_patch_stak=NULL;
+
          CNeuronSpike2DSSMOCL                  *sp_ssm=NULL;
          CNeuronSpikeMamba2D                   *sp_mamba=NULL;
          CNeuronSpikeSTSSM                     *sp_stssm=NULL;
@@ -7091,6 +7113,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronResFlow                        *resflow=NULL;
          CNeuronConfGateTailAwareMoE           *tailaware=NULL;
          CNeuronResFlowLattice                 *lattice=NULL;
+
          CNeuronFieldAwareConv                 *faconv=NULL;
          CNeuronMHFAT                          *fat=NULL;
          CNeuronMHCrossFAT                     *cross_fat=NULL;
@@ -7119,6 +7142,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronUniMixer                       *unimix=NULL;
          CNeuronSiameseNorm                    *siamnorm=NULL;
          CNeuronUniMixerBlock                  *umblock=NULL;
+
          CNeuronINFNetScenarios                *infnscen=NULL;
          CNeuronINFNetHUBSequence              *hub=NULL;
          CNeuronINFNetBlock                    *infnblock=NULL;
@@ -7129,6 +7153,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronReGENTAD                       *regentad=NULL;
          CNeuronGDformerBackbone               *gdformer_backbone=NULL;
          CNeuronGDformer                       *gdformer=NULL;
+
          CNeuronMomADTTM                       *momad_ttm=NULL;
          CNeuronMomADMPI                       *momad_mpi=NULL;
          CNeuronVLADriverRAGMPI                *vladriver_rag_mpi=NULL;
@@ -7137,10 +7162,12 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronUncAD_UGPL                     *uncad_ugpl=NULL;
          CNeuronUncAD                          *uncad=NULL;
          CNeuronMomAD                          *momad=NULL;
+
          CNeuronCogDriverData                  *cogdriver_data=NULL;
          CNeuronCogDriverRankTCM               *cogdriver_rank=NULL;
          CNeuronCogDriverForecastHead          *cogdriver_forecast=NULL;
          CNeuronCogDriverForecastToken         *cogdriver_token=NULL;
+
          CNeuronScenarioForecast               *scenario_forecast=NULL;
          CNeuronScenarioForecastPriceOCL       *scenario_forecast_price=NULL;
          CNeuronScenarioRolloutOCL             *scenario_rollout=NULL;
@@ -7151,6 +7178,7 @@ bool CNet::Create(CArrayObj*Description)
          CNeuronPlanProjectionTraceOCL         *plan_projection_trace=NULL;
          CNeuronScenarioCrossAttention         *scenario_cross=NULL;
          CNeuronScenarioCrossAttentionPriceOCL *scenario_cross_price=NULL;
+
          CD2Skill                              *d2_skill=NULL;
          CNeuronRAGMemory                      *rag_memory=NULL;
 
@@ -19186,6 +19214,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          ResetLastError();
          kernelExecute(def_k_UpdateWeightsConvMomentum,global_work_offset,global_work_size)
          break;
+
       case ADAM:
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_w,WeightsConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_g,getGradientIndex())
@@ -19204,6 +19233,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          kernelExecute(def_k_UpdateWeightsConvAdam,global_work_offset,global_work_size)
          t++;
          break;
+
       case LS:
          global_work_size[0]=iWindow+1;
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_w,WeightsConv.GetIndex())
@@ -19225,6 +19255,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          else
             t++;
          break;
+
       case ADAM_MINI:
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_w,WeightsConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_g,getGradientIndex())
@@ -19241,6 +19272,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          kernelExecuteLoc(def_k_UpdateWeightsConvAdamMini,global_work_offset_am,global_work_size_am,local_work_size_am)
          t++;
          break;
+
       default:
          ReturnFalse
      }
@@ -25776,6 +25808,7 @@ bool CNet::OpenCLInit(void)
       }
    }
 #endif
+
    CreateKernel(def_k_AGPoolTransaction,"AGPoolTransaction")
    CreateKernel(def_k_AGPoolSignal,"AGPoolSignal")
    CreateKernel(def_k_AGPoolEvaluateHistory,"AGPoolEvaluateHistory")
@@ -25784,9 +25817,11 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_AGSearchRecord,"AGSearchRecord")
    CreateKernel(def_k_AGPoolCommitBatch,"AGPoolCommitBatch")
    CreateKernel(def_k_AGPoolEvaluateBatch,"AGPoolEvaluateBatch")
+
    CreateKernel(def_k_HabiGaussianForward,"HabiGaussianForward")
    CreateKernel(def_k_HabiGaussianBackward,"HabiGaussianBackward")
    CreateKernel(def_k_HabiCriticSeed,"HabiCriticSeed")
+
    CreateKernel(def_k_FeedForward,"FeedForward")
    CreateKernel(def_k_CalcOutputGradient,"CalcOutputGradient")
    CreateKernel(def_k_CalcHiddenGradient,"CalcHiddenGradient")
@@ -25817,6 +25852,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_CalcHiddenGradientBatch,"CalcHiddenGradientBatch")
    CreateKernel(def_k_UpdateBatchOptionsMomentum,"UpdateBatchOptionsMomentum")
    CreateKernel(def_k_UpdateBatchOptionsAdam,"UpdateBatchOptionsAdam")
+
    CreateKernel(def_k_VAEFeedForward,"VAE_FeedForward")
    CreateKernel(def_k_VAECalcHiddenGradient,"VAE_CalcHiddenGradient")
    CreateKernel(def_k_LSTM_ConcatenatedGradient,"LSTM_ConcatenatedGradient")
@@ -25826,6 +25862,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_SoftMax_FeedForward,"SoftMax_FeedForward")
    CreateKernel(def_k_SoftMax_HiddenGradient,"SoftMax_HiddenGradient")
    CreateKernel(def_k_SoftMax_OutputGradient,"SoftMax_OutputGradient")
+
    CreateKernel(def_k_FQF_Cosine,"FQF_Cosine")
    CreateKernel(def_k_FQF_Output,"FQF_Output")
    CreateKernel(def_k_FQF_OutputGradient,"FQF_OutputGradient")
@@ -25839,6 +25876,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_FQF_CosineGradientSRM,"FQF_CosineGradientSRM")
    CreateKernel(def_k_FQF_MonotoneRearrange,"FQF_MonotoneRearrange")
    CreateKernel(def_k_FQF_RearrangeGradient,"FQF_RearrangeGradient")
+
    CreateKernel(def_k_MHSparseAttentionScore,"MHSparseAttentionScore")
    CreateKernel(def_k_MHSparseAttentionOut,"MHSparseAttentionOut")
    CreateKernel(def_k_FFMultiModels,"FeedForwardMultiModels")
@@ -25850,6 +25888,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_ConcatUpdWeightsAdam,"Concat_UpdateWeightsAdam")
    CreateKernel(def_k_SoftUpdate,"SoftUpdate")
    CreateKernel(def_k_SoftUpdateAdam,"SoftUpdateAdam")
+
    CreateKernel(def_k_SAC_AlphaLogProbs,"SAC_AlphaLogProbs")
    CreateKernel(def_k_SAC_AlphaGradients,"SAC_AlphaGradients")
    CreateKernel(def_k_SAC_OutputGradient,"SAC_OutputGradient")
@@ -25859,6 +25898,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_EmbeddingUpdateWeightsAdam,"EmbeddingUpdateWeightsAdam")
    CreateKernel(def_k_Transpose,"Transpose")
    CreateKernel(def_k_TransposeRCD,"TransposeRCD")
+
    CreateKernel(def_k_MH2AttentionOut,"MH2AttentionOut")
    CreateKernel(def_k_MH2AttentionInsideGradients,"MH2AttentionInsideGradients")
    CreateKernel(def_k_CGConv_HiddenGradient,"CGConv_HiddenGradient")
@@ -25869,6 +25909,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_RPBUpdateAdam,"RPBUpdateAdam")
    CreateKernel(def_k_GTEFeedForward,"GTEFeedForward")
    CreateKernel(def_k_GTEInsideGradients,"GTEInsideGradients")
+
    CreateKernel(def_k_FeedForwardNODEF,"FeedForwardNODEF")
    CreateKernel(def_k_FeedForwardNODEInpK,"FeedForwardNODEInpK")
    CreateKernel(def_k_HiddenGradientNODEF,"HiddenGradientNODEF")
@@ -25878,6 +25919,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_TimeDerivative,"TimeDerivative")
    CreateKernel(def_k_HGTimeDerivative,"HiddenGradientTimeDerivative")
    CreateKernel(def_k_HiddenGradientContAtt,"HiddenGradientContAtt")
+
    CreateKernel(def_k_RevInFeedForward,"RevInFeedForward")
    CreateKernel(def_k_RevInHiddenGraddient,"RevInHiddenGraddient")
    CreateKernel(def_k_DeActivation,"DeActivation")
@@ -25885,6 +25927,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_PatchHiddenGradient,"PatchHiddenGradient")
    CreateKernel(def_k_PatchUpdateWeightsAdam,"PatchUpdateWeightsAdam")
    CreateKernel(def_k_MatMult,"MatMult")
+
    CreateKernel(def_k_FFT,"FFT")
    CreateKernel(def_k_ComplexLayer,"ComplexLayer")
    CreateKernel(def_k_ComplexLayerGradient,"ComplexLayerGradient")
@@ -25904,6 +25947,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_ComplexUnNormalize,"ComplexUnNormalize")
    CreateKernel(def_k_ComplexNormalizeGradient,"ComplexNormalizeGradient")
    CreateKernel(def_k_ComplexUnNormalizeGradient,"ComplexUnNormalizeGradient")
+
    CreateKernel(def_k_MainFreqWeight,"MainFreqWeight")
    CreateKernel(def_k_WeightedSum,"WeightedSum")
    CreateKernel(def_k_WeightedSumGradient,"WeightedSumGradient")
@@ -25921,6 +25965,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_CutTrendAndOtherGradient,"CutTrendAndOtherGradient")
    CreateKernel(def_k_CutOneFromAnother,"CutOneFromAnother")
    CreateKernel(def_k_CutOneFromAnotherGradient,"CutOneFromAnotherGradient")
+
    CreateKernel(def_k_UniTrajPrepare,"UniTrajPrepare")
    CreateKernel(def_k_UniTrajPrepareGrad,"UniTrajPrepareGrad")
    CreateKernel(def_k_UniTrajBTS,"UniTrajBTS")
@@ -25932,6 +25977,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_CalcDistance,"CalcDistance")
    CreateKernel(def_k_FeedForwardLocalMax,"FeedForwardLocalMax")
    CreateKernel(def_k_CalcInputGradientLocalMax,"CalcInputGradientLocalMax")
+
    CreateKernel(def_k_MHMaskAttentionOut,"MHMaskAttentionOut")
    CreateKernel(def_k_MHMaskAttentionInsideGradients,"MHMaskAttentionInsideGradients")
    CreateKernel(def_k_MHPosBiasAttentionOut,"MHPosBiasAttentionOut")
@@ -25944,6 +25990,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_FeatureSmoothing,"FeatureSmoothing")
    CreateKernel(def_k_FeatureSmoothingGradient,"FeatureSmoothingGradient")
    CreateKernel(def_k_BatchFeedForwardAddNoise,"BatchFeedForwardAddNoise")
+
    CreateKernel(def_k_HyperProjection,"HyperProjection")
    CreateKernel(def_k_HyperProjectionGrad,"HyperProjectionGrad")
    CreateKernel(def_k_LogMap,"LogMap")
@@ -25955,6 +26002,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_UpdateWeightsMHConvAdam,"UpdateWeightsMHConvAdam")
    CreateKernel(def_k_MoreLessEqual,"MoreLessEqual")
    CreateKernel(def_k_MultiScaleRelativeAttentionOut,"MultiScaleRelativeAttentionOut")
+
    CreateKernel(def_k_SSM2D_FeedForward,"SSM2D_FeedForward")
    CreateKernel(def_k_SSM2D_CalcHiddenGradient,"SSM2D_CalcHiddenGradient")
    CreateKernel(def_k_PScan,"PScan")
@@ -25971,6 +26019,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_UpdateWeightsMultWinConvAdam,"UpdateWeightsMultWinConvAdam")
    CreateKernel(def_k_MaskAttentionComplex,"MaskAttentionComplex")
    CreateKernel(def_k_MaskAttentionGradientsComplex,"MaskAttentionGradientsComplex")
+
    CreateKernel(def_k_CSLSTM_FeedForward,"CSLSTM_FeedForward")
    CreateKernel(def_k_CSLSTM_CalcHiddenGradient,"CSLSTM_CalcHiddenGradient")
    CreateKernel(def_k_ProbAttentionQeuryImp,"ProbAttentionQeuryImp")
@@ -25985,6 +26034,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_FeedForwardMaskMultWinConv,"FeedForwardMaskMultWinConv")
    CreateKernel(def_k_CalcHiddenGradientMaskMultWinConv,"CalcHiddenGradientMaskMultWinConv")
    CreateKernel(def_k_UpdateWeightsMaskMultWinConvAdam,"UpdateWeightsMaskMultWinConvAdam")
+
    CreateKernel(def_k_MainFreq,"MainFreq")
    CreateKernel(def_k_FeedForwardAdaptConv,"FeedForwardAdaptConv")
    CreateKernel(def_k_CalcHiddenGradientAdaptConv,"CalcHiddenGradientAdaptConv")
@@ -26001,6 +26051,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_InterpolationAttention,"InterpolationAttention")
    CreateKernel(def_k_InterpolationAttentionGrad,"InterpolationAttentionGrad")
    CreateKernel(def_k_Activation,"Activation")
+
    CreateKernel(def_k_PeriodNorm,"PeriodNorm")
    CreateKernel(def_k_PeriodNormGrad,"PeriodNormGrad")
    CreateKernel(def_k_AdaptSpatialNorm,"AdaptSpatialNorm")
@@ -26009,6 +26060,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_AttentNormGrad,"AttentNormGrad")
    CreateKernel(def_k_ChebStep,"ChebStep")
    CreateKernel(def_k_ChebStepGrad,"ChebStepGrad")
+
    CreateKernel(def_k_SignificantNeighborsSampling,"SignificantNeighborsSampling")
    CreateKernel(def_k_SparseMHScores,"SparseMHScores")
    CreateKernel(def_k_SparseMHScoresGrad,"SparseMHScoresGrad")
@@ -26021,6 +26073,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_GlobalLocalAttentionGrad,"GlobalLocalAttentionGrad")
    CreateKernel(def_k_SparseSoftMax,"SparseSoftMax")
    CreateKernel(def_k_SparseSoftMaxGrad,"SparseSoftMaxGrad")
+
    CreateKernel(def_k_FloatToSpike,"FloatToSpike")
    CreateKernel(def_k_FloatToSpikeGrad,"FloatToSpikeGrad")
    CreateKernel(def_k_SpikeMHAttention,"SpikeMHAttention")
@@ -26034,6 +26087,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_GRU_Grad,"GRU_Grad")
    CreateKernel(def_k_ScalarToVector,"ScalarToVector")
    CreateKernel(def_k_ScalarToVectorGrad,"ScalarToVectorGrad")
+
    CreateKernel(def_k_CalcFlow,"CalcFlow")
    CreateKernel(def_k_DilatedCorrelation,"DilatedCorrelation")
    CreateKernel(def_k_DilatedCorrelationGrad,"DilatedCorrelationGrad")
@@ -26049,6 +26103,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_MHFATGrad,"MHFATGrad")
    CreateKernel(def_k_SparseConcatenate,"SparseConcatenate")
    CreateKernel(def_k_SparseConcatenateGrad,"SparseConcatenateGrad")
+
    CreateKernel(def_k_MHFlashAttention,"MHFlashAttention")
    CreateKernel(def_k_MHFlashAttentionGrad,"MHFlashAttentionGrad")
    CreateKernel(def_k_MHFlashSTCA,"MHFlashSTCA")
@@ -26063,8 +26118,10 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_NLLGrad,"NLLGrad")
    CreateKernel(def_k_SparseSoftmaxHausdorff,"SparseSoftmaxHausdorff")
    CreateKernel(def_k_SparseSoftmaxHausdorffGrad,"SparseSoftmaxHausdorffGrad")
+
    CreateKernel(def_k_MomADTTMMeanScores,"MomADTTMMeanScores")
    CreateKernel(def_k_MomADTTMMeanScoresGrad,"MomADTTMMeanScoresGrad")
+
    CreateKernel(def_k_CogDriverAffineStack,"CogDriverAffineStack")
    CreateKernel(def_k_CogDriverAffineStackGrad,"CogDriverAffineStackGrad")
    CreateKernel(def_k_CogDriverRankTCMInsertPending,"CogDriverRankTCMInsertPending")
@@ -26077,10 +26134,12 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_CogDriverForecastBuildKV,"CogDriverForecastBuildKV")
    CreateKernel(def_k_CogDriverForecastBuildKVGrad,"CogDriverForecastBuildKVGrad")
    CreateKernel(def_k_CogDriverForecastGradientRMS,"CogDriverForecastGradientRMS")
+
    CreateKernel(def_k_ScenarioForecastForward,"ScenarioForecastForward")
    CreateKernel(def_k_ScenarioResponsibilities,"ScenarioResponsibilities")
    CreateKernel(def_k_ScenarioCodebookEMA,"ScenarioCodebookEMA")
    CreateKernel(def_k_ScenarioGradientNormalize,"ScenarioGradientNormalize")
+
    CreateKernel(def_k_RAGScore,"RAGScore")
    CreateKernel(def_k_RAGPartial,"RAGPartial")
    CreateKernel(def_k_RAGMerge,"RAGMerge")
@@ -26088,6 +26147,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_RAGNearestPair,"RAGNearestPair")
    CreateKernel(def_k_RAGTokenGate,"RAGTokenGate")
    CreateKernel(def_k_RAGTokenGateGrad,"RAGTokenGateGrad")
+
    CreateKernel(def_k_D2SkillScoreSlots,"D2SkillScoreSlots")
    CreateKernel(def_k_D2SkillUtility,"D2SkillUtility")
    CreateKernel(def_k_D2SkillItemPartial,"D2SkillItemPartial")
@@ -26103,12 +26163,14 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_D2SkillDiagnosticsPartial,"D2SkillDiagnosticsPartial")
    CreateKernel(def_k_D2SkillDiagnosticsReduce,"D2SkillDiagnosticsReduce")
    CreateKernel(def_k_D2SkillBankVectorPartial,"D2SkillBankVectorPartial")
+
    CreateKernel(def_k_CopyBufferRaw,"CopyBufferRaw")
    CreateKernel(def_k_DPCCRollout,"DPCCRollout")
    CreateKernel(def_k_DPCCRolloutReduce,"DPCCRolloutReduce")
    CreateKernel(def_k_DPCCRolloutStep,"DPCCRolloutStep")
    CreateKernel(def_k_DPCCRolloutPrepareOpen,"DPCCRolloutPrepareOpen")
    CreateKernel(def_k_DPCCRolloutCommitAction,"DPCCRolloutCommitAction")
+
    CreateKernel(def_k_DPCCProjectionTrace,"DPCCProjectionTrace")
    CreateKernel(def_k_DPCCProjectionTraceVJP,"DPCCProjectionTraceVJP")
    CreateKernel(def_k_DPCCProjectionInit,"DPCCProjectionInit")
@@ -26118,6 +26180,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCProjectionSelect,"DPCCProjectionSelect")
    CreateKernel(def_k_DPCCProjectionPublish,"DPCCProjectionPublish")
    CreateKernel(def_k_DPCCProjectionReduce,"DPCCProjectionReduce")
+
    CreateKernel(def_k_DPCCDecoderPricePath,"DPCCDecoderPricePath")
    CreateKernel(def_k_DPCCDecoderPriceNative,"DPCCDecoderPriceNative")
    CreateKernel(def_k_DPCCDecoderPriceGradient,"DPCCDecoderPriceGradient")
@@ -26125,6 +26188,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCForecastPriceBridge,"DPCCForecastPriceBridge")
    CreateKernel(def_k_DPCCDenoiserFrameCondition,"DPCCDenoiserFrameCondition")
    CreateKernel(def_k_DPCCDenoiserFrameLayout,"DPCCDenoiserFrameLayout")
+
    CreateKernel(def_k_DPCCQRowsDense,"DPCCQRowsDense")
    CreateKernel(def_k_DPCCQRowsConv,"DPCCQRowsConv")
    CreateKernel(def_k_DPCCQRowsMultiWindow,"DPCCQRowsMultiWindow")
@@ -26137,6 +26201,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCQRowsValidate,"DPCCQRowsValidate")
    CreateKernel(def_k_DPCCQRowsJoin,"DPCCQRowsJoin")
    CreateKernel(def_k_DPCCQRowsRank,"DPCCQRowsRank")
+
    CreateKernel(def_k_DPCCAction6PackCondition,"DPCCAction6PackCondition")
    CreateKernel(def_k_DPCCAction6InitialNoise,"DPCCAction6InitialNoise")
    CreateKernel(def_k_DPCCAction6Reverse,"DPCCAction6Reverse")
@@ -26145,6 +26210,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCAction6GradientStep,"DPCCAction6GradientStep")
    CreateKernel(def_k_DPCCFullPlanGradientSeed,"DPCCFullPlanGradientSeed")
    CreateKernel(def_k_DPCCDecoderPack,"DPCCDecoderPack")
+
    CreateKernel(def_k_DPCCActivationForward,"DPCCActivationForward")
    CreateKernel(def_k_DPCCActivationGradient,"DPCCActivationGradient")
    CreateKernel(def_k_DPCCSharedAffineInputGradient,"DPCCSharedAffineInputGradient")
@@ -26160,6 +26226,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCDenoiserBroadcastGradient,"DPCCDenoiserBroadcastGradient")
    CreateKernel(def_k_DPCCDecoderRhoLoss,"DPCCDecoderRhoLoss")
    CreateKernel(def_k_DPCCDecoderRhoLossReduce,"DPCCDecoderRhoLossReduce")
+
    CreateKernel(def_k_DPCCCompositeNormOptions,"DPCCCompositeNormOptions")
    CreateKernel(def_k_DPCCCompositeQuoteR,"DPCCCompositeQuoteR")
    CreateKernel(def_k_DPCCCompositeCondition,"DPCCCompositeCondition")
@@ -26175,6 +26242,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_DPCCDenoiserEpsilonMSE,"DPCCDenoiserEpsilonMSE")
    CreateKernel(def_k_DPCCDenoiserPrepare,"DPCCDenoiserPrepare")
    CreateKernel(def_k_DPCCDecoderNativeTarget,"DPCCDecoderNativeTarget")
+
    CreateKernel(def_k_D2SkillInfluenceTotal,"D2SkillInfluenceTotal")
    CreateKernel(def_k_D2SkillResetInfluence,"D2SkillResetInfluence")
    CreateKernel(def_k_D2SkillScoreFinalize,"D2SkillScoreFinalize")
@@ -26183,6 +26251,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_D2SkillInfluenceAccumulate,"D2SkillInfluenceAccumulate")
    CreateKernel(def_k_D2SkillDirectionEMA,"D2SkillDirectionEMA")
    CreateKernel(def_k_D2SkillNormalizeDirection,"D2SkillNormalizeDirection")
+
    CreateKernel(def_k_OMPBDisagreement,"OMPBDisagreement")
    CreateKernel(def_k_OMPBDisagreementGrad,"OMPBDisagreementGrad")
    CreateKernel(def_k_OMPBGaussianKL,"OMPBGaussianKL")

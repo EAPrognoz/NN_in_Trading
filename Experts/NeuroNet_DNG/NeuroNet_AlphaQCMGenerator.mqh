@@ -184,17 +184,20 @@ bool CAlphaQCMGenerator::Generate(const int config_buffer,const SAQCInferenceVie
      {
       setBuffer(kernel,i+1,q.matrices[i].buffer)
      }
+
    for(int i=0;i<3;i++)
      {
       setBuffer(kernel,i+6,iqn.matrices[i].buffer)
      }
    setBuffer(kernel,9,iqn.matrices[4].buffer)
    setBuffer(kernel,10,iqn.matrices[5].buffer)
+
    setBuffer(kernel,11,m_phi.GetIndex())
    setBuffer(kernel,12,m_projection.GetIndex())
    setBuffer(kernel,13,m_packed.GetIndex())
    setBuffer(kernel,14,m_work.GetIndex())
    setBuffer(kernel,15,m_flags.GetIndex())
+
    setArgument(kernel,16,seed)
    setArgument(kernel,17,first_candidate)
    setArgument(kernel,19,m_length)
@@ -205,6 +208,7 @@ bool CAlphaQCMGenerator::Generate(const int config_buffer,const SAQCInferenceVie
    setArgument(kernel,24,m_epsilon)
    setArgument(kernel,25,m_bonus)
    uint offset[]={0},local[]={m_lanes},global[]={0};
+
    for(int base=0;base<count;base+=m_chunk)
      {
       global[0]=(uint)MathMin(m_chunk,count-base)*m_lanes;
@@ -333,6 +337,7 @@ bool CAlphaQCMProfileGenerator::Configure(CAlphaQCMOpenCL *context,const int can
    int channels=0;
    int binary=0;
    bool operators=false;
+
    for(int action=0;action<actions;++action)
      {
       const int inputs=arity[action];
@@ -483,17 +488,20 @@ bool CAlphaQCMProfileGenerator::Generate(const SAQCInferenceView &q,const SAQCIn
      {
       setBuffer(kernel,i+1,q.matrices[i].buffer)
      }
+
    for(int i=0;i<3;++i)
      {
       setBuffer(kernel,i+6,iqn.matrices[i].buffer)
      }
    setBuffer(kernel,9,iqn.matrices[4].buffer)
    setBuffer(kernel,10,iqn.matrices[5].buffer)
+
    setBuffer(kernel,11,m_phi.GetIndex())
    setBuffer(kernel,12,m_projection.GetIndex())
    setBuffer(kernel,13,m_packed.GetIndex())
    setBuffer(kernel,14,m_work.GetIndex())
    setBuffer(kernel,15,m_flags.GetIndex())
+
    setArgument(kernel,16,seed)
    setArgument(kernel,17,first_candidate)
    setArgument(kernel,19,m_length)
@@ -508,6 +516,7 @@ bool CAlphaQCMProfileGenerator::Generate(const SAQCInferenceView &q,const SAQCIn
    setArgument(kernel,30,m_window)
    setArgument(kernel,31,m_binary)
    setArgument(kernel,32,m_positionScale)
+
    uint offset[]={0};
    uint local[]={m_lanes};
    uint global[]={0};
@@ -598,6 +607,7 @@ bool CAlphaQCMProfileSearch::Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],c
    ArrayInitialize(m_operators,-1);
    ArrayInitialize(m_arity,0);
    ArrayInitialize(m_history,0);
+
    for(int i=0;i<count;++i)
      {
       const int token=AG_OPEN+channels+i;
@@ -1241,6 +1251,7 @@ bool CAlphaQCMProfileSearch::Load(const int file)
          ReturnFalseEx("invalid AlphaQCM formula checkpoint record");
         }
       restored[i].length=(int)length;
+
       for(int j=0;j<(int)length;++j)
         {
          uint token=0;

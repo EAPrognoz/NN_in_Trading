@@ -31,9 +31,8 @@ private:
    ulong   m_uEntry[2];
 public:
    CAlphaGenPPOProfile(void);
-   //+------------------------------------------------------------------+
-   //| ~CAlphaGenPPOProfile - Report accumulated diagnostic samples     |
-   //+------------------------------------------------------------------+
+
+   //--- ~CAlphaGenPPOProfile - Report accumulated diagnostic samples
                     ~CAlphaGenPPOProfile(void)
      {
       Report("release");

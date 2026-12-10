@@ -83,6 +83,7 @@ inline int AQNormalize(__global const float *x,__global const float *status,cons
    if(active&&result==AG_OK)
      {
       const float sd=sqrt(variance);
+
       for(int i=part;i<n;i+=width)
          z[i]=((x[i]/scale-origin)/amplitude-mean)/sd;
       if(part==0)
@@ -146,6 +147,7 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
      }
+
    for(int k=0;k<p;k++)
      {
       float x=rhs[k]/matrix[k*p+k];
@@ -163,6 +165,7 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
       for(int i=lane;i<k;i+=lanes)weights[i]-=matrix[k*p+i]*x;
       barrier(CLK_GLOBAL_MEM_FENCE);
      }
+
    for(int base=0;base<n;base+=tiles)
      {
       int row=base+lane/width;
@@ -176,6 +179,7 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
           raw[row]=sum;valid[row]=isfinite(sum)?AG_OK:AQ_POOL_NUMERIC_ERROR;
         }
      }
+
    barrier(CLK_GLOBAL_MEM_FENCE);
    int status=AQNormalize(raw,valid,n,cfg,normalized,stats,lanes,true,reduce);
    if(status!=AG_OK&&status!=AG_SKIP)return(status);
@@ -297,6 +301,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       control[6]=count;control[7]=banks[size];fit[2]=0;
       if(mode==2||mode==3)banks[3*size+9]=0;
      }
+
    barrier(CLK_GLOBAL_MEM_FENCE);
    if(mode==3||mode==4)
      {
@@ -305,6 +310,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          if(fit[1]!=1||count<1||banks[9]!=1)return;
          AGPoolCopyGroup(banks,banks+3*size,size);
          int rs=AGPoolRingSize(cfg);
+
          for(int i=lane;i<rs;i+=lanes)rings[rs+i]=0;
         }
       if(lane==0)control[0]=AG_OK;
@@ -326,6 +332,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
        const int width=min(8,lanes/2);
       const int columns=lanes/width;
       int invalid=0;
+
       for(int base=0;base<count&&status==AG_OK;base+=columns)
         {
          const int tile=lane/width;
@@ -369,6 +376,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                  }
                continue;
               }
+
             if(p!=column)
               {
                AGPoolCopyGroup(record,scratch+10+p*stride,stride);
@@ -387,6 +395,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       if(status==AG_OK)
         {
          float duplicate=0;
+
          for(int j=lane;j<count;j+=lanes)
            {
             __global float *r=scratch+10+j*stride;
@@ -402,6 +411,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                control[1]=fit[0];
                control[2]=1;
               }
+
             return;
            }
          __global float *record=scratch+10+count*stride;
@@ -414,6 +424,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                record[0]=length;
                AGPoolCopyValues(scratch+1,record+1,4);
               }
+
             for(int k=lane;k<t;k+=lanes)record[5+k]=k<(int)length?candidate[1+k*token_stride]:AG_PAD;
             p++;
             barrier(CLK_GLOBAL_MEM_FENCE);
@@ -429,6 +440,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    if(status==AG_OK&&p==cap)
      {
        int selected=-1;
+
        for(int column=lane;column<p;column+=lanes)
           if(AQEvictBefore(column,selected,p-1,stride,weights,scratch))
              selected=column;
@@ -450,6 +462,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
             control[1]=fit[0];
             control[2]=1;
            }
+
          return;
         }
       p--;
@@ -461,6 +474,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
       if(!shared)status=AG_TECHNICAL;
      }
+
    if(status!=AG_OK)
      {
       AGPoolCopyGroup(banks,scratch,size);
@@ -480,6 +494,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       AQCompactRows(scratch+10+remove*stride,stride,p-remove);
       AQCompactRows(z+remove*n,n,p-remove);
      }
+
    for(int j=lane;j<p;j+=lanes)scratch[10+j*stride+12+t]=weights[j];
    if(lane==0)
      {
@@ -498,6 +513,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          control[2]=1;
         }
      }
+
    barrier(CLK_GLOBAL_MEM_FENCE);
    if(mode==2)
      {
@@ -567,6 +583,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
       float bad=span;
+
       for(int i=start+lane;i<span;i+=lanes)
          if(scores[span+i]!=AG_OK)bad=fmin(bad,(float)i);
       int first=(int)AGPoolReduce(bad,reduce,2);
@@ -584,6 +601,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          {
           if(lane==0)
              signal[0]=0;
+
           for(int i=lane;i<rs;i+=lanes)
              ring[i]=0;
           for(int i=lane;i<nc;i+=lanes)
@@ -592,6 +610,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          }
      }
    if(scores[2*span]!=1)return;
+
    for(int row=begin;row<end;row++)
      {
       float score=scores[row];
@@ -607,6 +626,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          barrier(CLK_GLOBAL_MEM_FENCE);
          int full=ring[0]>=nw;
          barrier(CLK_GLOBAL_MEM_FENCE);
+
          if(!full)continue;
          AGPoolStandardizeRingGroup(ring+11,0,nw,cfg,ring+3,reduce);
           if(lane==0)ring[10]=ring[8];
@@ -621,6 +641,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
                 if(mode==3)
                    control[5]=0;
                }
+
              return;
             }
         }
@@ -637,6 +658,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          barrier(CLK_GLOBAL_MEM_FENCE);
          continue;
         }
+
       float g=AGPoolAffine(score,ring+3),clip=cfg[AG_CFG_SIGNAL_CLIP];
       if(!isfinite(g)||clip<=0)
         {
@@ -647,6 +669,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
                 control[4]=0;
                if(mode==3)control[5]=0;
               }
+
          return;
         }
       g=clamp(g,-clip,clip)/clip;
@@ -664,6 +687,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
            }
          count=nc-1;
         }
+
       if(lane==0)
         {
          ring[11+nw+count]=g;signal[0]=g;ring[2]=count+1;

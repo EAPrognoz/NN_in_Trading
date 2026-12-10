@@ -61,45 +61,36 @@ public:
    bool QCMEvaluateBatch(CBufferFloat *market,CBufferFloat *packed,const int count);
    bool QCMCommitCandidate(CBufferFloat *market,CBufferFloat *packed,const int count,const int index);
    bool QCMPrepareAppend(CBufferFloat *market,const bool first=false);
-//+------------------------------------------------------------------+
-//| QCMObserve - Update the current QCM signal                       |
-//+------------------------------------------------------------------+
+
+   //--- QCMObserve - Update the current QCM signal
    bool QCMObserve(CBufferFloat *market){return(QCMSignalStep(market,0,false,0));}
-//+------------------------------------------------------------------+
-//| QCMWarmup - Warm up the QCM signal state                         |
-//+------------------------------------------------------------------+
+
+   //--- QCMWarmup - Warm up the QCM signal state
    bool QCMWarmup(CBufferFloat *market,const bool first=false){return(QCMSignalStep(market,1,first,0));}
    bool QCMRewarmActive(CBufferFloat *market);
    bool QCMValidateWorkspace(const int candidates);
    bool QCMValidLoadedActive(void) const;
    int QCMStatus(void) const;
-//+------------------------------------------------------------------+
-//| QCMChanged - Check whether the QCM fit changed                   |
-//+------------------------------------------------------------------+
+
+   //--- QCMChanged - Check whether the QCM fit changed
    bool QCMChanged(void){return(m_cQCMFit.Total()==3&&m_cQCMFit.At(2)==1);}
-//+------------------------------------------------------------------+
-//| QCMFitIC - Return the fitted information coefficient             |
-//+------------------------------------------------------------------+
+
+   //--- QCMFitIC - Return the fitted information coefficient
    float QCMFitIC(void){return(m_cQCMFit.Total()==3?m_cQCMFit.At(0):0);}
-//+------------------------------------------------------------------+
-//| QCMAggregateUsable - Check the fitted aggregate is usable        |
-//+------------------------------------------------------------------+
+
+   //--- QCMAggregateUsable - Check the fitted aggregate is usable
    bool QCMAggregateUsable(void){return(m_cQCMFit.Total()==3&&m_cQCMFit.At(1)==1);}
-//+------------------------------------------------------------------+
-//| QCMUncertain - Read the QCM uncertainty flag                     |
-//+------------------------------------------------------------------+
+
+   //--- QCMUncertain - Read the QCM uncertainty flag
    bool QCMUncertain(void){return(m_bQCMUncertain);}
                      CAlphaGenPool(void);
 #else
-//+------------------------------------------------------------------+
-//| CAlphaGenPool - Initialize the object state                      |
-//+------------------------------------------------------------------+
+   //--- CAlphaGenPool - Initialize the object state
                      CAlphaGenPool(void){OpenCL=NULL;m_iWindow=0;m_iHistoryCount=0;}
 #endif
    bool Configure(COpenCLMy*context,const float&config[]);
-   //+------------------------------------------------------------------+
-   //| Candidate - Implement Candidate                                  |
-   //+------------------------------------------------------------------+
+
+   //--- Candidate - Implement Candidate
    bool Candidate(CBufferFloat*market,CBufferFloat*tokens,const int length)
      {
       return(Transaction(market,tokens,length,0));
@@ -108,105 +99,90 @@ public:
                           const int    first_row,CBufferFloat*prefixes,CBufferFloat*masks,
                           CBufferFloat *samples,CBufferFloat*metadata,CBufferFloat*gae,
                           CBufferFloat *summary);
-   //+------------------------------------------------------------------+
-   //| Prepare - Implement Prepare                                      |
-   //+------------------------------------------------------------------+
+
+   //--- Prepare - Implement Prepare
    bool Prepare(CBufferFloat*market)
      {
       return(Transaction(market,GetPointer(m_cDummy),0,1));
      }
    bool SetWarmupHistory(const float&history[],const int count);
-//+------------------------------------------------------------------+
-//| PrepareAppend                                                    |
-//+------------------------------------------------------------------+
+
+   //--- PrepareAppend
    bool PrepareAppend(CBufferFloat*market,const bool first=false);
-   //+------------------------------------------------------------------+
-   //| Commit - Implement Commit                                        |
-   //+------------------------------------------------------------------+
+
+   //--- Commit - Implement Commit
    bool Commit(void)
      {
       return(Transaction(GetPointer(m_cDummy),GetPointer(m_cDummy),0,2));
      }
-   //+------------------------------------------------------------------+
-   //| RestartPrepare - Implement RestartPrepare                        |
-   //+------------------------------------------------------------------+
+
+   //--- RestartPrepare - Implement RestartPrepare
    bool RestartPrepare(void)
      {
       return(Transaction(GetPointer(m_cDummy),GetPointer(m_cDummy),0,AG_POOL_RESTART));
      }
-   //+------------------------------------------------------------------+
-   //| AbortPrepare - Implement AbortPrepare                            |
-   //+------------------------------------------------------------------+
+
+   //--- AbortPrepare - Implement AbortPrepare
    bool AbortPrepare(void)
      {
       return(Transaction(GetPointer(m_cDummy),GetPointer(m_cDummy),0,3));
      }
-   //+------------------------------------------------------------------+
-   //| ResetContext - Implement ResetContext                            |
-   //+------------------------------------------------------------------+
+
+   //--- ResetContext - Implement ResetContext
    bool ResetContext(void)
      {
       return(Transaction(GetPointer(m_cDummy),GetPointer(m_cDummy),0,4));
      }
-//+------------------------------------------------------------------+
-//| Observe - Check observe                                          |
-//+------------------------------------------------------------------+
+
+   //--- Observe - Check observe
    bool         Observe(CBufferFloat*market)
      {
       return(SignalStep(market,0));
      }
-//+------------------------------------------------------------------+
-//| Warmup - Check warmup                                            |
-//+------------------------------------------------------------------+
+
+   //--- Warmup - Check warmup
    bool         Warmup(CBufferFloat*market,const bool first=false)
      {
       return(SignalStep(market,1,first));
      }
-//+------------------------------------------------------------------+
-//| Control - Return the control                                     |
-//+------------------------------------------------------------------+
+
+   //--- Control - Return the control
    CBufferFloat *Control(void)
      {
       return(GetPointer(m_cControl));
      }
-//+------------------------------------------------------------------+
-//| Signal - Return the signal                                       |
-//+------------------------------------------------------------------+
+
+   //--- Signal - Return the signal
    CBufferFloat *Signal(void)
      {
       return(GetPointer(m_cSignal));
      }
-//+------------------------------------------------------------------+
-//| Context - Return the context                                     |
-//+------------------------------------------------------------------+
+
+   //--- Context - Return the context
    CBufferFloat *Context(void)
      {
       return(GetPointer(m_cContext));
      }
-//+------------------------------------------------------------------+
-//| StagedContext - Return the staged context                        |
-//+------------------------------------------------------------------+
+
+   //--- StagedContext - Return the staged context
    CBufferFloat *StagedContext(void)
      {
       return(GetPointer(m_cPreparedContext));
      }
-//+------------------------------------------------------------------+
-//| StagedSignal - Return the staged signal                          |
-//+------------------------------------------------------------------+
+
+   //--- StagedSignal - Return the staged signal
    CBufferFloat *StagedSignal(void)
      {
       return(GetPointer(m_cPreparedSignal));
      }
-//+------------------------------------------------------------------+
-//| Banks - Return the banks                                         |
-//+------------------------------------------------------------------+
+
+   //--- Banks - Return the banks
    CBufferFloat *Banks(void)
      {
       return(GetPointer(m_cBanks));
      }
-//+------------------------------------------------------------------+
-//| Rings - Return the rings                                         |
-//+------------------------------------------------------------------+
+
+   //--- Rings - Return the rings
    CBufferFloat *Rings(void)
      {
       return(GetPointer(m_cRings));
