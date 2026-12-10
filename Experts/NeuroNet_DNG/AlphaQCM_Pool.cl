@@ -529,7 +529,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
 // failing factor's status in stable bank order.
 __kernel void AQCMPoolScore(__global const float *cfg,__global const float *banks,
                             __global const float *values,__global float *scores,
-                            int start,int span,int mode)
+                            int start,int span,int mode,int recover_invalid)
   {
    int row=start+get_group_id(0),lane=get_local_id(0),lanes=get_local_size(0);
    __local float reduce[64];
@@ -544,29 +544,48 @@ __kernel void AQCMPoolScore(__global const float *cfg,__global const float *bank
         }
       return;
      }
-   float sum=0,bad=count;
+   float sum=0;
+   float bad=count;
+   float blocking=count;
    int stride=AGPoolStride(cfg);
    for(int j=lane;j<count;j+=lanes)
      {
       __global const float *x=values+(size_t)j*span*2+row;
       __global const float *r=bank+10+j*stride;
-      if(x[span]!=AG_OK)bad=fmin(bad,(float)j);
-      else sum+=r[12+t]*AGPoolAffine(x[0],r+5+t);
+      const float status=x[span];
+      if(status==AG_OK)
+         sum+=r[12+t]*AGPoolAffine(x[0],r+5+t);
+      else
+        {
+         bad=fmin(bad,(float)j);
+         if(recover_invalid&&status!=AG_INVALID)
+            blocking=fmin(blocking,(float)j);
+        }
      }
    int first=(int)AGPoolReduce(bad,reduce,2);
+   if(recover_invalid)
+     {
+      // An invalid factor may share a row with a failure that must still stop the run.
+      const int first_blocking=(int)AGPoolReduce(blocking,reduce,2);
+      if(first_blocking<count)
+         first=first_blocking;
+     }
    sum=AGPoolReduce(sum,reduce,0);
    if(lane==0)
      {
       scores[row]=sum;
-      scores[span+row]=first<count?values[((size_t)first*2+1)*span+row]:
-                       isfinite(sum)?AG_OK:AQ_POOL_NUMERIC_ERROR;
+      if(recover_invalid&&!isfinite(sum))
+         scores[span+row]=AQ_POOL_NUMERIC_ERROR;
+      else
+         scores[span+row]=first<count?values[((size_t)first*2+1)*span+row]:
+                          isfinite(sum)?AG_OK:AQ_POOL_NUMERIC_ERROR;
      }
   }
 
 __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
                               __global float *rings,__global float *control,
                               __global float *signal,__global float *context,
-                              __global float *scores,int start,int span,int mode,int begin,int end)
+                              __global float *scores,int start,int span,int mode,int begin,int end,int recover_invalid)
   {
    int lane=get_local_id(0),lanes=get_local_size(0);
    __local float reduce[64],shifted[64];
@@ -576,16 +595,24 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
      {
       if(lane==0)
         {
-         scores[2*span]=1;
+         scores[2*span]=start+1;
          control[0]=AG_SKIP;control[4]=0;control[6]=banks[0];control[7]=banks[AGPoolBankSize(cfg)];
           if(mode==3)
              control[5]=0;
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
       float bad=span;
+      float last_invalid=start-1;
 
       for(int i=start+lane;i<span;i+=lanes)
-         if(scores[span+i]!=AG_OK)bad=fmin(bad,(float)i);
+        {
+         const float status=scores[span+i];
+         if(recover_invalid&&status==AG_INVALID)
+            last_invalid=fmax(last_invalid,(float)i);
+         else
+            if(status!=AG_OK)
+               bad=fmin(bad,(float)i);
+        }
       int first=(int)AGPoolReduce(bad,reduce,2);
       if(first<span)
         {
@@ -596,6 +623,13 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
             if(mode==2)banks[3*AGPoolBankSize(cfg)+9]=0;
            }
          return;
+        }
+      if(recover_invalid)
+        {
+         // The ring and recurrent context require a contiguous suffix of closed bars.
+         const int suffix=(int)AGPoolReduce(last_invalid,reduce,1)+1;
+         if(lane==0)
+            scores[2*span]=suffix+1;
         }
        if(mode==3)
          {
@@ -609,9 +643,13 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
           barrier(CLK_GLOBAL_MEM_FENCE);
          }
      }
-   if(scores[2*span]!=1)return;
+   // Positive markers encode the first usable row plus one across slices.
+   const int marker=(int)scores[2*span];
+   if(marker<=0)
+      return;
 
-   for(int row=begin;row<end;row++)
+   const int first_usable=marker-1;
+   for(int row=max(begin,first_usable);row<end;row++)
      {
       float score=scores[row];
       if(mode!=1)
@@ -697,6 +735,9 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
       barrier(CLK_GLOBAL_MEM_FENCE);
       AGPoolCopyGroup(ring+11+nw,context,count+1);
      }
+
+   if(lane==0&&recover_invalid&&end==span&&first_usable>start&&control[4]!=1)
+      control[0]=AG_INVALID;
   }
 
 // The same evaluator can use a global stack when the device cannot hold

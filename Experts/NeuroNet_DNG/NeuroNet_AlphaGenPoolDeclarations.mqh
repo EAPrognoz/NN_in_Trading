@@ -67,7 +67,8 @@ public:
 
    //--- QCMWarmup - Warm up the QCM signal state
    bool QCMWarmup(CBufferFloat *market,const bool first=false){return(QCMSignalStep(market,1,first,0));}
-   bool QCMRewarmActive(CBufferFloat *market);
+   bool QCMRewarmActive(CBufferFloat *market,const bool recover_invalid);
+   bool QCMRewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens);
    bool QCMValidateWorkspace(const int candidates);
    bool QCMValidLoadedActive(void) const;
    int QCMStatus(void) const;
@@ -203,7 +204,8 @@ protected:
                  const int count,const bool packed);
    bool QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBufferFloat *values,
                    const int index,const int mode);
-   bool QCMSignalStep(CBufferFloat *market,const int mode,const bool first,const int count);
+   bool QCMSignalStep(CBufferFloat *market,const int mode,const bool first,const int count,
+                      const bool recover_invalid=false);
 #endif
   };
 

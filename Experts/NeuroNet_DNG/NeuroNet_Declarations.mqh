@@ -28052,6 +28052,15 @@ public:
       return(m_cPool.SetWarmupHistory(history,count));
      }
 
+   //--- PoolStatus - Return the raw Active pool status
+   int               PoolStatus(void){return((int)m_cPool.Control().At(AG_POOL_STATUS));}
+
+   //--- RewarmFailure - Read failure details from the Active pool
+   bool              RewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens)
+     {
+      return(m_cPool.QCMRewarmFailure(span,row,raw_status,factor,tokens));
+     }
+
 protected:
    bool     TradeWorkspace(void);
    bool     SearchWorkspace(const bool create);

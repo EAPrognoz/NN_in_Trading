@@ -2174,12 +2174,25 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          if(reset)
            {
-            rewarm_required=true;
-            if(!training&&!signal_seen)
+            const bool retry_invalid=!training&&qcm.PoolStatus()==AG_INVALID;
+            if(!training&&!signal_seen&&(!rewarm_required||!retry_invalid))
               {
-               Fault("NO_VALID_RESULT: checkpoint Active is unusable after causal rewarm");
-               ReturnFalse
+               int row=0;
+               int raw_status=0;
+               string factor;
+               string tokens;
+               const bool details=qcm.RewarmFailure(warmup_bars,row,raw_status,factor,tokens);
+               const MqlRates bar=bars[end-warmup_bars+row];
+               PrintFormat("AlphaQCM causal rewarm failure boundary=%s bar=%s factor_id=%s raw_status=%d tokens=%s tick_volume=%I64d readback=%s",
+                           TimeToString(boundary,TIME_DATE|TIME_MINUTES),TimeToString(bar.time,TIME_DATE|TIME_MINUTES),
+                           factor,raw_status,tokens,bar.tick_volume,details?"ok":"failed");
+               if(!retry_invalid)
+                 {
+                  Fault("NO_VALID_RESULT: checkpoint Active is unusable after causal rewarm");
+                  ReturnFalse
+                 }
               }
+            rewarm_required=true;
            }
          if(!simulated)
            {
@@ -2727,6 +2740,11 @@ bool CAlphaQCMApplication::FinishTestReport()
       return(true);
    if(training||failed)
      {
+      ReturnFalse
+     }
+   if(rewarm_required&&!signal_seen)
+     {
+      Fault("NO_VALID_RESULT: causal rewarm never produced a valid Active signal");
       ReturnFalse
      }
    MqlTick quote;

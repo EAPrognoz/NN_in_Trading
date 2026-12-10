@@ -390,7 +390,8 @@ bool CAlphaGenPool::QCMCommitCandidate(CBufferFloat *market,CBufferFloat *packed
 //+------------------------------------------------------------------+
 //| QCMSignalStep - Dispatch one pool signal step                    |
 //+------------------------------------------------------------------+
-bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool first,const int count)
+bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool first,const int count,
+                                 const bool recover_invalid)
   {
    m_iQCMStatus=AG_TECHNICAL;
    int span=count>0?count:m_iWindow;
@@ -487,6 +488,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
    setArgument(AQCMPoolScoreKernel,4,start)
    setArgument(AQCMPoolScoreKernel,5,span)
    setArgument(AQCMPoolScoreKernel,6,mode)
+   setArgument(AQCMPoolScoreKernel,7,(int)recover_invalid)
    if(!QCMRun(AQCMPoolScoreKernel,span-start))
      {
       ReturnFalse
@@ -504,6 +506,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
    setArgument(AQCMPoolAdvanceKernel,7,start)
    setArgument(AQCMPoolAdvanceKernel,8,span)
    setArgument(AQCMPoolAdvanceKernel,9,mode)
+   setArgument(AQCMPoolAdvanceKernel,12,(int)recover_invalid)
    for(int begin=start;begin<span;)
      {
       int end=begin+MathMin(32,span-begin);
@@ -539,20 +542,92 @@ bool CAlphaGenPool::QCMPrepareAppend(CBufferFloat *market,const bool first)
 //+------------------------------------------------------------------+
 //| QCMRewarmActive - Rebuild active signal state for a new stream   |
 //+------------------------------------------------------------------+
-bool CAlphaGenPool::QCMRewarmActive(CBufferFloat *market)
+bool CAlphaGenPool::QCMRewarmActive(CBufferFloat *market,const bool recover_invalid)
   {
    // A new stream may reuse a timestamp and a device market buffer.
    m_bQCMBaseline=false;m_iQCMBatch=0;m_uQCMWindow=0;
    if(m_iHistoryCount>0)
      {
-      if(!QCMSignalStep(GetPointer(m_cHistory),3,true,m_iHistoryCount))
+      if(!QCMSignalStep(GetPointer(m_cHistory),3,true,m_iHistoryCount,recover_invalid))
         {
          ReturnFalse
         }
       m_iHistoryCount=0;
       return(true);
      }
-   return(QCMSignalStep(market,3,true,0));
+   return(QCMSignalStep(market,3,true,0,recover_invalid));
+  }
+
+//+------------------------------------------------------------------+
+//| QCMRewarmFailure - Read the rejected Active row and factor      |
+//+------------------------------------------------------------------+
+bool CAlphaGenPool::QCMRewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens)
+  {
+   row=span-1;
+   raw_status=(int)m_cControl.At(AG_POOL_STATUS);
+   factor="n/a";
+   tokens="";
+
+//--- The score kernel writes row status only after the lookback.
+   const int start=m_iLookback;
+   const int rows=span-start;
+   float scores[];
+   if(!OpenCL||rows<=0||ArrayResize(scores,rows)!=rows||
+      !OpenCL.BufferRead(m_cQCMScores.GetIndex(),scores,(uint)((span+start)*sizeof(float)),0,rows))
+     {
+      ReturnFalse
+     }
+
+   int rejected=0;
+   while(rejected<rows&&scores[rejected]==AG_OK)
+      rejected++;
+   if(rejected==rows)
+      return(true);
+
+   row=start+rejected;
+   raw_status=(int)scores[rejected];
+   const int active=(int)m_cControl.At(AG_POOL_ACTIVE_COUNT);
+   if(active<=0||raw_status==-1)
+      return(true);
+
+//--- Match the score kernel's first failing factor in Active bank order.
+   const int values_count=2*span*active;
+   float values[];
+   if(active>=m_iCapacity||ArrayResize(values,values_count)!=values_count||
+      !OpenCL.BufferRead(m_cHistoryValues.GetIndex(),values,0,0,values_count))
+     {
+      ReturnFalse
+     }
+
+   for(int column=0;column<active;column++)
+     {
+      const int status=(int)values[(2*column+1)*span+row];
+      if(status==AG_OK)
+         continue;
+      if(status!=raw_status)
+        {
+         ReturnFalseEx("Active factor status differs from the rejected score")
+        }
+
+      const int stride=13+m_iTokens;
+      const uint offset=(uint)((m_iBankSize+10+column*stride)*sizeof(float));
+      float record[];
+      if(ArrayResize(record,5+m_iTokens)!=5+m_iTokens||
+         !OpenCL.BufferRead(m_cBanks.GetIndex(),record,offset,0,ArraySize(record)))
+        {
+         ReturnFalse
+        }
+
+      ulong identifier=0;
+      for(int i=0;i<4;i++)
+         identifier|=(ulong)record[1+i]<<(16*i);
+      factor=StringFormat("%I64u",identifier);
+      const int length=(int)record[0];
+      for(int i=0;i<length&&i<m_iTokens;i++)
+         tokens+=(i==0?"":",")+IntegerToString((int)record[5+i]);
+      break;
+     }
+   return(true);
   }
 
 #endif

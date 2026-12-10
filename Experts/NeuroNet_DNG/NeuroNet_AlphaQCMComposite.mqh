@@ -383,7 +383,7 @@ bool CNeuronAlphaQCMOCL::ObservePool(CNeuronBaseOCL *source,const int flags,cons
         {
          ReturnFalse
         }
-      if(!(first?m_cPool.QCMRewarmActive(market):m_cPool.QCMWarmup(market,false)))
+      if(!(first?m_cPool.QCMRewarmActive(market,m_loadMode==AQCM_INFER):m_cPool.QCMWarmup(market,false)))
          return(Broken(m_cPool.QCMStatus()));
      }
    else
