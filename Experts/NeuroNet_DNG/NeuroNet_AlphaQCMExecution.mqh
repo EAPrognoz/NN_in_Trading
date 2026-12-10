@@ -6,6 +6,9 @@
 #ifndef NEURONET_ALPHAQCM_EXECUTION_MQH
 #define NEURONET_ALPHAQCM_EXECUTION_MQH
 
+#include <Trade/AccountInfo.mqh>
+#include <Trade/SymbolInfo.mqh>
+
 // Market and financial execution adapted from AlphaGen/Trajectory.mqh.
 
 //+------------------------------------------------------------------+
@@ -20,35 +23,49 @@ void AlphaQCMInteger(float &data[],int offset,ulong value)
   }
 
 //+------------------------------------------------------------------+
-//| Init - validate the run and initialize the shared state.         |
+//| Init - Validate the run and initialize the shared state          |
 //+------------------------------------------------------------------+
 bool CAlphaQCMEnvironment::Init(bool simulated,double capital)
   {
    virtual_mode=simulated;
-   point=SymbolInfoDouble(_Symbol,SYMBOL_POINT);
-   tick=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);
-   lot_min=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);
-   lot_step=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_STEP);
-   lot_max=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MAX);
-   lot_limit=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_LIMIT);
-   stops=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_STOPS_LEVEL);
-   freeze=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_FREEZE_LEVEL);
-   trade_mode=SymbolInfoInteger(_Symbol,SYMBOL_TRADE_MODE);
+
+//--- Load the symbol properties through the standard library.
+   CSymbolInfo symbol;
+   if(!symbol.Name(_Symbol))
+     {
+      ReturnFalseEx("Could not load symbol properties for "+_Symbol)
+     }
+
+   point=symbol.Point();
+   tick=symbol.TickSize();
+   lot_min=symbol.LotsMin();
+   lot_step=symbol.LotsStep();
+   lot_max=symbol.LotsMax();
+   lot_limit=symbol.LotsLimit();
+   stops=symbol.StopsLevel();
+   freeze=symbol.FreezeLevel();
+   trade_mode=symbol.TradeMode();
+
+//--- Validate the symbol settings before converting tick values.
    if(point<=0||tick<=0||lot_min<=0||lot_step<=0||lot_max<lot_min||capital<=0||
       AG_VOLUME_CAP<lot_min||!MathIsValidNumber(point+tick+lot_min+lot_step+lot_max+capital))
      {
       ReturnFalse
      }
-   k_buy=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_VALUE_PROFIT)/tick;
-   k_sell=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_VALUE_LOSS)/tick;
+
+   k_buy=symbol.TickValueProfit()/tick;
+   k_sell=symbol.TickValueLoss()/tick;
    if(k_buy<=0||k_sell<=0||!MathIsValidNumber(k_buy+k_sell))
      {
       ReturnFalse
      }
+
+//--- Check the account before enabling synchronous execution.
    if(!simulated&&(PositionsTotal()!=0||OrdersTotal()!=0))
      {
       ReturnFalse
      }
+
    trade.SetAsyncMode(false);
    trade.SetTypeFillingBySymbol(_Symbol);
    Reset(capital);
@@ -106,22 +123,24 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
    else
      {
       //--- Read broker account totals before reconciling open positions.
-      balance=AccountInfoDouble(ACCOUNT_BALANCE);
-      equity=AccountInfoDouble(ACCOUNT_EQUITY);
-      margin=AccountInfoDouble(ACCOUNT_MARGIN);
+      CAccountInfo account;
+      balance=account.Balance();
+      equity=account.Equity();
+      margin=account.Margin();
       sl=tp=0;
 
-      bool all_protected=true;
+      CPositionInfo position;
+      bool          all_protected=true;
       for(int i=PositionsTotal()-1;i>=0;i--)
         {
-         if(PositionGetTicket(i)==0||PositionGetString(POSITION_SYMBOL)!=_Symbol)
+         if(!position.SelectByIndex(i)||position.Symbol()!=_Symbol)
            {
             ReturnFalse
            }
 
-         double q=PositionGetDouble(POSITION_VOLUME);
-         bool   buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;
-         double p=PositionGetDouble(POSITION_PROFIT);
+         double q=position.Volume();
+         bool   buy=position.PositionType()==POSITION_TYPE_BUY;
+         double p=position.Profit();
          volume+=buy?q:-q;
          if(buy)
            {
@@ -131,10 +150,10 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            {
             sell_profit+=p;
            }
-         age_weight+=MathAbs(p)*(double)(time-(datetime)PositionGetInteger(POSITION_TIME));
+         age_weight+=MathAbs(p)*(double)(time-position.Time());
 
-         sl=PositionGetDouble(POSITION_SL);
-         tp=PositionGetDouble(POSITION_TP);
+         sl=position.StopLoss();
+         tp=position.TakeProfit();
          if(sl<=0||tp<=0)
            {
             all_protected=false;
@@ -423,7 +442,9 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
      }
 
 //--- Close opposite exposure before checking incremental margin.
-   double reduction_left=MathMax(MathAbs(volume)-MathAbs(a.volume),0);
+   CAccountInfo  account;
+   CPositionInfo position;
+   double        reduction_left=MathMax(MathAbs(volume)-MathAbs(a.volume),0);
    for(int i=PositionsTotal()-1;i>=0;i--)
      {
       ulong ticket=PositionGetTicket(i);
@@ -431,8 +452,8 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
         {
          ReturnFalse
         }
-      bool   buy=PositionGetInteger(POSITION_TYPE)==POSITION_TYPE_BUY;
-      double q=PositionGetDouble(POSITION_VOLUME);
+      bool   buy=position.PositionType()==POSITION_TYPE_BUY;
+      double q=position.Volume();
       if(a.volume==0||(buy&&a.volume<0)||(!buy&&a.volume>0))
         {
          bool sent=trade.PositionClose(ticket);
@@ -453,7 +474,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
             //--- Netting reduction uses an opposite deal. Hedging closes by ticket.
             double reduction=MathMin(q,reduction_left);
             reduction_left-=reduction;
-            bool hedging=AccountInfoInteger(ACCOUNT_MARGIN_MODE)==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
+            bool hedging=account.MarginMode()==ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
             bool ok=hedging?(reduction>=q-AG_LOT_EPSILON?trade.PositionClose(ticket):trade.PositionClosePartial(ticket,reduction)):(buy?trade.Sell(reduction,_Symbol):trade.Buy(reduction,_Symbol));
             if(!ConfirmRequest(ok))
               {
@@ -503,7 +524,7 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
       bool  modified=trade.PositionModify(ticket,a.sl,a.tp);
       if(!ConfirmRequest(modified))
         {
-         if(PositionGetDouble(POSITION_SL)<=0||PositionGetDouble(POSITION_TP)<=0)
+         if(position.StopLoss()<=0||position.TakeProfit()<=0)
            {
             bool closed=trade.PositionClose(ticket);
             if(!ConfirmRequest(closed))
@@ -537,11 +558,11 @@ bool CAlphaQCMEnvironment::Execute(SAlphaQCMTarget &a,double bid,double ask,date
         {
          ReturnFalse
         }
-      if(m>AccountInfoDouble(ACCOUNT_MARGIN_FREE))
+      if(m>account.FreeMargin())
         {
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
          PrintFormat("AlphaQCM margin rejected volume=%.8f required=%.2f free=%.2f",
-                     delta,m,AccountInfoDouble(ACCOUNT_MARGIN_FREE));
+                     delta,m,account.FreeMargin());
 #endif
          a.invalid=true;
          SAlphaQCMTarget flat;
@@ -1216,44 +1237,44 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
      }
 
 //--- Reconcile broker deal history with the cash and exposure ledger.
-   int total=HistoryDealsTotal();
+   CDealInfo deal;
+   int       total=HistoryDealsTotal();
    for(int i=0;i<total;i++)
      {
-      ulong ticket=HistoryDealGetTicket(i);
-      if(ticket==0)
+      if(!deal.SelectByIndex(i))
         {
          money.pending=true;
 
          return(true);
         }
-      if(HistoryDealGetString(ticket,DEAL_SYMBOL)!=_Symbol)
+      if(deal.Symbol()!=_Symbol)
         {
          continue;
         }
+      ulong ticket=deal.Ticket();
       if(HistoryDealGetInteger(ticket,DEAL_REASON)==DEAL_REASON_SO)
         {
          money.stopout=true;
         }
 
-      double cash=HistoryDealGetDouble(ticket,DEAL_PROFIT)+HistoryDealGetDouble(ticket,
-                  DEAL_COMMISSION)+HistoryDealGetDouble(ticket,DEAL_SWAP)+HistoryDealGetDouble(ticket,DEAL_FEE);
+      double cash=deal.Profit()+deal.Commission()+deal.Swap()+HistoryDealGetDouble(ticket,DEAL_FEE);
       int found=-1;
       bool recorded=ledger_index.TryGetValue(ticket,found);
       if(recorded&&ledger[found].cash==cash)
          continue;
 
       double volume=0;
-      ENUM_DEAL_TYPE type=(ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket,DEAL_TYPE);
+      ENUM_DEAL_TYPE type=deal.DealType();
       if(type==DEAL_TYPE_BUY||type==DEAL_TYPE_SELL)
         {
-         volume=HistoryDealGetDouble(ticket,DEAL_VOLUME)*(type==DEAL_TYPE_BUY?1:-1);
+         volume=deal.Volume()*(type==DEAL_TYPE_BUY?1:-1);
         }
       if(!MathIsValidNumber(cash)||!MathIsValidNumber(volume))
         {
          ReturnFalse
         }
 
-      long at=HistoryDealGetInteger(ticket,DEAL_TIME_MSC);
+      long at=(long)deal.TimeMsc();
       if(recorded)
         {
          //--- Apply a correction to an existing deal and its owning interval.
@@ -1289,7 +1310,7 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
         {
          //--- Attribute the new deal to its request or current decision.
          ulong owner=0;
-         ulong order=(ulong)HistoryDealGetInteger(ticket,DEAL_ORDER);
+         ulong order=(ulong)deal.Order();
          for(int j=0;j<ArraySize(request_owners);j++)
            {
             if(request_owners[j].deal==ticket||(order!=0&&request_owners[j].order==order))
