@@ -27212,6 +27212,9 @@ protected:
    bool                            m_bCorrupted;
    bool                            m_bNextReady;
 public:
+#ifdef NN_ALPHAEVAL
+   CBufferFloat *PoolHistory(void) { return(m_cPool.History()); }
+#endif
    //--- SetPoolWarmupHistory - Set pool warmup history
    bool SetPoolWarmupHistory(const float&history[],const int count)
      {
@@ -27405,6 +27408,38 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*source)override;
   };
 #ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| CNeuronAlphaEvalNormOCL - Causal market and account input        |
+//+------------------------------------------------------------------+
+class CNeuronAlphaEvalNormOCL:public CNeuronBaseOCL
+  {
+protected:
+   CBufferFloat m_options;
+   CBufferFloat m_history;
+   int          m_market;
+   int          m_account;
+   int          m_head;
+   int          m_start;
+   int          m_train;
+   int          m_mode;
+   datetime     m_last;
+   datetime     m_snapshot;
+   bool         m_skip;
+
+public:
+   virtual int  Type(void) const override { return(defNeuronAlphaEvalNormOCL); }
+   virtual bool Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
+   virtual bool Save(const int handle) override;
+   virtual bool Load(const int handle) override;
+   bool         Stage(CBufferFloat *buffer,const MqlRates &bars[],int end,int count,bool training);
+   bool         Prepare(const float &metadata[],int phase,bool training,bool account);
+protected:
+   virtual bool calcInputGradients(CNeuronBaseOCL *source) override { return(true); }
+   virtual bool updateInputWeights(CNeuronBaseOCL *source) override { return(true); }
+   bool         Workspace(void);
+   bool         Normalize(CBufferFloat *source,CBufferFloat *output,int width,bool staging);
+   virtual bool feedForward(CNeuronBaseOCL *source) override;
+  };
 //+------------------------------------------------------------------+
 //| CNeuronAlphaEvalGenOCL - Versioned search profile                |
 //+------------------------------------------------------------------+

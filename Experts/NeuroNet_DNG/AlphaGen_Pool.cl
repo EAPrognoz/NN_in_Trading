@@ -557,9 +557,15 @@ inline int AGPoolFitCached(__global const float*market,__global const float*cfg,
       float p=market[3*w+i];
       float q=market[3*w+i+h];
 
+#ifdef AE_NORMALIZED
+      if(!isfinite(p)||!isfinite(q))
+         return(AG_TECHNICAL);
+      target[i]=q-p;
+#else
       if(!(p>0.0f)||!(q>0.0f)||!isfinite(p)||!isfinite(q))
          return(AG_TECHNICAL);
       target[i]=q/p-1.0f;
+#endif
       tv[i]=isfinite(target[i])?AG_OK:AG_TECHNICAL;
      }
    AGPoolStandardize(target,tv,offset,n,cfg,y,yst,0);
@@ -1222,9 +1228,15 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       float p=market[3*w+i];
       float q=market[3*w+i+h];
 
+#ifdef AE_NORMALIZED
+      if(!isfinite(p)||!isfinite(q))
+         invalid=1.0f;
+      target[i]=q-p;
+#else
       if(!(p>0.0f)||!(q>0.0f)||!isfinite(p)||!isfinite(q))
          invalid=1.0f;
       target[i]=q/p-1.0f;
+#endif
       tv[i]=isfinite(target[i])?AG_OK:AG_TECHNICAL;
      }
    invalid=AGPoolReduce(invalid,reduce,1);

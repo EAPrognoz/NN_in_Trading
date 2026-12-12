@@ -26,6 +26,25 @@ enum ENUM_AE_DEVICE
 input ENUM_AE_FRAMEWORK SearchFramework=AlphaQCM;
 input ENUM_AE_DEVICE    OpenCLDevice=AUTO;
 #define NN_OPENCL_DEVICE OpenCLDevice
+bool ae_account=false;
+//+------------------------------------------------------------------+
+//| AlphaEvalInsertNorm - Insert the full input window               |
+//+------------------------------------------------------------------+
+bool AlphaEvalInsertNorm(CArrayObj &description,const uint count)
+  {
+   CLayerDescription *norm=new CLayerDescription();
+   if(!norm||!description.Insert(norm,1))
+     {
+      DeleteObj(norm)
+      ReturnFalse
+     }
+   norm.type=defNeuronAlphaEvalNormOCL;
+   norm.count=count;
+   norm.batch=10000;
+   norm.activation=None;
+   norm.optimization=ADAM;
+   return(true);
+  }
 #include "../AlphaGen/Trajectory.mqh"
 
 //+------------------------------------------------------------------+

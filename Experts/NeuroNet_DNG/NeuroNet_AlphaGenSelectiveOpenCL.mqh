@@ -19,7 +19,11 @@ protected:
    //--- ProgramSource - Return the program source
    virtual string ProgramSource(void) const override
      {
+#ifdef NN_ALPHAEVAL
+      return("#define AE_NORMALIZED 1\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
+#else
       return(cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
+#endif
      }
   };
 //+------------------------------------------------------------------+
@@ -33,6 +37,9 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
      }
 
 //--- The composite owns the search and trading policies and the pool.
+   if(type==defNeuronAlphaEvalNormOCL)
+      return(Require(def_k_BatchFeedForward,"BatchFeedForward")&&
+             Require(def_k_AEWindowNorm,"AEWindowNorm")&&Require(def_k_AEWindowRead,"AEWindowRead"));
    if(type==defNeuronBaseOCL||type==defNeuronAlphaGenEvaluatorOCL||type==defNeuronLSTMOCL)
       return(true);
    if(type!=defNeuronAlphaGenOCL&&type!=defNeuronAlphaEvalGenOCL)

@@ -1164,6 +1164,9 @@ bool CAlphaQCMApplicationBase::Pack(MqlRates &bars[],int end,datetime boundary,b
       AlphaQCMInteger(context,AG_CTX_SIZE+i*AG_CONTEXT_METADATA,(ulong)bar.time);
       context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
      }
+#ifdef NN_ALPHAEVAL
+   ae_account=account;
+#endif
    float    a[];
    datetime account_time=simulated?boundary:(snapshot_msc>0?(datetime)(snapshot_msc/1000):TimeCurrent());
    if(account&&!money.Account(account_time,a))

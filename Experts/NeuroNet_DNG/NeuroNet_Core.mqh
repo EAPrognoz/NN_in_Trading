@@ -1241,6 +1241,17 @@ bool CLayer::CreateElement(int index)
            }
 #endif
 #ifdef NN_ALPHAEVAL
+         case defNeuronAlphaEvalNormOCL:
+           {
+            CNeuronAlphaEvalNormOCL *norm=new CNeuronAlphaEvalNormOCL();
+            if(!norm)
+              {
+               ReturnFalse
+              }
+            norm.AttachOpenCL(OpenCL);
+            m_data[index]=norm;
+            return(true);
+           }
          case defNeuronAlphaEvalGenOCL:
 #endif
          case defNeuronAlphaGenOCL:
@@ -7431,6 +7442,17 @@ bool CNet::Create(CArrayObj*Description)
               }
 #endif
 #ifdef NN_ALPHAEVAL
+            case defNeuronAlphaEvalNormOCL:
+              {
+               CNeuronAlphaEvalNormOCL *norm=new CNeuronAlphaEvalNormOCL();
+               if(!norm||!norm.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch)||!temp.Add(norm))
+                 {
+                  DeleteObj(norm)
+                  DeleteObj(temp)
+                  ReturnFalse
+                 }
+               break;
+              }
             case defNeuronAlphaEvalGenOCL:
 #endif
             case defNeuronAlphaGenOCL:
@@ -15062,6 +15084,9 @@ bool CNet::backPropOCL(CBufferFloat*targetVals,
       switch(temp.Type())
         {
 #ifdef NN_ALPHAQCM
+         case defNeuronAlphaEvalNormOCL:
+            result=true;
+            break;
          case defNeuronAlphaEvalQCMOCL:
          case defNeuronAlphaQCMOCL:
             result=temp.CanStartForward();
@@ -15796,8 +15821,10 @@ bool CNet::Load(string file_name,float&error,float&undefine,float&forecast,datet
    if(layers.Total()==num&&num==2)
      {
       CNeuronBaseOCL *output=Layer(1);
-
-      if(!!output&&output.Type()==defNeuronAlphaQCMOCL&&FileTell(handle)!=FileSize(handle))
+      if(!!output&&output.Type()==defNeuronAlphaEvalNormOCL)
+         output=Layer(2);
+      if(!!output&&(output.Type()==defNeuronAlphaQCMOCL||output.Type()==defNeuronAlphaEvalQCMOCL||
+         output.Type()==defNeuronAlphaEvalGenOCL)&&FileTell(handle)!=FileSize(handle))
         {
          layers.Clear();
          FileClose(handle);
@@ -21627,6 +21654,212 @@ CNeuronBatchNormOCL::~CNeuronBatchNormOCL(void)
       PrevLayer=NULL;
    DeleteObj(BatchOptions)
   }
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| Workspace - Manage causal input normalization                    |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Workspace(void)
+  {
+   m_last=0;
+   m_snapshot=0;
+   m_head=0;
+   m_market=1;
+   m_account=1;
+   m_skip=true;
+   if(Neurons()!=AE_CHANNELS*AE_WIDTH+AE_ACCOUNT||
+      !m_options.BufferInit(9*(AE_CHANNELS+AE_ACCOUNT),0.0f)||!m_options.BufferCreate(OpenCL)||
+      !m_history.BufferInit(4*AE_CHANNELS*AE_CAPACITY,0.0f)||!m_history.BufferCreate(OpenCL))
+     {
+      ReturnFalse
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Init - Manage causal input normalization                         |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch)
+  {
+   return(batch==10000&&CNeuronBaseOCL::Init(outputs,index,context,count,method,batch)&&Workspace());
+  }
+
+//+------------------------------------------------------------------+
+//| Save - Manage causal input normalization                         |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Save(const int handle)
+  {
+   if(!CNeuronBaseOCL::Save(handle)||!m_options.BufferRead())
+     {
+      ReturnFalse
+     }
+   dFileWriteUInt(handle,AE_PAYLOAD_VERSION)
+   PrintFormat("AlphaEval BN market=%d account=%d close mean=%g variance=%g",m_market,m_account,
+               m_options.At(27),m_options.At(28));
+   dFileWriteUInt(handle,m_market)
+   dFileWriteUInt(handle,m_account)
+   for(int i=0;i<m_options.Total();i++)
+     {
+      dFileWriteFloat(handle,m_options.At(i))
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Load - Manage causal input normalization                         |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Load(const int handle)
+  {
+   if(!CNeuronBaseOCL::Load(handle)||!Workspace()||
+      (OpenCL.IsCollectingSelectiveKernels()&&!OpenCL.RegisterSelectiveLayer(Type(),ADAM)))
+     {
+      ReturnFalse
+     }
+   uint version=0;
+   dFileReadUInt(handle,version)
+   uint market=0;
+   uint account=0;
+   dFileReadUInt(handle,market)
+   dFileReadUInt(handle,account)
+   m_market=(int)market;
+   m_account=(int)account;
+   if(version!=AE_PAYLOAD_VERSION||m_market<2||m_market>10001||m_account<1||m_account>10001)
+     {
+      ReturnFalseEx("Invalid AlphaEval normalization state")
+     }
+   for(int i=0;i<m_options.Total();i++)
+     {
+      float value=0;
+      dFileReadUFloat(handle,value)
+      if(!MathIsValidNumber(value)||(i%9==1&&value<0)||!m_options.Update(i,value))
+        {
+         ReturnFalse
+        }
+     }
+   return(m_options.BufferWrite());
+  }
+
+//+------------------------------------------------------------------+
+//| Prepare - Manage causal input normalization                      |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool training,bool account)
+  {
+   m_skip=phase==AG_BACKWARD||phase==AG_FLUSH;
+   if(m_skip)
+      return(true);
+   m_start=AE_WIDTH;
+   datetime latest=0;
+   for(int i=AE_WIDTH-1;i>=0;i--)
+     {
+      ulong stamp=0;
+      for(int j=0;j<4;j++)
+         stamp|=(ulong)metadata[AG_CTX_SIZE+5*i+j]<<(16*j);
+      if(i==AE_WIDTH-1)
+         latest=(datetime)stamp;
+      if((datetime)stamp<=m_last)
+         break;
+      m_start=i;
+     }
+   if(latest<=0)
+     {
+      ReturnFalseEx("Missing market observation ID")
+     }
+   if(latest<m_last)
+     {
+      m_start=0;
+      m_snapshot=0;
+     }
+   m_head=(m_head+AE_WIDTH-m_start)%AE_CAPACITY;
+   m_train=training?m_start:AE_WIDTH;
+   if((m_last==0||latest<m_last)&&m_market>1)
+      m_train=AE_WIDTH;
+   m_last=latest;
+   m_mode=account?(training&&latest!=m_snapshot?2:1):0;
+   if(m_mode==2)
+      m_snapshot=latest;
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| feedForward - Manage causal input normalization                  |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::feedForward(CNeuronBaseOCL *source)
+  {
+   if(m_skip)
+      return(true);
+   return(Normalize(source.getOutput(),Output,AE_WIDTH,false));
+  }
+
+//+------------------------------------------------------------------+
+//| Stage - Reuse canonical observations for pool rewarm             |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Stage(CBufferFloat *buffer,const MqlRates &bars[],int end,int count,bool training)
+  {
+   if(!buffer||end<count||count<AE_WIDTH||count>AE_CAPACITY||end>ArraySize(bars))
+     {
+      ReturnFalse
+     }
+   datetime latest=bars[end-1].time;
+   int added=0;
+   while(added<count&&bars[end-1-added].time>m_last)
+      added++;
+   if(latest<m_last)
+     {
+      added=count;
+      m_snapshot=0;
+     }
+   m_head=(m_head+added+AE_WIDTH+AE_CAPACITY-count)%AE_CAPACITY;
+   m_start=count-added;
+   m_train=training?m_start:count;
+   if((!m_last||latest<m_last)&&m_market>1)
+      m_train=count;
+   m_mode=0;
+   m_last=latest;
+   if(!Normalize(buffer,buffer,count,true))
+     {
+      ReturnFalse
+     }
+   m_head=(m_head+count-AE_WIDTH)%AE_CAPACITY;
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Normalize - Append observations and gather the window            |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *output,int width,bool staging)
+  {
+   uint offset[1]={0};
+   uint work[1]={AE_CHANNELS+AE_ACCOUNT};
+   if(staging)
+      work[0]=AE_CHANNELS;
+   int kernel=def_k_AEWindowNorm;
+   setBuffer(kernel,0,source.GetIndex())
+   setBuffer(kernel,1,m_options.GetIndex())
+   setBuffer(kernel,2,m_history.GetIndex())
+   setBuffer(kernel,3,output.GetIndex())
+   setArgument(kernel,4,(int)width)
+   setArgument(kernel,5,(int)AE_CHANNELS)
+   setArgument(kernel,6,m_start)
+   setArgument(kernel,7,m_head)
+   setArgument(kernel,8,(int)AE_CAPACITY)
+   setArgument(kernel,9,m_market)
+   setArgument(kernel,10,m_account)
+   setArgument(kernel,11,m_train)
+   setArgument(kernel,12,m_mode)
+   kernelExecute(kernel,offset,work)
+   kernel=def_k_AEWindowRead;
+   work[0]=AE_CHANNELS*width;
+   setBuffer(kernel,0,m_history.GetIndex())
+   setBuffer(kernel,1,output.GetIndex())
+   setArgument(kernel,2,(int)width)
+   setArgument(kernel,3,m_head)
+   setArgument(kernel,4,(int)AE_CAPACITY)
+   kernelExecute(kernel,offset,work)
+   m_market=MathMin(10001,m_market+width-m_train);
+   if(m_mode==2)
+      m_account=MathMin(10001,m_account+1);
+   return(true);
+  }
+#endif
 //+------------------------------------------------------------------+
 //| Init - Initializes the CNeuronBatchNormOCL layer and allocates...|
 //+------------------------------------------------------------------+

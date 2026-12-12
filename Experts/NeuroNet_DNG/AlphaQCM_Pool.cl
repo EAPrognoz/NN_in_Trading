@@ -322,8 +322,13 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       for(int i=lane;i<n;i+=lanes)
         {
          float a=market[3*w+offset+i],b=market[3*w+offset+i+h];
+#ifdef AE_NORMALIZED
+         raw[i]=b-a;
+         valid[i]=(isfinite(a)&&isfinite(b))?
+#else
          raw[i]=b/a-1;
-          valid[i]=(a>0&&b>0&&isfinite(a)&&isfinite(b))?
+         valid[i]=(a>0&&b>0&&isfinite(a)&&isfinite(b))?
+#endif
                    (isfinite(raw[i])?AG_OK:AQ_POOL_NUMERIC_ERROR):AG_TECHNICAL;
         }
       barrier(CLK_GLOBAL_MEM_FENCE);

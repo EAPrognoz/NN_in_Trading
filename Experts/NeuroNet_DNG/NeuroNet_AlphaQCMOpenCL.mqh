@@ -61,7 +61,11 @@ bool CAlphaQCMOpenCL::SelectSource(string &source) const
      }
    const string generator=(m_required[def_k_AQCMProfileGenerate]!=""?aqcm_program:
                            StringSubstr(aqcm_program,0,profile_start));
-   const string full="\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program+"\n"+
+   const string full=
+#ifdef NN_ALPHAEVAL
+      "#define AE_NORMALIZED 1\n"+
+#endif
+      "\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program+"\n"+
                       aqcm_replay_program+"\n"+aqcm_network_program+"\n"+aqcm_pool_program+"\n"+generator;
    const string marker="\n__kernel void ";
    int seen[];
@@ -260,6 +264,9 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       ReturnFalseEx("AlphaQCM selective runtime requires Adam layers and an active collection")
      }
 
+   if(type==defNeuronAlphaEvalNormOCL)
+      return(Require(def_k_BatchFeedForward,"BatchFeedForward")&&
+             Require(def_k_AEWindowNorm,"AEWindowNorm")&&Require(def_k_AEWindowRead,"AEWindowRead"));
    if(type==defNeuronBaseOCL||type==defNeuronAlphaGenEvaluatorOCL||type==defNeuronLSTMOCL)
       return(true);
 

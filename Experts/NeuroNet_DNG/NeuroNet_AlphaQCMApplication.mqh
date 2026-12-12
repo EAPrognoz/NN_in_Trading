@@ -1473,19 +1473,25 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
       out.window_out=AG_POOL_SIZE;
       out.step=AG_LOOKBACK;
       out.layers=AG_MAX_TOKENS;
+#ifdef NN_ALPHAEVAL
+      if(!AlphaEvalInsertNorm(description,in.count))
+        {
+         ReturnFalse
+        }
+#endif
       if(!model.Create(GetPointer(description)))
         {
          ReturnFalse
         }
      }
 
-   if(!model.Layer(0)||model.Layer(0).Type()!=defNeuronBaseOCL||!model.Layer(1)||CheckPointer(model.Layer(2))!=POINTER_INVALID||
-      model.Layer(1).Type()!=AE_QCM_TYPE||
-      model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
+   if(!model.Layer(0)||model.Layer(0).Type()!=defNeuronBaseOCL||!model.Layer(AE_OUTPUT_LAYER)||CheckPointer(model.Layer(AE_OUTPUT_LAYER+1))!=POINTER_INVALID||
+      model.Layer(AE_OUTPUT_LAYER).Type()!=AE_QCM_TYPE||
+      model.Layer(AE_OUTPUT_LAYER).Neurons()!=AG_OUTPUT_SIZE)
      {
       ReturnFalseEx("Incompatible AlphaQCM model geometry")
      }
-   qcm=(CNeuronAlphaQCMOCL*)model.Layer(1);
+   qcm=(CNeuronAlphaQCMOCL*)model.Layer(AE_OUTPUT_LAYER);
    // The donor's ledger calls AdjustReward only on these same trade rows.
    agent=qcm;
    if(!exists&&!qcm.Configure(AlphaQCMExpectedConfig,Seed))
@@ -1692,6 +1698,13 @@ bool CAlphaQCMApplication::Forward(int phase,int flags,datetime boundary)
       ReturnFalse
      }
    ulong start=GetMicrosecondCount();
+#ifdef NN_ALPHAEVAL
+   CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
+   if(!norm||!norm.Prepare(context,phase,training,ae_account))
+     {
+      ReturnFalse
+     }
+#endif
    if(!Context(phase,flags,boundary)||!raw.AssignArray(input_values)||!model.feedForward(GetPointer(raw),1,false,GetPointer(service)))
      {
       recoverable_fault=simulated&&qcm.CanRecover();
@@ -1938,7 +1951,12 @@ bool CAlphaQCMApplication::StageHistory(MqlRates &bars[],int end,bool &valid)
       history_values[4*warmup_bars+i]=(float)bar.tick_volume;
      }
    valid=true;
+#ifdef NN_ALPHAEVAL
+   CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
+   return(qcm.SetPoolWarmupHistory(history_values,warmup_bars)&&norm.Stage(qcm.PoolHistory(),bars,end,warmup_bars,training));
+#else
    return(qcm.SetPoolWarmupHistory(history_values,warmup_bars));
+#endif
   }
 
 //+------------------------------------------------------------------+
@@ -2662,8 +2680,8 @@ bool CAlphaQCMApplication::SavePhase(int phase)
       AlphaQCMLoadMode=previous;
       if(!valid||!verify.Layer(0)||verify.Layer(0).Type()!=defNeuronBaseOCL||
          verify.Layer(0).Neurons()!=AG_CHANNELS*window+AG_ACCOUNT_SIZE||
-         !verify.Layer(1)||CheckPointer(verify.Layer(2))!=POINTER_INVALID||verify.Layer(1).Type()!=AE_QCM_TYPE||
-         verify.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
+         !verify.Layer(AE_OUTPUT_LAYER)||CheckPointer(verify.Layer(AE_OUTPUT_LAYER+1))!=POINTER_INVALID||verify.Layer(AE_OUTPUT_LAYER).Type()!=AE_QCM_TYPE||
+         verify.Layer(AE_OUTPUT_LAYER).Neurons()!=AG_OUTPUT_SIZE)
         {
          ReturnFalse
         }

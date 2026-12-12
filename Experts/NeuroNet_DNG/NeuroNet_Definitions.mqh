@@ -8,6 +8,11 @@
 #ifndef NEURONET_DEFINITIONS_MQH
 #define NEURONET_DEFINITIONS_MQH
 #define NN_SEARCH_AUTO (-10001)
+#ifdef NN_ALPHAEVAL
+#define AE_OUTPUT_LAYER 2
+#else
+#define AE_OUTPUT_LAYER 1
+#endif
 #define NEURONET_OPENCL_CHECKED_API
 //--- \file
 //--- \brief NeuroNet.mqh

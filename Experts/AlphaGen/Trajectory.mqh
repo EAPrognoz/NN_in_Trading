@@ -1530,16 +1530,22 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
       out.layers=AG_MAX_TOKENS;
       description.Add(in);
       description.Add(out);
+#ifdef NN_ALPHAEVAL
+      if(!AlphaEvalInsertNorm(description,in.count))
+        {
+         ReturnFalse
+        }
+#endif
       if(!model.Create(GetPointer(description)))
         {
          ReturnFalse
         }
      }
-   if(!model.Layer(0)||!model.Layer(1)||model.Layer(1).Type()!=AE_GEN_TYPE||model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
+   if(!model.Layer(0)||!model.Layer(AE_OUTPUT_LAYER)||model.Layer(AE_OUTPUT_LAYER).Type()!=AE_GEN_TYPE||model.Layer(AE_OUTPUT_LAYER).Neurons()!=AG_OUTPUT_SIZE)
      {
       ReturnFalse
      }
-   agent=(CNeuronAlphaGenOCL*)model.Layer(1);
+   agent=(CNeuronAlphaGenOCL*)model.Layer(AE_OUTPUT_LAYER);
    if(!exists)
      {
       float config[];
@@ -1722,6 +1728,13 @@ bool CAlphaGenApplication::Forward(int phase,int flags,datetime boundary)
       ReturnFalse
      }
    ulong start=GetMicrosecondCount();
+#ifdef NN_ALPHAEVAL
+   CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
+   if(!norm||!norm.Prepare(context,phase,training,ae_account))
+     {
+      ReturnFalse
+     }
+#endif
    if(!Context(phase,flags,boundary)||!raw.AssignArray(input_values)||!model.feedForward(GetPointer(raw),1,false,GetPointer(service)))
      {
       Fault("native forward failed");
@@ -1820,6 +1833,9 @@ bool CAlphaGenApplication::Pack(MqlRates &bars[],int end,datetime boundary,bool 
       AlphaGenInteger(context,AG_CTX_SIZE+i*AG_CONTEXT_METADATA,(ulong)bar.time);
       context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
      }
+#ifdef NN_ALPHAEVAL
+   ae_account=account;
+#endif
    float    a[];
    datetime account_time=simulated?boundary:(snapshot_msc>0?(datetime)(snapshot_msc/1000):TimeCurrent());
    if(account&&!money.Account(account_time,a))
@@ -1953,6 +1969,9 @@ bool CAlphaGenApplication::AdvancePoolWarmup()
      }
    int flags=AG_FLAG_WARMUP|AG_FLAG_RESET_WORK|AG_FLAG_END;
    if(!agent.SetPoolWarmupHistory(warmup_history,warmup_bars)||
+#ifdef NN_ALPHAEVAL
+      !((CNeuronAlphaEvalNormOCL*)model.Layer(1)).Stage(agent.PoolHistory(),pool_warmup_rates,end,warmup_bars,training)||
+#endif
       !Pack(pool_warmup_rates,end,pool_warmup_boundary,false)||
       !Forward(AG_PREPARE,flags,pool_warmup_boundary))
      {
@@ -2321,8 +2340,8 @@ bool CAlphaGenApplication::SavePhase(int phase)
         }
       float    a=0,b=0,c=0;
       datetime t=0;
-      return(verify.Load(temp,a,b,c,t,true)&&CheckPointer(verify.Layer(1))!=POINTER_INVALID&&
-             verify.Layer(1).Type()==AE_GEN_TYPE);
+      return(verify.Load(temp,a,b,c,t,true)&&CheckPointer(verify.Layer(AE_OUTPUT_LAYER))!=POINTER_INVALID&&
+             verify.Layer(AE_OUTPUT_LAYER).Type()==AE_GEN_TYPE);
      }
    if(phase!=2)
      {

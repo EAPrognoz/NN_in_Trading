@@ -1895,18 +1895,10 @@ __kernel void Dropout(__global const float*inputs, ///<[in] Input matrix
 /// @param[in] activation Activation type
 //+------------------------------------------------------------------+
 //+------------------------------------------------------------------+
-//| BatchFeedForward - Implement BatchFeedForward                    |
+//| BatchObservation - Shared accumulated normalization              |
 //+------------------------------------------------------------------+
-__kernel void BatchFeedForward(__global float*inputs,__global float*options,
-                               __global float *output,int batch,
-                               int            optimization,int activation,int training)
+inline float BatchObservation(float inp,__global float *options,int shift,int batch,int training)
   {
-   int n=get_global_id(0);
-   int shift=n*(optimization==0?7:9);
-
-//---
-   float inp=IsNaNOrInf(inputs[n],0);
-
    if(training==0)
      {
       const float mean=IsNaNOrInf(options[shift],0);
@@ -1920,12 +1912,9 @@ __kernel void BatchFeedForward(__global float*inputs,__global float*options,
          gamma=1;
       const float betta=IsNaNOrInf(options[shift+4],0);
       const float nx=(inp-mean)/sqrt(variance);
-      output[n]=fActivation(gamma*nx+betta,activation);
-      return;
+      return(gamma*nx+betta);
      }
 
-   if(batch<=1)
-      return;
 
    float mean=(IsNaNOrInf(options[shift],0)*max((float)batch-1.0f,0.0f)+inp)/max((float)batch,1.0f);
    float delt=inp-mean;
@@ -1949,7 +1938,75 @@ __kernel void BatchFeedForward(__global float*inputs,__global float*options,
    options[shift]=mean;
    options[shift+1]=variance;
    options[shift+2]=nx;
-   output[n]=fActivation(gamma*nx+betta,activation);
+   return(gamma*nx+betta);
+  }
+//+------------------------------------------------------------------+
+//| AEWindowNorm - Append each market and account observation once   |
+//+------------------------------------------------------------------+
+__kernel void AEWindowNorm(__global float *input,__global float *options,
+                           __global float *history,__global float *output,
+                           int width,int channels,int start,int head,int capacity,
+                           int market_count,int account_count,int train_from,int account_mode)
+  {
+   int channel=get_global_id(0);
+   int shift=9*channel;
+   int account=channel>=channels;
+   int first=account?0:start;
+   int end=account?1:width;
+   int count=account?account_count:market_count;
+   for(int i=first;i<end;i++)
+     {
+      int pos=account?channels*width+channel-channels:channel*width+i;
+      int update=account?account_mode==2:i>=train_from;
+      float x=input[pos];
+      float value=0.0f;
+      if(count==1&&update)
+        {
+         options[shift]=x;
+         options[shift+1]=1.0f;
+         options[shift+3]=1.0f;
+        }
+      else if(count>1&&(!account||account_mode))
+         value=BatchObservation(x,options,shift,min(count,10000),update);
+      if(update)
+         count=min(count,10000)+1;
+      if(account)
+         output[pos]=value;
+      else
+        {
+         int slot=channel*capacity+(head+i)%capacity;
+         history[slot]=value;
+         history[3*channels*capacity+slot]=x;
+         history[channels*capacity+slot]=options[shift];
+         history[2*channels*capacity+slot]=options[shift+1];
+        }
+     }
+  }
+//+------------------------------------------------------------------+
+//| AEWindowRead - Gather the chronological market window            |
+//+------------------------------------------------------------------+
+__kernel void AEWindowRead(__global float *history,__global float *output,
+                           int width,int head,int capacity)
+  {
+   int i=get_global_id(0);
+   output[i]=history[(i/width)*capacity+(head+i%width)%capacity];
+  }
+//+------------------------------------------------------------------+
+//| BatchFeedForward - Implement BatchFeedForward                    |
+//+------------------------------------------------------------------+
+__kernel void BatchFeedForward(__global float*inputs,__global float*options,
+                               __global float *output,int batch,
+                               int            optimization,int activation,int training)
+  {
+   int n=get_global_id(0);
+   int shift=n*(optimization==0?7:9);
+
+//---
+   float inp=IsNaNOrInf(inputs[n],0);
+
+   if(training!=0&&batch<=1)
+      return;
+   output[n]=fActivation(BatchObservation(inp,options,shift,batch,training),activation);
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_gr

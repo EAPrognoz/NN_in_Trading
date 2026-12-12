@@ -56,6 +56,9 @@ protected:
 #endif
 
 public:
+#ifdef NN_ALPHAEVAL
+   CBufferFloat *History(void) { return(GetPointer(m_cHistory)); }
+#endif
 #ifdef NN_ALPHAQCM
    bool QCMRefresh(CBufferFloat *market,const bool pin=false,const ulong window=0);
    bool QCMEvaluateBatch(CBufferFloat *market,CBufferFloat *packed,const int count);
