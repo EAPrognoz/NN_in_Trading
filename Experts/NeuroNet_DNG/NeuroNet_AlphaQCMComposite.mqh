@@ -690,6 +690,10 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
    for(int row=0;row<count;row++)
      {
       ulong before=m_preparedRevision;
+#ifdef NN_ALPHAEVAL
+      if(!m_cPool.Snapshot())
+         return(Broken(AQCM_OPENCL_ERROR));
+#endif
       if(!m_cPool.QCMCommitCandidate(market,packed,count,row))
          return(Broken(m_cPool.QCMStatus()));
       int outcome=(int)m_cPool.Control().At(AG_POOL_STATUS);
@@ -708,6 +712,9 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
          if(!OpenCL.BufferRead(packed.GetIndex(),size,(uint)(row*stride*sizeof(float)),0,1)||
             !MathIsValidNumber(size[0])||size[0]!=(float)(int)size[0]||
             !Slice(m_cPool.Control(),AG_POOL_REWARD,GetPointer(m_reward),0,1)||
+#ifdef NN_ALPHAEVAL
+            !m_cPool.Reward(market,GetPointer(m_reward),0)||
+#endif
             !m_replay.PublishEpisode(packed.GetIndex(),row,(int)size[0],m_reward.GetIndex(),0,first+(ulong)row,
                                      boundary,before,m_preparedRevision,m_activeGeneration))
             return(Broken(AQCM_UPDATE_INCONSISTENT));
@@ -932,6 +939,27 @@ bool CNeuronAlphaQCMOCL::NetworkLoad(CNet *net,const int handle,const bool resto
 
 #ifdef NN_ALPHAEVAL
 //+------------------------------------------------------------------+
+//| Search - Admit new windows before native search                  |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalQCMOCL::Search(CBufferFloat *market,const ulong boundary,const bool defer_publication)
+  {
+   if(!m_bSearchBudgetPending&&boundary!=m_uBoundary&&m_iPendingTrade<0&&!HasTraining()&&!m_bPoolWarmup&&!HasSearchDebt())
+     {
+      bool ready=false;
+      if(!m_cPool.Admit(market,m_cService,ready))
+        {
+         ReturnFalse
+        }
+      if(!ready)
+        {
+         m_iStatus=AG_OK;
+         return(true);
+        }
+     }
+   return(CNeuronAlphaQCMOCL::Search(market,boundary,defer_publication));
+  }
+
+//+------------------------------------------------------------------+
 //| Save - Write search profile after the native state               |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaEvalQCMOCL::Save(const int handle)
@@ -941,6 +969,9 @@ bool CNeuronAlphaEvalQCMOCL::Save(const int handle)
       ReturnFalse
      }
    dFileWriteUInt(handle,AE_PAYLOAD_VERSION)
+   dFileWriteUInt(handle,RewardMode)
+   dFileWriteUInt(handle,(uint)NoiseSeed)
+   dFileWriteUInt(handle,(uint)(NoiseSeed>>32))
    return(true);
   }
 //+------------------------------------------------------------------+
@@ -954,7 +985,13 @@ bool CNeuronAlphaEvalQCMOCL::Load(const int handle)
      }
    uint version=0;
    dFileReadUInt(handle,version)
-   if(version!=AE_PAYLOAD_VERSION)
+   uint mode=0;
+   uint low=0;
+   uint high=0;
+   dFileReadUInt(handle,mode)
+   dFileReadUInt(handle,low)
+   dFileReadUInt(handle,high)
+   if(version!=AE_PAYLOAD_VERSION||mode!=(uint)RewardMode||(((ulong)high<<32)|low)!=NoiseSeed)
      {
       ReturnFalseEx("Incompatible AlphaEval payload")
      }

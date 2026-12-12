@@ -60,6 +60,20 @@ CAlphaGenApplication *Gen=NULL;
 //+------------------------------------------------------------------+
 bool StartModel(const bool train,const bool offline)
   {
+   uchar bytes[];
+   int version=StringToCharArray("AE_GPU_NOISE_1",bytes,0,WHOLE_ARRAY,CP_UTF8)-1;
+   AEKey=14695981039346656037;
+   for(int field=0;field<4;field++)
+     {
+      if(field==2)
+         version=StringToCharArray(_Symbol,bytes,0,WHOLE_ARRAY,CP_UTF8)-1;
+      ulong value=field==1?NoiseSeed:(field==3?(ulong)(TimeFrame==PERIOD_CURRENT?_Period:TimeFrame):(ulong)version);
+      for(int j=0;j<(field%2!=0?8:4);j++)
+         AEKey=(AEKey^((value>>(8*j))&255))*1099511628211;
+      if(field%2==0)
+         for(int j=0;j<version;j++)
+            AEKey=(AEKey^bytes[j])*1099511628211;
+     }
    ModelFile=Checkpoint==""?"AlphaEval\\\\"+EnumToString(SearchFramework)+".nn":Checkpoint;
    if(SearchFramework==AlphaQCM)
      {

@@ -48,6 +48,18 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
      }
 
 //--- Register the composite's OpenCL kernels.
+#ifdef NN_ALPHAEVAL
+   if(!Require(def_k_AEColumns,"AEColumns")||
+      !Require(def_k_AEGram,"AEGram")||
+      !Require(def_k_AEFit,"AEFit")||
+      !Require(def_k_AEShift,"AEShift")||
+      !Require(def_k_AEStability,"AEStability")||
+      !Require(def_k_AEReward,"AEReward")||
+      !Require(def_k_AEAdmit,"AEAdmit"))
+     {
+      ReturnFalse
+     }
+#endif
    if(!Require(def_k_AGContextMetadata,"AGContextMetadata")||
       !Require(def_k_AGCopySlice,"AGCopySlice")||
       !Require(def_k_AGDenseGradient,"AGDenseGradient")||

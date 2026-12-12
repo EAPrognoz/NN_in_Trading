@@ -756,6 +756,12 @@ bool CNeuronAlphaGenOCL::SearchStep(CNeuronBaseOCL*source,const ulong boundary)
       return(true);
      }
 
+#ifdef NN_ALPHAEVAL
+   if(!m_cPool.Snapshot())
+     {
+      ReturnFalse
+     }
+#endif
    if(!m_cPool.Candidate(GetPointer(m_cSearchMarket),GetPointer(m_cFormula),m_iPrefixLength)||!PoolControl())
      {
       ReturnFalse
@@ -767,6 +773,9 @@ bool CNeuronAlphaGenOCL::SearchStep(CNeuronBaseOCL*source,const ulong boundary)
    if(m_cPool.Control().At(AG_POOL_REWARD_READY)==1)
      {
       if(!Scalar(GetPointer(m_cTokenGAE),row*AG_GAE_FIELDS+AG_GAE_REWARD,m_cPool.Control().At(AG_POOL_REWARD))||
+#ifdef NN_ALPHAEVAL
+         !m_cPool.Reward(GetPointer(m_cSearchMarket),GetPointer(m_cTokenGAE),row*AG_GAE_FIELDS+AG_GAE_REWARD)||
+#endif
          !Scalar(GetPointer(m_cTokenGAE),row*AG_GAE_FIELDS+AG_GAE_BOOTSTRAP,0)||
          !Scalar(GetPointer(m_cTokenGAE),row*AG_GAE_FIELDS+AG_GAE_CONTINUE,0)||
          !Scalar(GetPointer(m_cTokenGAE),row*AG_GAE_FIELDS+AG_GAE_NEXT,0))
@@ -1508,6 +1517,27 @@ double CNeuronAlphaGenOCL::FinancialUniform(void)
   }
 #ifdef NN_ALPHAEVAL
 //+------------------------------------------------------------------+
+//| Search - Admit new windows before native search                  |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalGenOCL::SearchStep(CNeuronBaseOCL *source,const ulong boundary)
+  {
+   if(!m_bSearchBudgetPending&&boundary!=m_uBoundary&&m_iPendingTrade<0&&!HasTraining()&&!m_bPoolWarmup&&m_iPrefixLength==0)
+     {
+      bool ready=false;
+      if(!m_cPool.Admit(source.getOutput(),m_cService,ready))
+        {
+         ReturnFalse
+        }
+      if(!ready)
+        {
+         m_iStatus=AG_OK;
+         return(true);
+        }
+     }
+   return(CNeuronAlphaGenOCL::SearchStep(source,boundary));
+  }
+
+//+------------------------------------------------------------------+
 //| Save - Write search profile after the native state               |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaEvalGenOCL::Save(const int handle)
@@ -1517,6 +1547,9 @@ bool CNeuronAlphaEvalGenOCL::Save(const int handle)
       ReturnFalse
      }
    dFileWriteUInt(handle,AE_PAYLOAD_VERSION)
+   dFileWriteUInt(handle,RewardMode)
+   dFileWriteUInt(handle,(uint)NoiseSeed)
+   dFileWriteUInt(handle,(uint)(NoiseSeed>>32))
    return(true);
   }
 //+------------------------------------------------------------------+
@@ -1530,7 +1563,13 @@ bool CNeuronAlphaEvalGenOCL::Load(const int handle)
      }
    uint version=0;
    dFileReadUInt(handle,version)
-   if(version!=AE_PAYLOAD_VERSION)
+   uint mode=0;
+   uint low=0;
+   uint high=0;
+   dFileReadUInt(handle,mode)
+   dFileReadUInt(handle,low)
+   dFileReadUInt(handle,high)
+   if(version!=AE_PAYLOAD_VERSION||mode!=(uint)RewardMode||(((ulong)high<<32)|low)!=NoiseSeed)
      {
       ReturnFalseEx("Incompatible AlphaEval payload")
      }

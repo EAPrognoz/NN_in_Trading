@@ -8,6 +8,183 @@
 //+------------------------------------------------------------------+
 //| Configure - Allocate geometry from the single application...     |
 //+------------------------------------------------------------------+
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| Admit - Validate the causal target and prepare SHIFT             |
+//+------------------------------------------------------------------+
+bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready)
+  {
+   ready=false;
+   if(!market||!service||!AEHistory||m_iWindow!=AE_WIDTH||m_iCapacity!=AE_K+1||m_iLookback>134)
+     {
+      ReturnFalseEx("Unsupported AlphaEval geometry")
+     }
+   if(m_score.Total()==0)
+     {
+      if(!Allocate(m_score,20)||!Allocate(m_before,m_iBankSize)||
+         !Allocate(m_scratch,(2*AE_K+17)*2*AE_WIDTH*(m_iTokens+1))||
+         !Allocate(m_columns,(2*AE_K+1)*AE_WIDTH)||!Allocate(m_flags,3*AE_K+1)||
+         !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,2*AE_K*256)||
+         !Allocate(m_noise,16*AE_CHANNELS*AE_WIDTH))
+        {
+         ReturnFalseEx("RESOURCE_UNSUPPORTED: AlphaEval workspace")
+        }
+     }
+   uint offset[]={0};
+   uint global[]={256};
+   uint local[]={64};
+   int kernel=def_k_AEAdmit;
+   setBuffer(kernel,0,market.GetIndex())
+   setBuffer(kernel,1,m_score.GetIndex())
+   kernelExecuteLoc(kernel,offset,global,local)
+   float status[4];
+   if(!OpenCL.BufferRead(m_score.GetIndex(),status,0,0,4))
+     {
+      ReturnFalse
+     }
+   for(int i=0;i<4;i++)
+     {
+      if(status[i]<0)
+        {
+         ReturnFalseEx("Non-finite normalized target")
+        }
+      if(!status[i])
+         return(true);
+     }
+   if(RewardMode==D_S||RewardMode==D_full)
+     {
+      kernel=def_k_AEShift;
+      uint origin[]={0,0};
+      uint shape[]={AE_WIDTH,16};
+      setBuffer(kernel,0,AEHistory.GetIndex())
+      setBuffer(kernel,1,service.GetIndex())
+      setBuffer(kernel,2,m_noise.GetIndex())
+      setArgument(kernel,3,AEHead)
+      setArgument(kernel,4,AEKey)
+      setArgument(kernel,5,(float)(5*_Point))
+      kernelExecute(kernel,origin,shape)
+     }
+   ready=true;
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Snapshot - Pin the pre-commit Prepared bank                      |
+//+------------------------------------------------------------------+
+bool CAlphaGenPool::Snapshot(void)
+  {
+   if(RewardMode==A0)
+      return(true);
+   if(m_before.Total()!=m_iBankSize)
+     {
+      ReturnFalseEx("Missing admitted AlphaEval window")
+     }
+   float count[1];
+   if(!OpenCL.BufferRead(m_cBanks.GetIndex(),count,0,0,1)||count[0]<0||count[0]>AE_K||count[0]!=(int)count[0])
+     {
+      ReturnFalse
+     }
+   m_before_count=(int)count[0];
+   int kernel=def_k_AGCopySlice;
+   uint offset[]={0};
+   uint global[]={(uint)m_iBankSize};
+   setBuffer(kernel,def_ag_AGCopySlice_source,m_cBanks.GetIndex())
+   setArgument(kernel,def_ag_AGCopySlice_source_offset,(int)0)
+   setBuffer(kernel,def_ag_AGCopySlice_destination,m_before.GetIndex())
+   setArgument(kernel,def_ag_AGCopySlice_destination_offset,(int)0)
+   setArgument(kernel,def_ag_AGCopySlice_count,m_iBankSize)
+   kernelExecute(kernel,offset,global)
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| Reward - Score the committed composition on device               |
+//+------------------------------------------------------------------+
+bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
+  {
+   if(RewardMode==A0||m_cControl.At(AG_POOL_STATUS)==AG_INVALID)
+      return(true);
+   if(!sink||address<0||address>=sink.Total()||m_cControl.At(AG_POOL_STATUS)!=AG_OK||
+      m_cControl.At(AG_POOL_REWARD_READY)!=1)
+     {
+      ReturnFalseEx("Unconfirmed AlphaEval terminal sink")
+     }
+   float count[1];
+   if(!OpenCL.BufferRead(m_cBanks.GetIndex(),count,0,0,1)||count[0]<0||count[0]>AE_K||count[0]!=(int)count[0])
+     {
+      ReturnFalse
+     }
+   int k0=m_before_count;
+   int k1=(int)count[0];
+   uint offset[]={0};
+   uint global[]={(uint)(64*(k0+k1+1))};
+   uint local[]={64};
+   int kernel=def_k_AEColumns;
+   setBuffer(kernel,0,market.GetIndex())
+   setBuffer(kernel,1,m_cConfig.GetIndex())
+   setBuffer(kernel,2,m_before.GetIndex())
+   setBuffer(kernel,3,m_cBanks.GetIndex())
+   setBuffer(kernel,4,m_scratch.GetIndex())
+   setBuffer(kernel,5,m_columns.GetIndex())
+   setBuffer(kernel,6,m_flags.GetIndex())
+   kernelExecuteLoc(kernel,offset,global,local)
+   if(k0+k1>0)
+     {
+      kernel=def_k_AEGram;
+      global[0]=64*(k0*(k0+1)+k1*(k1+1));
+      setBuffer(kernel,0,m_columns.GetIndex())
+      setBuffer(kernel,1,m_gram.GetIndex())
+      setArgument(kernel,2,k0)
+      setArgument(kernel,3,k1)
+      kernelExecuteLoc(kernel,offset,global,local)
+     }
+   kernel=def_k_AEFit;
+   global[0]=192;
+   setBuffer(kernel,0,m_columns.GetIndex())
+   setBuffer(kernel,1,m_flags.GetIndex())
+   setBuffer(kernel,2,m_gram.GetIndex())
+   setBuffer(kernel,3,m_solve.GetIndex())
+   setBuffer(kernel,4,m_score.GetIndex())
+   setArgument(kernel,5,k0)
+   setArgument(kernel,6,k1)
+   setArgument(kernel,7,(int)RewardMode)
+   kernelExecuteLoc(kernel,offset,global,local)
+   if(RewardMode==D_S||RewardMode==D_full)
+     {
+      kernel=def_k_AEStability;
+      global[0]=1024;
+      setBuffer(kernel,0,m_noise.GetIndex())
+      setBuffer(kernel,1,m_cConfig.GetIndex())
+      setBuffer(kernel,2,m_cBanks.GetIndex())
+      setBuffer(kernel,3,m_scratch.GetIndex())
+      setBuffer(kernel,4,m_flags.GetIndex())
+      setBuffer(kernel,5,m_score.GetIndex())
+      setArgument(kernel,6,k0)
+      setArgument(kernel,7,k1)
+      kernelExecuteLoc(kernel,offset,global,local)
+     }
+   kernel=def_k_AEReward;
+   global[0]=64;
+   setBuffer(kernel,0,m_columns.GetIndex())
+   setBuffer(kernel,1,m_flags.GetIndex())
+   setBuffer(kernel,2,m_solve.GetIndex())
+   setBuffer(kernel,3,m_score.GetIndex())
+   setBuffer(kernel,4,sink.GetIndex())
+   setArgument(kernel,5,address)
+   setArgument(kernel,6,k1)
+   setArgument(kernel,7,(int)RewardMode)
+   kernelExecuteLoc(kernel,offset,global,local)
+   float valid[1];
+   if(!OpenCL.BufferRead(m_score.GetIndex(),valid,19*sizeof(float),0,1)||valid[0]!=1)
+     {
+      ReturnFalseEx(StringFormat("AlphaEval numerical failure P0=%d P1=%d",k0,k1))
+     }
+   return(true);
+  }
+#endif
+//+------------------------------------------------------------------+
+//| Configure - Allocate pool geometry                               |
+//+------------------------------------------------------------------+
 bool CAlphaGenPool::Configure(COpenCLMy*context,const float&config[])
   {
    if(!context||ArraySize(config)!=AG_CFG_SIZE)
@@ -238,6 +415,12 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 
    for(int candidate=0;candidate<count;candidate++)
      {
+#ifdef NN_ALPHAEVAL
+      if(!Snapshot())
+        {
+         ReturnFalse
+        }
+#endif
       offset[0]=(uint)candidate*lanes;
 
       if(first_row==0)
@@ -261,6 +444,21 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
         {
          ReturnFalse
         }
+#ifdef NN_ALPHAEVAL
+      float result[4];
+      if(!OpenCL.BufferRead(summary.GetIndex(),result,0,0,4)||!m_cControl.BufferRead())
+        {
+         ReturnFalse
+        }
+      if(result[1]==candidate+1&&m_cControl.At(AG_POOL_REWARD_READY)==1)
+        {
+         int terminal=(int)result[2]-1;
+         if(terminal<first_row||!Reward(market,gae,terminal*AG_GAE_FIELDS+AG_GAE_REWARD))
+           {
+            ReturnFalse
+           }
+        }
+#endif
      }
 
    if(!summary.BufferRead()||summary.At(0)!=AG_OK)

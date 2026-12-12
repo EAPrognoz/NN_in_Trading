@@ -15,6 +15,17 @@ class CAlphaGenPool
   {
 protected:
    COpenCLMy    *OpenCL;
+#ifdef NN_ALPHAEVAL
+   CBufferFloat m_before;
+   CBufferFloat m_scratch;
+   CBufferFloat m_columns;
+   CBufferFloat m_flags;
+   CBufferFloat m_gram;
+   CBufferFloat m_solve;
+   CBufferFloat m_score;
+   CBufferFloat m_noise;
+   int          m_before_count;
+#endif
    CBufferFloat m_cConfig;
    CBufferFloat m_cBanks;
    CBufferFloat m_cWork;
@@ -57,6 +68,9 @@ protected:
 
 public:
 #ifdef NN_ALPHAEVAL
+   bool Admit(CBufferFloat *market,CBufferFloat *service,bool &ready);
+   bool Snapshot(void);
+   bool Reward(CBufferFloat *market,CBufferFloat *sink,int address);
    CBufferFloat *History(void) { return(GetPointer(m_cHistory)); }
 #endif
 #ifdef NN_ALPHAQCM

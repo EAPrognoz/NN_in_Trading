@@ -136,7 +136,7 @@
 #define defNeuronAlphaEvalQCMOCL 0x9004
 #define defNeuronAlphaEvalGenOCL 0x9005
 #define defNeuronAlphaEvalNormOCL 0x9006
-#define AE_PAYLOAD_VERSION 1
+#define AE_PAYLOAD_VERSION 2
 #define defNeuronAlphaGenEvaluatorOCL 0x9001
 #define def_k_AGMask 402
 #define def_k_AGEvaluate 403
@@ -154,7 +154,15 @@
 #define def_k_AGReLU 418
 #define def_k_AGCopySlice 419
 #define def_k_AGContextMetadata 420
-#define AG_KERNEL_COUNT 431
+#define AE_K 100
+#define AG_KERNEL_COUNT 438
+#define def_k_AEColumns 431
+#define def_k_AEGram 432
+#define def_k_AEFit 433
+#define def_k_AEShift 434
+#define def_k_AEStability 435
+#define def_k_AEReward 436
+#define def_k_AEAdmit 437
 #define def_k_AEWindowNorm 429
 #define def_k_AEWindowRead 430
 #define AE_WIDTH 512

@@ -10,6 +10,16 @@
 #define NN_SEARCH_AUTO (-10001)
 #ifdef NN_ALPHAEVAL
 #define AE_OUTPUT_LAYER 2
+enum ENUM_AE_REWARD
+  {
+   A0,A1,AE_B,AE_C,D0,D_U,D_S,D_full
+  };
+input ENUM_AE_REWARD RewardMode=D_full;
+input ulong NoiseSeed=42;
+ulong AEKey=0;
+class CBufferFloat;
+CBufferFloat *AEHistory=NULL;
+int AEHead=0;
 #else
 #define AE_OUTPUT_LAYER 1
 #endif

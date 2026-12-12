@@ -27388,7 +27388,7 @@ protected:
    bool         SearchBatch(CNeuronBaseOCL*source);
    bool         Metadata(const bool fresh);
    bool         Observe(CNeuronBaseOCL*source,const int flags,const ulong boundary);
-   bool         SearchStep(CNeuronBaseOCL*source,const ulong boundary);
+   virtual bool SearchStep(CNeuronBaseOCL*source,const ulong boundary);
    bool         PoolWarmup(CNeuronBaseOCL*source,const int flags);
    bool         Flush(void);
    bool         Act(CNeuronBaseOCL*source,const ulong boundary);
@@ -27449,6 +27449,8 @@ public:
    virtual int  Type(void) const override { return(defNeuronAlphaEvalGenOCL); }
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
+protected:
+   virtual bool SearchStep(CNeuronBaseOCL *source,const ulong boundary) override;
   };
 #endif
 
@@ -28117,7 +28119,7 @@ protected:
    bool     SearchWorkspace(const bool create);
    bool     BuildNetwork(CNet *net,const bool iqn,const bool configure=true);
    bool     NetworkLoad(CNet *net,const int handle,const bool restore,const bool iqn);
-   bool     Search(CBufferFloat *market,const ulong boundary,const bool defer_publication=false);
+   virtual bool Search(CBufferFloat *market,const ulong boundary,const bool defer_publication=false);
    bool     PreparePublication(CBufferFloat *market,const ulong boundary);
    bool     TradingAction(CNeuronBaseOCL *source,const ulong boundary);
    bool     CheckTradingAction(void);
@@ -28140,6 +28142,8 @@ public:
    virtual int  Type(void) const override { return(defNeuronAlphaEvalQCMOCL); }
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
+protected:
+   virtual bool Search(CBufferFloat *market,const ulong boundary,const bool defer_publication=false) override;
   };
 #endif
 

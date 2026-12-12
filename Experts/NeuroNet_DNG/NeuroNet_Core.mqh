@@ -21854,6 +21854,8 @@ bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *outpu
    setArgument(kernel,3,m_head)
    setArgument(kernel,4,(int)AE_CAPACITY)
    kernelExecute(kernel,offset,work)
+   AEHistory=GetPointer(m_history);
+   AEHead=m_head;
    m_market=MathMin(10001,m_market+width-m_train);
    if(m_mode==2)
       m_account=MathMin(10001,m_account+1);
