@@ -1,0 +1,72 @@
+//+------------------------------------------------------------------+
+//|                                                   Trajectory.mqh |
+//|                                                        AlphaEval |
+//+------------------------------------------------------------------+
+#ifndef ALPHAEVAL_TRAJECTORY_MQH
+#define ALPHAEVAL_TRAJECTORY_MQH
+#define NN_ALPHAEVAL
+#define NN_ALPHAQCM
+#define AQCM_ADVISOR
+#include "../NeuroNet_DNG/NeuroNet.mqh"
+
+//+------------------------------------------------------------------+
+//| Input parameters                                                 |
+//+------------------------------------------------------------------+
+enum ENUM_AE_FRAMEWORK
+  {
+   AlphaQCM,
+   AlphaGen
+  };
+enum ENUM_AE_DEVICE
+  {
+   AUTO=NN_SEARCH_AUTO,
+   GPU_ONLY=CL_USE_GPU_ONLY,
+   CPU_ONLY=CL_USE_CPU_ONLY
+  };
+input ENUM_AE_FRAMEWORK SearchFramework=AlphaQCM;
+input ENUM_AE_DEVICE    OpenCLDevice=AUTO;
+#define NN_OPENCL_DEVICE OpenCLDevice
+#include "../AlphaGen/Trajectory.mqh"
+
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
+CAlphaQCMOpenCL      *AlphaQCMRuntime=NULL;
+CAlphaQCMApplication *Qcm=NULL;
+CAlphaGenApplication *Gen=NULL;
+#include "../NeuroNet_DNG/NeuroNet_AlphaQCMApplication.mqh"
+
+//+------------------------------------------------------------------+
+//| StartModel - Allocate only the selected application              |
+//+------------------------------------------------------------------+
+bool StartModel(const bool train,const bool offline)
+  {
+   ModelFile=Checkpoint==""?"AlphaEval\\\\"+EnumToString(SearchFramework)+".nn":Checkpoint;
+   if(SearchFramework==AlphaQCM)
+     {
+      AlphaQCMRuntime=new CAlphaQCMOpenCL();
+      Qcm=new CAlphaQCMApplication();
+      return(!!AlphaQCMRuntime&&!!Qcm&&Qcm.Init(train,offline));
+     }
+   if(SearchFramework==AlphaGen)
+     {
+      Gen=new CAlphaGenApplication();
+      return(!!Gen&&Gen.Init(train,offline));
+     }
+   ReturnFalseEx("Unknown search framework")
+  }
+//+------------------------------------------------------------------+
+//| OnDeinit - Release models before their borrowed context          |
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   EventKillTimer();
+#ifdef ALPHAGEN_STUDY
+   ObjectDelete(0,"AlphaEvalStop");
+   Comment("");
+#endif
+   DeleteObj(Qcm)
+   DeleteObj(Gen)
+   DeleteObj(AlphaQCMRuntime)
+  }
+#endif

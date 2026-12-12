@@ -151,25 +151,6 @@ input double   MinBalance=100;
 input double   MaxBalance=1500;
 #endif
 
-#define AQCM_PROFILE_BATCH 128
-#define AQCM_PROFILE_CANDIDATES 8
-#define AQCM_PROFILE_QUANTILES 64
-#define AQCM_PROFILE_TARGET_QUANTILES 64
-#define AQCM_PROFILE_POINTS 64
-#define AQCM_PROFILE_REPLAY 100000
-#define AQCM_PROFILE_WARMUP 10000
-#define AQCM_PROFILE_CREDIT 32
-#define AQCM_PROFILE_SYNC 160
-#define AQCM_PROFILE_GAMMA 1.0
-#define AQCM_PROFILE_KAPPA 1.0
-#define AQCM_PROFILE_EPSILON 0.1
-#define AQCM_PROFILE_BONUS 1.0
-#define AQCM_PROFILE_FREQUENCIES 64
-#define AQCM_PROFILE_PER_EPSILON 1.0e-6
-#define AQCM_PROFILE_PER_BETA 0.4
-#define AQCM_PROFILE_PER_BETA_UPDATES 200000
-#define AQCM_PROFILE_PER_ALPHA 0.5
-
 #endif
 
 //+------------------------------------------------------------------+

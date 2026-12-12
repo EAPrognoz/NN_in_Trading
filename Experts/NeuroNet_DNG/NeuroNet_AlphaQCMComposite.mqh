@@ -930,6 +930,38 @@ bool CNeuronAlphaQCMOCL::NetworkLoad(CNet *net,const int handle,const bool resto
    return(true);
   }
 
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| Save - Write search profile after the native state               |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalQCMOCL::Save(const int handle)
+  {
+   if(!CNeuronAlphaQCMOCL::Save(handle))
+     {
+      ReturnFalse
+     }
+   dFileWriteUInt(handle,AE_PAYLOAD_VERSION)
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| Load - Reject incompatible search profiles                       |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalQCMOCL::Load(const int handle)
+  {
+   if(!CNeuronAlphaQCMOCL::Load(handle))
+     {
+      ReturnFalse
+     }
+   uint version=0;
+   dFileReadUInt(handle,version)
+   if(version!=AE_PAYLOAD_VERSION)
+     {
+      ReturnFalseEx("Incompatible AlphaEval payload")
+     }
+   return(true);
+  }
+#endif
+
 //+------------------------------------------------------------------+
 //| Save - the donor components and the framed training state        |
 //+------------------------------------------------------------------+

@@ -1202,9 +1202,18 @@ bool CLayer::CreateElement(int index)
 
             return(true);
 #ifdef NN_ALPHAQCM
+#ifdef NN_ALPHAEVAL
+         case defNeuronAlphaEvalQCMOCL:
+#endif
          case defNeuronAlphaQCMOCL:
            {
-            CNeuronAlphaQCMOCL *alphaqcm=new CNeuronAlphaQCMOCL();
+            CNeuronAlphaQCMOCL *alphaqcm=NULL;
+#ifdef NN_ALPHAEVAL
+            if(type==defNeuronAlphaEvalQCMOCL)
+               alphaqcm=new CNeuronAlphaEvalQCMOCL();
+            else
+#endif
+               alphaqcm=new CNeuronAlphaQCMOCL();
 
             if(!alphaqcm)
               {
@@ -1231,9 +1240,18 @@ bool CLayer::CreateElement(int index)
             return(true);
            }
 #endif
+#ifdef NN_ALPHAEVAL
+         case defNeuronAlphaEvalGenOCL:
+#endif
          case defNeuronAlphaGenOCL:
            {
-            CNeuronAlphaGenOCL *alphagen=new CNeuronAlphaGenOCL();
+            CNeuronAlphaGenOCL *alphagen=NULL;
+#ifdef NN_ALPHAEVAL
+            if(type==defNeuronAlphaEvalGenOCL)
+               alphagen=new CNeuronAlphaEvalGenOCL();
+            else
+#endif
+               alphagen=new CNeuronAlphaGenOCL();
 
             if(!alphagen||!alphagen.Init(0,index,OpenCL,AG_ACTIONS,ADAM,1))
               {
@@ -7374,9 +7392,18 @@ bool CNet::Create(CArrayObj*Description)
                neuron_ocl=NULL;
                break;
 #ifdef NN_ALPHAQCM
+#ifdef NN_ALPHAEVAL
+            case defNeuronAlphaEvalQCMOCL:
+#endif
             case defNeuronAlphaQCMOCL:
               {
-               CNeuronAlphaQCMOCL *alphaqcm=new CNeuronAlphaQCMOCL();
+               CNeuronAlphaQCMOCL *alphaqcm=NULL;
+#ifdef NN_ALPHAEVAL
+               if(desc.type==defNeuronAlphaEvalQCMOCL)
+                  alphaqcm=new CNeuronAlphaEvalQCMOCL();
+               else
+#endif
+                  alphaqcm=new CNeuronAlphaQCMOCL();
 
                if(!alphaqcm||!alphaqcm.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch)||
                   !temp.Add(alphaqcm))
@@ -7403,9 +7430,18 @@ bool CNet::Create(CArrayObj*Description)
                break;
               }
 #endif
+#ifdef NN_ALPHAEVAL
+            case defNeuronAlphaEvalGenOCL:
+#endif
             case defNeuronAlphaGenOCL:
               {
-               CNeuronAlphaGenOCL *alphagen=new CNeuronAlphaGenOCL();
+               CNeuronAlphaGenOCL *alphagen=NULL;
+#ifdef NN_ALPHAEVAL
+               if(desc.type==defNeuronAlphaEvalGenOCL)
+                  alphagen=new CNeuronAlphaEvalGenOCL();
+               else
+#endif
+                  alphagen=new CNeuronAlphaGenOCL();
 
                if(!alphagen||!alphagen.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
@@ -15026,10 +15062,12 @@ bool CNet::backPropOCL(CBufferFloat*targetVals,
       switch(temp.Type())
         {
 #ifdef NN_ALPHAQCM
+         case defNeuronAlphaEvalQCMOCL:
          case defNeuronAlphaQCMOCL:
             result=temp.CanStartForward();
             break;
 #endif
+         case defNeuronAlphaEvalGenOCL:
          case defNeuronAlphaGenOCL:
 
       //--- the composite owns its parameters. Its native backward frame

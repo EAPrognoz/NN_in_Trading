@@ -280,7 +280,7 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       return(true);
      }
 
-   if(type!=defNeuronAlphaQCMOCL)
+   if(type!=defNeuronAlphaQCMOCL&&type!=defNeuronAlphaEvalQCMOCL)
      {
       ReturnFalseEx(StringFormat("Unsupported AlphaQCM layer type %d",type))
      }

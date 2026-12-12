@@ -35,7 +35,7 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
 //--- The composite owns the search and trading policies and the pool.
    if(type==defNeuronBaseOCL||type==defNeuronAlphaGenEvaluatorOCL||type==defNeuronLSTMOCL)
       return(true);
-   if(type!=defNeuronAlphaGenOCL)
+   if(type!=defNeuronAlphaGenOCL&&type!=defNeuronAlphaEvalGenOCL)
      {
       ReturnFalseEx(StringFormat("Unsupported AlphaGen layer type %d",type))
      }

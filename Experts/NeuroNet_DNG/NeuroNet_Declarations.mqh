@@ -27404,6 +27404,19 @@ protected:
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*source)override;
   };
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| CNeuronAlphaEvalGenOCL - Versioned search profile                |
+//+------------------------------------------------------------------+
+class CNeuronAlphaEvalGenOCL:public CNeuronAlphaGenOCL
+  {
+public:
+   virtual int  Type(void) const override { return(defNeuronAlphaEvalGenOCL); }
+   virtual bool Save(const int handle) override;
+   virtual bool Load(const int handle) override;
+  };
+#endif
+
 
 #ifdef NN_ALPHAQCM
 #include "AlphaQCM_Contract.mqh"
@@ -28082,6 +28095,19 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL *source) override;
    virtual bool feedForward(CNeuronBaseOCL *source,CBufferFloat *context) override;
   };
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| CNeuronAlphaEvalQCMOCL - Versioned search profile                |
+//+------------------------------------------------------------------+
+class CNeuronAlphaEvalQCMOCL:public CNeuronAlphaQCMOCL
+  {
+public:
+   virtual int  Type(void) const override { return(defNeuronAlphaEvalQCMOCL); }
+   virtual bool Save(const int handle) override;
+   virtual bool Load(const int handle) override;
+  };
+#endif
+
 
 #ifdef AQCM_ANALYTIC_PROFILE
 

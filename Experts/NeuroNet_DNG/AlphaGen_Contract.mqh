@@ -133,6 +133,10 @@
 #define AG_GAE_ACTOR 8
 #define AG_GAE_READY 9
 #define defNeuronAlphaGenOCL 0x9000
+#define defNeuronAlphaEvalQCMOCL 0x9004
+#define defNeuronAlphaEvalGenOCL 0x9005
+#define defNeuronAlphaEvalNormOCL 0x9006
+#define AE_PAYLOAD_VERSION 1
 #define defNeuronAlphaGenEvaluatorOCL 0x9001
 #define def_k_AGMask 402
 #define def_k_AGEvaluate 403

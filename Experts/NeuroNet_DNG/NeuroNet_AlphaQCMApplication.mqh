@@ -3,6 +3,11 @@
 //|                                                     NeuroNet_DNG |
 //|                           https://www.mql5.com/ru/articles/26115 |
 //+------------------------------------------------------------------+
+#ifdef NN_ALPHAEVAL
+#define AE_QCM_TYPE defNeuronAlphaEvalQCMOCL
+#else
+#define AE_QCM_TYPE defNeuronAlphaQCMOCL
+#endif
 #ifndef NEURONET_ALPHAQCM_APPLICATION_MQH
 #define NEURONET_ALPHAQCM_APPLICATION_MQH
 
@@ -1341,6 +1346,26 @@ bool CAlphaQCMApplication::ReconcileDeals(datetime now)
 //+------------------------------------------------------------------+
 //| Config - Extend the shared model configuration                   |
 //+------------------------------------------------------------------+
+#define AQCM_PROFILE_BATCH 128
+#define AQCM_PROFILE_CANDIDATES 8
+#define AQCM_PROFILE_QUANTILES 64
+#define AQCM_PROFILE_TARGET_QUANTILES 64
+#define AQCM_PROFILE_POINTS 64
+#define AQCM_PROFILE_REPLAY 100000
+#define AQCM_PROFILE_WARMUP 10000
+#define AQCM_PROFILE_CREDIT 32
+#define AQCM_PROFILE_SYNC 160
+#define AQCM_PROFILE_GAMMA 1.0
+#define AQCM_PROFILE_KAPPA 1.0
+#define AQCM_PROFILE_EPSILON 0.1
+#define AQCM_PROFILE_BONUS 1.0
+#define AQCM_PROFILE_FREQUENCIES 64
+#define AQCM_PROFILE_PER_EPSILON 1.0e-6
+#define AQCM_PROFILE_PER_BETA 0.4
+#define AQCM_PROFILE_PER_BETA_UPDATES 200000
+#define AQCM_PROFILE_PER_ALPHA 0.5
+
+
 bool CAlphaQCMApplication::Config(float &config[])
   {
    if(!CAlphaQCMApplicationBase::Config(config)||ArraySize(config)!=AG_CFG_SIZE||
@@ -1390,7 +1415,11 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
       ReturnFalse
      }
 
+#ifdef NN_ALPHAEVAL
+   if(!AlphaQCMRuntime.Begin(OpenCLDevice)||!model.UseOpenCLRuntime(AlphaQCMRuntime))
+#else
    if(!AlphaQCMRuntime.Begin()||!model.UseOpenCLRuntime(GetPointer(AlphaQCMRuntime)))
+#endif
      {
       ReturnFalse
      }
@@ -1435,7 +1464,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
       in.activation=None;
       in.optimization=ADAM;
       in.batch=1;
-      out.type=defNeuronAlphaQCMOCL;
+      out.type=AE_QCM_TYPE;
       out.count=AG_OUTPUT_SIZE;
       out.activation=None;
       out.optimization=ADAM;
@@ -1451,7 +1480,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
      }
 
    if(!model.Layer(0)||model.Layer(0).Type()!=defNeuronBaseOCL||!model.Layer(1)||CheckPointer(model.Layer(2))!=POINTER_INVALID||
-      model.Layer(1).Type()!=defNeuronAlphaQCMOCL||
+      model.Layer(1).Type()!=AE_QCM_TYPE||
       model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
      {
       ReturnFalseEx("Incompatible AlphaQCM model geometry")
@@ -2590,7 +2619,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 //+------------------------------------------------------------------+
 bool CAlphaQCMApplication::SavePhase(int phase)
   {
-   if(!training||failed||!qcm||qcm.Type()!=defNeuronAlphaQCMOCL||
+   if(!training||failed||!qcm||qcm.Type()!=AE_QCM_TYPE||
       qcm.Status()==AG_CORRUPTED||qcm.Status()==AG_TECHNICAL||
       qcm.Status()>=AQCM_RESOURCE_UNSUPPORTED||!qcm.SafeToSave()||phase<0||phase>2)
      {
@@ -2633,7 +2662,7 @@ bool CAlphaQCMApplication::SavePhase(int phase)
       AlphaQCMLoadMode=previous;
       if(!valid||!verify.Layer(0)||verify.Layer(0).Type()!=defNeuronBaseOCL||
          verify.Layer(0).Neurons()!=AG_CHANNELS*window+AG_ACCOUNT_SIZE||
-         !verify.Layer(1)||CheckPointer(verify.Layer(2))!=POINTER_INVALID||verify.Layer(1).Type()!=defNeuronAlphaQCMOCL||
+         !verify.Layer(1)||CheckPointer(verify.Layer(2))!=POINTER_INVALID||verify.Layer(1).Type()!=AE_QCM_TYPE||
          verify.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
         {
          ReturnFalse

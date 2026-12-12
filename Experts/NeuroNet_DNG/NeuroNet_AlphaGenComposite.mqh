@@ -1506,6 +1506,38 @@ double CNeuronAlphaGenOCL::FinancialUniform(void)
 
    return(((double)m_iFinanceRandom+0.5)/4294967296.0);
   }
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| Save - Write search profile after the native state               |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalGenOCL::Save(const int handle)
+  {
+   if(!CNeuronAlphaGenOCL::Save(handle))
+     {
+      ReturnFalse
+     }
+   dFileWriteUInt(handle,AE_PAYLOAD_VERSION)
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| Load - Reject incompatible search profiles                       |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaEvalGenOCL::Load(const int handle)
+  {
+   if(!CNeuronAlphaGenOCL::Load(handle))
+     {
+      ReturnFalse
+     }
+   uint version=0;
+   dFileReadUInt(handle,version)
+   if(version!=AE_PAYLOAD_VERSION)
+     {
+      ReturnFalseEx("Incompatible AlphaEval payload")
+     }
+   return(true);
+  }
+#endif
+
 //+------------------------------------------------------------------+
 //| Save - Serialize coherent model state; another run's rollouts... |
 //+------------------------------------------------------------------+

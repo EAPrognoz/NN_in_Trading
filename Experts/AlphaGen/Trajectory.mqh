@@ -3,6 +3,11 @@
 //|                                                         AlphaGen |
 //|                           https://www.mql5.com/ru/articles/25872 |
 //+------------------------------------------------------------------+
+#ifdef NN_ALPHAEVAL
+#define AE_GEN_TYPE defNeuronAlphaEvalGenOCL
+#else
+#define AE_GEN_TYPE defNeuronAlphaGenOCL
+#endif
 #ifndef ALPHAGEN_TRAJECTORY_MQH
 #define ALPHAGEN_TRAJECTORY_MQH
 #include "../NeuroNet_DNG/NeuroNet_AlphaGenSelectiveOpenCL.mqh"
@@ -80,9 +85,16 @@
 //| Input parameters                                                 |
 //+------------------------------------------------------------------+
 input ENUM_TIMEFRAMES TimeFrame=PERIOD_H1;
+#ifdef NN_ALPHAEVAL
+input string Checkpoint="";
+string       ModelFile;
+input ulong  Seed=0;
+const bool   SelectiveOpenCL=true;
+#else
 input string          ModelFile="AlphaGen\\AlphaGen.nn";
 input ulong           Seed=0;
 input bool            SelectiveOpenCL=true;
+#endif
 #ifdef ALPHAGEN_STUDY
 input datetime Start=0;
 input datetime End=0;
@@ -1508,7 +1520,7 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
       in.count=AG_CHANNELS*window+AG_ACCOUNT_SIZE;
       in.activation=None;
       in.optimization=ADAM;
-      out.type=defNeuronAlphaGenOCL;
+      out.type=AE_GEN_TYPE;
       out.count=AG_OUTPUT_SIZE;
       out.activation=None;
       out.optimization=ADAM;
@@ -1523,7 +1535,7 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
          ReturnFalse
         }
      }
-   if(!model.Layer(0)||!model.Layer(1)||model.Layer(1).Type()!=defNeuronAlphaGenOCL||model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
+   if(!model.Layer(0)||!model.Layer(1)||model.Layer(1).Type()!=AE_GEN_TYPE||model.Layer(1).Neurons()!=AG_OUTPUT_SIZE)
      {
       ReturnFalse
      }
@@ -2310,7 +2322,7 @@ bool CAlphaGenApplication::SavePhase(int phase)
       float    a=0,b=0,c=0;
       datetime t=0;
       return(verify.Load(temp,a,b,c,t,true)&&CheckPointer(verify.Layer(1))!=POINTER_INVALID&&
-             verify.Layer(1).Type()==defNeuronAlphaGenOCL);
+             verify.Layer(1).Type()==AE_GEN_TYPE);
      }
    if(phase!=2)
      {
