@@ -92,7 +92,24 @@ int CSelectiveOpenCL::KernelEnd(const string source,const int start)
 bool CSelectiveOpenCL::Begin(const int device)
   {
    if(m_collecting||GetContext()!=INVALID_HANDLE||
-      ArrayResize(m_required,AG_KERNEL_COUNT)!=AG_KERNEL_COUNT||!ContextCreate(device))
+      ArrayResize(m_required,AG_KERNEL_COUNT)!=AG_KERNEL_COUNT)
+     {
+      ReturnFalse
+     }
+
+#ifdef NN_ALPHAEVAL
+   long local_bytes=0;
+   long global_bytes=0;
+   long allocation=0;
+   if(!BeginSearchContext(device,local_bytes,global_bytes,allocation))
+     {
+      ReturnFalse
+     }
+   m_collecting=true;
+
+   return(true);
+#else
+   if(!ContextCreate(device))
      {
       ReturnFalse
      }
@@ -111,6 +128,7 @@ bool CSelectiveOpenCL::Begin(const int device)
    m_collecting=true;
 
    return(true);
+#endif
   }
 //+------------------------------------------------------------------+
 //| RegisterSelectiveLayer - Method implementation                   |

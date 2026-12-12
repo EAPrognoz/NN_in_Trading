@@ -464,6 +464,10 @@ protected:
    uaLongChar uMaxWorkGroup;
 
 public:
+   bool BeginSearchContext(const int device,long &local_bytes,long &global_bytes,long &allocation);
+   bool Supports12(const string version,const string prefix) const;
+   bool DeviceLimits(const int device,long &local_bytes,long &global_bytes,long &allocation);
+
    //--- COpenCLMy - Initialize the object state
    /// Constructor
                      COpenCLMy(CNet*owner=NULL):m_inference_owner(owner)
@@ -27845,8 +27849,7 @@ public:
    bool CanAllocate(const ulong elements,const uint bytes_per_element) const;
 
 private:
-   bool Supports12(const string version,const string prefix) const;
-   bool DeviceLimits(void);
+
    int KernelEnd(const string &source,const int start) const;
    bool SelectSource(string &source) const;
    bool CreateKernels(const int program);

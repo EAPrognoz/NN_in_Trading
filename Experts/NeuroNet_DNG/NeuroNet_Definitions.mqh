@@ -7,6 +7,7 @@
 
 #ifndef NEURONET_DEFINITIONS_MQH
 #define NEURONET_DEFINITIONS_MQH
+#define NN_SEARCH_AUTO (-10001)
 #define NEURONET_OPENCL_CHECKED_API
 //--- \file
 //--- \brief NeuroNet.mqh

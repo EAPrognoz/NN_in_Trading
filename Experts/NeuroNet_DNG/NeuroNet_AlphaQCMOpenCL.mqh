@@ -7,120 +7,6 @@
 #define NEURONET_ALPHAQCM_OPENCL_MQH
 
 //+------------------------------------------------------------------+
-//| Supports12 - Check the reported OpenCL version                   |
-//+------------------------------------------------------------------+
-bool CAlphaQCMOpenCL::Supports12(const string version,const string prefix) const
-  {
-   if(StringFind(version,prefix)!=0)
-      return(false);
-
-   const int start=StringLen(prefix);
-   const int dot=StringFind(version,".",start);
-   if(dot<=start)
-      return(false);
-
-   const int major=(int)StringToInteger(StringSubstr(version,start,dot-start));
-   string minor_text=StringSubstr(version,dot+1);
-   const int end=StringFind(minor_text," ");
-   if(end>=0)
-      minor_text=StringSubstr(minor_text,0,end);
-   const int minor=(int)StringToInteger(minor_text);
-
-   return(major>1||(major==1&&minor>=2));
-  }
-
-//+------------------------------------------------------------------+
-//| DeviceLimits - Check capabilities before model allocation        |
-//+------------------------------------------------------------------+
-bool CAlphaQCMOpenCL::DeviceLimits(void)
-  {
-//--- Native selectors for properties without MQL5 enum entries.
-   const int device_type=0x1000;
-   const int address_bits=0x100D;
-   const int max_alloc_size=0x1010;
-   const int single_fp_config=0x101B;
-   const int compiler_available=0x1028;
-   const long gpu_bit=1<<2;
-   const long fp32_required=(1<<1)|(1<<2); // Inf/NaN and round-to-nearest.
-   const long type=GetDeviceInfo(device_type);
-   if(type<0||(type&gpu_bit)==0)
-     {
-      ReturnFalseEx("RESOURCE_UNSUPPORTED: the OpenCL context does not expose a GPU device")
-     }
-
-   string version;
-   string version_c;
-   string profile;
-   const int context=GetContext();
-   if(!CLGetInfoString(context,CL_DEVICE_VERSION,version)||!Supports12(version,"OpenCL ")||
-      !CLGetInfoString(context,CL_DEVICE_OPENCL_C_VERSION,version_c)||!Supports12(version_c,"OpenCL C ")||
-      !CLGetInfoString(context,CL_DEVICE_PROFILE,profile)||profile!="FULL_PROFILE"||
-      GetDeviceInfo(compiler_available)!=1)
-     {
-      ReturnFalseEx(StringFormat("RESOURCE_UNSUPPORTED: OpenCL 1.2 full-profile compiler required (device=%s C=%s profile=%s)",
-                                version,version_c,profile))
-     }
-
-   const long fp32=GetDeviceInfo(single_fp_config);
-   const long bits=GetDeviceInfo(address_bits);
-   if(fp32<0||(fp32&fp32_required)!=fp32_required||(bits!=32&&bits!=64))
-     {
-      ReturnFalseEx(StringFormat("RESOURCE_UNSUPPORTED: FP32 configuration=%I64d address bits=%I64d",fp32,bits))
-     }
-
-   const long dimensions=GetDeviceInfoInteger(CL_DEVICE_MAX_WORK_ITEM_DIMENSIONS);
-   const long group=GetDeviceInfoInteger(CL_DEVICE_MAX_WORK_GROUP_SIZE);
-   uchar work_item_bytes[];
-   uint size=0;
-   if(dimensions<3||group<2||
-      !CLGetDeviceInfo(context,CL_DEVICE_MAX_WORK_ITEM_SIZES,work_item_bytes,size)||
-      (long)size>ArraySize(work_item_bytes)||(long)size%dimensions!=0)
-     {
-      ReturnFalseEx("RESOURCE_UNSUPPORTED: invalid OpenCL work-group geometry")
-     }
-
-   const int width=(int)(size/dimensions);
-   if(width!=4&&width!=8)
-     {
-      ReturnFalseEx("RESOURCE_UNSUPPORTED: unrecognized OpenCL work-item limit size")
-     }
-
-   for(int dimension=0;dimension<3;dimension++)
-     {
-      ulong value=0;
-      for(int byte_index=0;byte_index<width;byte_index++)
-         value|=(ulong)work_item_bytes[dimension*width+byte_index]<<(8*byte_index);
-
-      if(value<1||value>LONG_MAX)
-        {
-         ReturnFalseEx("RESOURCE_UNSUPPORTED: invalid OpenCL per-dimension work-item limit")
-        }
-
-      uLocalDimension.data[dimension]=(long)value;
-     }
-   uMaxWorkGroup.data[0]=group;
-
-   m_local_memory=GetDeviceInfoInteger(CL_DEVICE_LOCAL_MEM_SIZE);
-   m_global_memory=GetDeviceInfoInteger(CL_DEVICE_GLOBAL_MEM_SIZE);
-   m_max_allocation=GetDeviceInfo(max_alloc_size);
-   if(m_local_memory<1||m_global_memory<1||m_max_allocation<1||GetMaxLocalSize(0)<2)
-     {
-      ReturnFalseEx("RESOURCE_UNSUPPORTED: insufficient OpenCL memory or parallel work-item limits")
-     }
-
-   string name;
-   string driver;
-   if(!CLGetInfoString(context,CL_DEVICE_NAME,name))
-      name="unknown";
-   if(!CLGetInfoString(context,CL_DRIVER_VERSION,driver))
-      driver="unknown";
-   PrintFormat("AlphaQCM OpenCL GPU %s, driver %s, %s, address_bits=%I64d work_group=%I64d local_bytes=%I64d global_bytes=%I64d max_buffer_bytes=%I64d",
-               name,driver,version_c,bits,group,m_local_memory,m_global_memory,m_max_allocation);
-
-   return(true);
-  }
-
-//+------------------------------------------------------------------+
 //| KernelEnd - Find the closing brace outside comments and quotes   |
 //+------------------------------------------------------------------+
 int CAlphaQCMOpenCL::KernelEnd(const string &source,const int start) const
@@ -327,13 +213,8 @@ bool CAlphaQCMOpenCL::Begin(const int device)
    for(int id=0;id<AQCM_KERNEL_COUNT;id++)
       m_required[id]="";
 
-   if(!ContextCreate(device))
+   if(!BeginSearchContext(device,m_local_memory,m_global_memory,m_max_allocation))
      {
-      ReturnFalseEx(StringFormat("RESOURCE_UNSUPPORTED: OpenCL device selection %d failed (error=%d)",device,GetLastError()))
-     }
-   if(!DeviceLimits())
-     {
-      Shutdown();
       ReturnFalse
      }
 
