@@ -161,7 +161,6 @@
 #define def_k_AEColumns 431
 #define def_k_AEGram 432
 #define def_k_AEFit 433
-#define def_k_AEShift 434
 #define def_k_AEStability 435
 #define def_k_AEReward 436
 #define def_k_AEAdmit 437

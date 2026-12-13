@@ -2067,14 +2067,25 @@ inline int AECompare(__global const float *a,__global const float *b)
    return((int)a[0]-(int)b[0]);
   }
 //+------------------------------------------------------------------+
+//| AEIssue - Classify only evaluated rows after grammar warmup      |
+//+------------------------------------------------------------------+
+inline int AEIssue(float status,int row)
+  {
+//--- At a complete FIT/SCORE row, AG_SKIP can only come from zero-variance CORR.
+//--- Pool-level AG_SKIP without a terminal episode never enters this path.
+   if(status==AG_OK)
+      return(0);
+   return(status==AG_INVALID||(status==AG_SKIP&&row>=AE_FIRST)?1:AE_EVAL+1);
+  }
+//+------------------------------------------------------------------+
 //| AEColumns - Canonical factor order and frozen FIT scaling        |
 //+------------------------------------------------------------------+
 __kernel void AEColumns(__global const float *market,__global const float *cfg,
                         __global const float *before,__global const float *after,
-                        __global float *scratch,__global float *x,__global float *meta)
+                        __global float *scratch,__global float *x,__global float *meta,int first)
   {
    int lane=get_local_id(0);
-   int column=get_group_id(0);
+   int column=first+get_group_id(0);
    int w=(int)cfg[AG_CFG_W];
    int t=(int)cfg[AG_CFG_MAX_TOKENS];
    int stride=AGPoolStride(cfg);
@@ -2098,13 +2109,31 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
       for(int i=lane;i<count;i+=64)
          less+=AECompare(bank+10+i*stride,record)<0;
       rank=(int)AESum(less,tree);
-      int matches=0;
       if(is_new)
+        {
+//--- The previous dispatch completed P0 on this same immutable window.
+//--- Count canonical predecessors in P0 to locate a shared formula.
+         int matches=0;
+         int prior=0;
          for(int i=lane;i<k0;i+=64)
-            matches+=AECompare(before+10+i*stride,record)==0;
-      int held=is_new&&AESum(matches,tree)==0;
-      if(!lane&&is_new)
-         meta[2*AE_K+rank]=held?index+1:0;
+           {
+            int cmp=AECompare(before+10+i*stride,record);
+            matches+=cmp==0;
+            prior+=cmp<0;
+           }
+         int same=(int)AESum(matches,tree);
+         int src=(int)AESum(prior,tree);
+         if(!lane)
+            meta[2*AE_K+rank]=same?0:index+1;
+         if(same==1)
+           {
+            if(!lane)
+               meta[AE_K+rank]=meta[src];
+            for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
+               x[(AE_K+rank)*w+i]=x[src*w+i];
+            return;
+           }
+        }
       AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,stack+w*t,raw,status,1,&syntax);
      }
    else
@@ -2121,8 +2150,7 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
      {
       if(i==AE_GAP)
          continue;
-      if(status[i]!=AG_OK)
-         bad+=status[i]==AG_INVALID?1:1024;
+      bad+=AEIssue(status[i],i);
       if(i<AE_GAP)
          scale=fmax(scale,fabs(raw[i]));
      }
@@ -2150,7 +2178,7 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
      }
    float sd=sqrt(AESum(total,tree)/AE_FIT);
    if(lane==0)
-      meta[slot==2*AE_K?3*AE_K:slot]=issues>=1024?-2:issues>0?-1:sd>1e-7f;
+      meta[slot==2*AE_K?3*AE_K:slot]=issues>AE_EVAL?-2:issues>0?-1:sd>1e-7f;
    for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
       x[slot*w+i]=target&&i>AE_GAP?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
   }
@@ -2255,6 +2283,8 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    int role=get_group_id(0);
    int lane=get_local_id(0);
    int held=AEHeld(meta,k1);
+   if(role==2&&held<0)
+      return;
    int skip=role==2?held:-1;
    int side=role!=0;
    int k=side?k1:k0;
@@ -2401,11 +2431,9 @@ inline float AEUniform(ulong h,int draw)
 //+------------------------------------------------------------------+
 //| AEShift - Common raw-price noise for all factors on an anchor    |
 //+------------------------------------------------------------------+
-__kernel void AEShift(__global const float *history,__global const float *time,
-                      __global float *scenarios,int head,ulong key,float sigma)
+inline void AEShift(__global const float *history,__global const float *time,
+                    __global float *scenarios,int head,ulong key,float sigma,int i,int rep)
   {
-   int i=get_global_id(0);
-   int rep=get_global_id(1);
    ulong h=key;
    for(int j=0;j<2;j++)
      {
@@ -2458,15 +2486,27 @@ __kernel void AEShift(__global const float *history,__global const float *time,
 //+------------------------------------------------------------------+
 //| AEStability - Re-evaluate the retained formula under SHIFT       |
 //+------------------------------------------------------------------+
-__kernel void AEStability(__global const float *noise,__global const float *cfg,
+__kernel void AEStability(__global float *noise,__global const float *cfg,
                           __global const float *after,__global float *scratch,
-                          __global const float *meta,__global float *score,int k0,int k1)
+                          __global const float *meta,__global float *score,int k0,int k1,
+                          __global const float *history,__global const float *time,int head,ulong key,float sigma)
   {
    int rep=get_group_id(0);
    int lane=get_local_id(0);
    int held=AEHeld(meta,k1);
    if(held<0||score[1]<=max(score[0],score[2])||meta[AE_K+held]<0)
       return;
+//--- Each group owns one replicate. Publish it once per admitted anchor.
+   int cached=score[30+rep]!=0;
+   barrier(CLK_GLOBAL_MEM_FENCE);
+   if(!cached)
+     {
+      for(int i=lane;i<AE_EVAL;i+=64)
+         AEShift(history,time,noise,head,key,sigma,i,rep);
+      barrier(CLK_GLOBAL_MEM_FENCE);
+      if(!lane)
+         score[30+rep]=1;
+     }
    int index=(int)meta[2*AE_K+held]-1;
    int t=(int)cfg[AG_CFG_MAX_TOKENS];
    int step=2*AE_EVAL*(t+1);
@@ -2494,10 +2534,10 @@ __kernel void AEStability(__global const float *noise,__global const float *cfg,
          int row=AE_SCORE+j*AE_BLOCK+i;
          a[i]=clean[row];
          b[i]=raw[row];
-         issues+=status[row]==AG_OK?0:status[row]==AG_INVALID?1:1024;
+         issues+=AEIssue(status[row],row);
         }
       float issue=AESum(issues,tree);
-      if(issue>=1024)
+      if(issue>AE_EVAL)
          sum=NAN;
       else if(issue==0)
          sum+=AECorrelation(a,b,1,tree);
@@ -2526,7 +2566,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
    int lane=get_local_id(0);
    int held=AEHeld(meta,k1);
    float gp=score[1]-score[0];
-   float ga=score[1]-score[2];
+   float ga=held>=0?score[1]-score[2]:0;
    float pos=held>=0?max(0.0f,min(gp,ga)):0;
    float u=1;
    float s=1;
@@ -2695,6 +2735,8 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    __local float tree[64];
    int lane=get_local_id(0);
    int group=get_group_id(0);
+   if(group==0&&lane<16)
+      result[30+lane]=0;
    int begin=group?AE_SCORE+AE_BLOCK*(group-1):AE_FIRST;
    int n=group?AE_BLOCK:AE_FIT;
    float peak=0;

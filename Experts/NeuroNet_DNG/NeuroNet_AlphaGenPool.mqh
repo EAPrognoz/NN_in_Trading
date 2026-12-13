@@ -33,7 +33,7 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
       settings[AG_CFG_W]=(float)EvaluationWindow;
       if(!m_eval_config.AssignArray(settings)||!m_eval_config.BufferCreate(OpenCL)||
          !Allocate(m_eval_market,EvaluationWindow*AE_CHANNELS)||!Allocate(m_eval_time,ArraySize(AEClock))||
-         !Allocate(m_score,30)||!Allocate(m_before,m_iBankSize)||
+         !Allocate(m_score,46)||!Allocate(m_before,m_iBankSize)||
          !Allocate(m_scratch,(2*AE_K+17)*2*EvaluationWindow*(m_iTokens+1))||
          !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,3*AE_K+1)||
          !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,AE_K*EvaluationWindow)||
@@ -74,20 +74,11 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
      }
    if(RewardMode==D_S||RewardMode==D_full)
      {
-      kernel=def_k_AEShift;
-      uint origin[]={0,0};
-      uint shape[]={(uint)EvaluationWindow,16};
-      if(EvaluationWindow!=AE_WIDTH&&!OpenCL.BufferWrite(m_eval_time.GetIndex(),AEClock,0,0,ArraySize(AEClock)))
+      if(!OpenCL.BufferWrite(m_eval_time.GetIndex(),AEClock,0,0,ArraySize(AEClock)))
         {
          ReturnFalse
         }
-      setBuffer(kernel,0,AEHistory.GetIndex())
-      setBuffer(kernel,1,(EvaluationWindow==AE_WIDTH?service.GetIndex():m_eval_time.GetIndex()))
-      setBuffer(kernel,2,m_noise.GetIndex())
-      setArgument(kernel,3,head)
-      setArgument(kernel,4,AEKey)
-      setArgument(kernel,5,(float)(5*_Point))
-      kernelExecute(kernel,origin,shape)
+      m_eval_head=head;
      }
    ready=true;
    return(true);
@@ -146,7 +137,7 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
    int k0=m_before_count;
    int k1=(int)count[0];
    uint offset[]={0};
-   uint global[]={(uint)(64*(k0+k1+1))};
+   uint global[]={(uint)(64*k0)};
    uint local[]={64};
    int kernel=def_k_AEColumns;
    setBuffer(kernel,0,m_eval_market.GetIndex())
@@ -156,6 +147,13 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
    setBuffer(kernel,4,m_scratch.GetIndex())
    setBuffer(kernel,5,m_columns.GetIndex())
    setBuffer(kernel,6,m_flags.GetIndex())
+   if(k0>0)
+     {
+      setArgument(kernel,7,(int)0)
+      kernelExecuteLoc(kernel,offset,global,local)
+     }
+   setArgument(kernel,7,k0)
+   global[0]=64*(k1+1);
    kernelExecuteLoc(kernel,offset,global,local)
    if(k0+k1>0)
      {
@@ -190,6 +188,11 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
       setBuffer(kernel,5,m_score.GetIndex())
       setArgument(kernel,6,k0)
       setArgument(kernel,7,k1)
+      setBuffer(kernel,8,AEHistory.GetIndex())
+      setBuffer(kernel,9,m_eval_time.GetIndex())
+      setArgument(kernel,10,m_eval_head)
+      setArgument(kernel,11,AEKey)
+      setArgument(kernel,12,(float)(5*_Point))
       kernelExecuteLoc(kernel,offset,global,local)
      }
    kernel=def_k_AEReward;

@@ -52,7 +52,6 @@ bool CAlphaGenSelectiveOpenCL::RegisterSelectiveLayer(const int type,const ENUM_
    if(!Require(def_k_AEColumns,"AEColumns")||
       !Require(def_k_AEGram,"AEGram")||
       !Require(def_k_AEFit,"AEFit")||
-      !Require(def_k_AEShift,"AEShift")||
       !Require(def_k_AEStability,"AEStability")||
       !Require(def_k_AEReward,"AEReward")||
       !Require(def_k_AEAdmit,"AEAdmit"))
