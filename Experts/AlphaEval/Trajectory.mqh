@@ -48,22 +48,80 @@ bool AlphaEvalInsertNorm(CArrayObj &description,const uint count)
    return(true);
   }
 //+------------------------------------------------------------------+
-//| AEIndicatorWindow - Synchronize a closed indicator buffer        |
+//| Token 36 - One external channel on the trading clock             |
 //+------------------------------------------------------------------+
-bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width)
+input ENUM_AQCM_FEATURE_SOURCE ExternalSource=AQCM_FEATURE_INDICATOR;
+input string ExternalSymbol="";
+input ENUM_TIMEFRAMES ExternalPeriod=PERIOD_CURRENT;
+input string ExternalCsv=""; // Common/Files: observation,availability,value
+input int ExternalMaxAge=0; // Seconds from source close or CSV observation
+CAlphaQCMProfileData AEProvider;
+ENUM_TIMEFRAMES AEPeriod;
+datetime AESlots[];
+float AEValues[];
+uchar AEValidity[];
+
+//+------------------------------------------------------------------+
+//| AEIndicatorWindow - Align observations without compressing gaps  |
+//+------------------------------------------------------------------+
+bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width,bool stage=false)
   {
-   if(AEIndicator==INVALID_HANDLE)
+   if(AEPhysical!=8)
       return(true);
-   double values[];
-   datetime first=bars[end-width].time;
-   datetime last=bars[end-1].time;
-   if(CopyBuffer(AEIndicator,IndicatorBuffer,first,last,values)!=width)
+   if(width<1||end<width||end>ArraySize(bars))
+     {
+      ReturnFalse
+     }
+   if(stage)
+     {
+      int prior=ArraySize(AESlots);
+      int offset=0;
+      while(offset<prior&&AESlots[offset]<bars[end-width].time)
+         offset++;
+      if(prior!=width)
+        {
+         if(ArrayResize(AESlots,width)!=width||ArrayResize(AEValues,width)!=width||ArrayResize(AEValidity,width)!=width)
+           {
+            ReturnFalse
+           }
+         prior=0;
+        }
+      AEReady=true;
+      for(int i=0;i<width;i++)
+        {
+         datetime stamp=bars[end-width+i].time;
+         if(i+offset<prior&&AESlots[i+offset]==stamp)
+           {
+            AEValidity[i]=AEValidity[i+offset];
+            AEValues[i]=AEValues[i+offset];
+           }
+         else
+           {
+            datetime cutoff=CAlphaQCMProfileData::BarClose(stamp,AEPeriod);
+            int state=AEProvider.Value(0,cutoff,AEValues[i]);
+            if(state<0)
+              {
+               ReturnFalseEx(AEProvider.Error())
+              }
+            AEValidity[i]=(uchar)state;
+           }
+         AESlots[i]=stamp;
+         data[8*width+i]=(float)AEValidity[i];
+         if(!AEValidity[i])
+            AEReady=false;
+        }
+     }
+   int first=ArraySize(AESlots)-width;
+   if(first<0)
       return(false);
    for(int i=0;i<width;i++)
      {
-      if(values[i]==EMPTY_VALUE||!MathIsValidNumber((float)values[i]))
+      if(AESlots[first+i]!=bars[end-width+i].time)
          return(false);
-      data[7*width+i]=(float)values[i];
+      if(AEValidity[first+i])
+         data[7*width+i]=AEValues[first+i];
+      else if(!stage)
+         return(false);
      }
    return(true);
   }
@@ -77,11 +135,12 @@ bool AEPrime(CNet &model,const MqlRates &bars[],int end,int count,bool training)
      {
       ReturnFalse
      }
-   if(!norm.NewSession(bars[end-1].time))
+   if(AEPhysical==8?AEStaged==bars[end-1].time:!norm.NewSession(bars[end-1].time))
       return(true);
    count=MathMin(end,count);
    float values[];
-   if(ArrayResize(values,AE_CHANNELS*count)!=AE_CHANNELS*count)
+   int size=(AE_CHANNELS+(AEPhysical==8?1:0))*count;
+   if(ArrayResize(values,size)!=size)
      {
       ReturnFalse
      }
@@ -99,11 +158,16 @@ bool AEPrime(CNet &model,const MqlRates &bars[],int end,int count,bool training)
       values[4*count+i]=(float)bar.tick_volume;
      }
    CBufferFloat history;
-   if(!AEIndicatorWindow(values,bars,end,count)||!history.AssignArray(values)||!history.BufferCreate(model.GetOpenCL()))
+   if(!AEIndicatorWindow(values,bars,end,count,true)||!history.AssignArray(values)||!history.BufferCreate(model.GetOpenCL()))
      {
       ReturnFalse
      }
-   return(norm.Stage(GetPointer(history),bars,end,count,training));
+   if(!norm.Stage(GetPointer(history),bars,end,count,training))
+     {
+      ReturnFalse
+     }
+   AEStaged=bars[end-1].time;
+   return(true);
   }
 #include "../AlphaGen/Trajectory.mqh"
 
@@ -174,7 +238,7 @@ bool AEProfileTokens(string &tokens)
       bool series=id<=7||id==33||id==34||id==36;
       if(fields[1]=="SOURCE")
         {
-         string provider=id<=7?"OHLCV":id==36?"iCustom":"OHLC";
+         string provider=id<=7?"OHLCV":id==36?(ExternalSource==AQCM_FEATURE_CSV?"CSV":ExternalSource==AQCM_FEATURE_INDICATOR?"iCustom":"Rates"):"OHLC";
          valid=valid&&series&&!sources[id]&&size==4&&fields[3]==provider;
          sources[id]=true;
          continue;
@@ -252,15 +316,27 @@ bool AEConfigure(void)
    AEPhysical=used[36]?8:used[34]?7:used[33]?6:5;
    if(used[36])
      {
-      if(IndicatorName==""||IndicatorBuffer<0||RewardMode==D_S||RewardMode==D_full)
+      if(ExternalMaxAge<0||RewardMode==D_S||RewardMode==D_full)
         {
-         ReturnFalseEx("Token 36 requires a registered indicator and a reward without SHIFT")
+         ReturnFalseEx("Token 36 requires a valid age and a reward without SHIFT")
         }
-      AEIndicator=iCustom(_Symbol,TimeFrame,IndicatorName);
-      if(AEIndicator==INVALID_HANDLE)
+      AEPeriod=TimeFrame==PERIOD_CURRENT?_Period:TimeFrame;
+      SAQCMProfileFeature features[1];
+      features[0].name="External";
+      features[0].source=ExternalSource;
+      features[0].symbol=ExternalSymbol==""?_Symbol:ExternalSymbol;
+      features[0].timeframe=ExternalPeriod==PERIOD_CURRENT?AEPeriod:ExternalPeriod;
+      features[0].location=ExternalSource==AQCM_FEATURE_CSV?ExternalCsv:IndicatorName;
+      features[0].buffer=IndicatorBuffer;
+      features[0].max_age_seconds=ExternalMaxAge;
+      features[0].units="raw";
+      if(!AEProvider.Configure(features,_Symbol,AEPeriod,EvaluationWindow))
         {
-         ReturnFalseEx("iCustom initialization failed")
+         ReturnFalseEx(AEProvider.Error())
         }
+      if(ExternalSource!=AQCM_FEATURE_INDICATOR||ExternalMaxAge!=0||
+         features[0].symbol!=_Symbol||features[0].timeframe!=AEPeriod)
+         AESourceIdentity=AEProvider.Identity();
      }
    AEProgram=StringFormat("#define AE_NORMALIZED 1\n#define AG_VOCABULARY %d\n#define AE_CHANNELS %d\n",AECount,AEPhysical);
    AEProgram+=StringFormat("#define AE_HAS_BINARY %d\n#define AE_HAS_ROLL %d\n#define AE_HAS_PAIR %d\n",
@@ -302,6 +378,9 @@ bool StartModel(const bool train,const bool offline)
      }
    for(int attempt=0;attempt<2;attempt++)
      {
+      AEReady=true;
+      AEStaged=0;
+      ArrayFree(AESlots);
       AELoadFailed=false;
       ArrayInitialize(AEParent,0);
       AEFirstBar=0;
@@ -347,8 +426,6 @@ bool StartModel(const bool train,const bool offline)
 void OnDeinit(const int reason)
   {
    EventKillTimer();
-   if(AEIndicator!=INVALID_HANDLE)
-      IndicatorRelease(AEIndicator);
 #ifdef ALPHAGEN_STUDY
    ObjectDelete(0,"AlphaEvalStop");
    Comment("");

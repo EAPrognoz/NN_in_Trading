@@ -1946,7 +1946,7 @@ inline float BatchObservation(float inp,__global float *options,int shift,int ba
 __kernel void AEWindowNorm(__global float *input,__global float *options,
                            __global float *history,__global float *output,
                            int width,int channels,int start,int head,int capacity,
-                           int market_count,int account_count,int train_from,int account_mode)
+                           int market_count,int account_count,int train_from,int account_mode,int masked)
   {
    int channel=get_global_id(0);
    int shift=9*channel;
@@ -1957,6 +1957,13 @@ __kernel void AEWindowNorm(__global float *input,__global float *options,
    for(int i=first;i<end;i++)
      {
       int pos=account?channels*width+channel-channels:channel*width+i;
+      if(masked&&!account&&input[channels*width+i]==0.0f)
+        {
+         int slot=channel*capacity+(head+i)%capacity;
+         history[slot]=NAN;
+         history[3*channels*capacity+slot]=NAN;
+         continue;
+        }
       int update=account?account_mode==2:i>=train_from;
       float x=input[pos];
 #ifdef AE_NORMALIZED

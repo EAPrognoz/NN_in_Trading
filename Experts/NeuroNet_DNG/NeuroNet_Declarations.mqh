@@ -28150,6 +28150,7 @@ protected:
 
 
 #ifdef AQCM_ANALYTIC_PROFILE
+#define AQCM_FEATURE_DATA
 
 #define AQCM_PROFILE_VOCABULARY 64
 #define AQCM_PROFILE_MAX_TOKENS 64
@@ -28158,6 +28159,11 @@ protected:
 
 #define AQCM_PROFILE_HEADS_MAGIC   0x41515048
 #define AQCM_PROFILE_HEADS_VERSION 1
+#endif
+#ifdef NN_ALPHAEVAL
+#define AQCM_FEATURE_DATA
+#endif
+#ifdef AQCM_FEATURE_DATA
 
 //+------------------------------------------------------------------+
 //| ENUM_AQCM_FEATURE_SOURCE - Select the raw observation source     |
@@ -28188,6 +28194,92 @@ struct SAQCMProfileFeature
    string                   units;
   };
 
+#ifdef AQCM_ADVISOR
+
+#define AQCM_ANALYSIS_FORMAT 0x41515003
+#define AQCM_ANALYSIS_INFERENCE_FORMAT 0x41515002
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileObservation - Keep the event and publication times   |
+//+------------------------------------------------------------------+
+struct SAQCMProfileObservation
+  {
+   datetime       observed;
+   datetime       available;
+   float          value;
+  };
+
+//+------------------------------------------------------------------+
+//| SAQCMProfileSeries - Own the resources for one feature           |
+//+------------------------------------------------------------------+
+struct SAQCMProfileSeries
+  {
+   SAQCMProfileFeature      feature;
+   int                      indicator;
+   SAQCMProfileObservation observations[];
+  };
+
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Read observations at closed-bar cutoffs   |
+//+------------------------------------------------------------------+
+class CAlphaQCMProfileData
+  {
+private:
+   SAQCMProfileSeries m_series[];
+   string             m_clock_symbol;
+   ENUM_TIMEFRAMES    m_clock_period;
+   int                m_window;
+   string             m_error;
+   string             m_identity;
+   datetime           m_clock_opens[];
+   datetime           m_cutoffs[];
+   float              m_values[];
+   datetime           m_cached_cutoffs[];
+   float              m_cached_values[];
+
+public:
+   //--- CAlphaQCMProfileData - Start with no configured features
+                     CAlphaQCMProfileData():m_window(0) {}
+                    ~CAlphaQCMProfileData() { Clear(); }
+   bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
+                               const ENUM_TIMEFRAMES clock_period,const int window);
+   //--- 1 = valid, 0 = missing/stale, -1 = technical or invalid value.
+   //--- Window output is channel-major, oldest first. Value uses its cutoff directly.
+   int               Window(const datetime boundary,float &out[]);
+   int               Value(const int feature,const datetime boundary,float &out);
+   int               ClockValue(const int feature,const datetime boundary,float &out);
+   datetime          LastCutoff() const;
+   string            Error() const { return(m_error); }
+   string            Identity() const { return(m_identity); }
+   string            CsvIdentity(const datetime cutoff);
+
+   static datetime   BarClose(const datetime open,const ENUM_TIMEFRAMES period) { return(CloseTime(open,period)); }
+private:
+   void              Clear();
+   bool              Setup(SAQCMProfileSeries &series);
+   bool              LoadCsv(SAQCMProfileSeries &series);
+   int               ReadClock(const datetime boundary,const int required,int &closed);
+   int               ClockCutoffs(const datetime boundary);
+   int               Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   int               ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
+   static int        Published(const SAQCMProfileSeries &series,const datetime cutoff);
+   static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
+   bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
+   int               HistoryStatus(const string source,const int error);
+   int               Fail(const string message) { m_error=message; return(-1); }
+   int               Missing(const string message) { m_error=message; return(0); }
+   static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
+   static bool       ParseTimestamp(const string text,datetime &value);
+   static bool       ParseValue(const string text,float &value);
+   static string     CsvLine(const uchar &bytes[],int &position);
+   static int        ReadDigits(const string text,int &position);
+   static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
+  };
+
+#endif // AQCM_ADVISOR
+#endif // AQCM_FEATURE_DATA
+#ifdef AQCM_ANALYTIC_PROFILE
 enum ENUM_AQCM_PROFILE_TARGET
   {
    AQCM_TARGET_RETURN,
@@ -28521,87 +28613,6 @@ private:
   };
 
 #ifdef AQCM_ADVISOR
-
-#define AQCM_ANALYSIS_FORMAT 0x41515003
-#define AQCM_ANALYSIS_INFERENCE_FORMAT 0x41515002
-
-//+------------------------------------------------------------------+
-//| SAQCMProfileObservation - Keep the event and publication times   |
-//+------------------------------------------------------------------+
-struct SAQCMProfileObservation
-  {
-   datetime       observed;
-   datetime       available;
-   float          value;
-  };
-
-//+------------------------------------------------------------------+
-//| SAQCMProfileSeries - Own the resources for one feature           |
-//+------------------------------------------------------------------+
-struct SAQCMProfileSeries
-  {
-   SAQCMProfileFeature      feature;
-   int                      indicator;
-   SAQCMProfileObservation observations[];
-  };
-
-//+------------------------------------------------------------------+
-//| CAlphaQCMProfileData - Read observations at closed-bar cutoffs   |
-//+------------------------------------------------------------------+
-class CAlphaQCMProfileData
-  {
-private:
-   SAQCMProfileSeries m_series[];
-   string             m_clock_symbol;
-   ENUM_TIMEFRAMES    m_clock_period;
-   int                m_window;
-   string             m_error;
-   string             m_identity;
-   datetime           m_clock_opens[];
-   datetime           m_cutoffs[];
-   float              m_values[];
-   datetime           m_cached_cutoffs[];
-   float              m_cached_values[];
-
-public:
-   //--- CAlphaQCMProfileData - Start with no configured features
-                     CAlphaQCMProfileData():m_window(0) {}
-                    ~CAlphaQCMProfileData() { Clear(); }
-   bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
-                               const ENUM_TIMEFRAMES clock_period,const int window);
-   //--- 1 = valid, 0 = missing/stale, -1 = technical or invalid value.
-   //--- Window output is channel-major, oldest first. Value uses its cutoff directly.
-   int               Window(const datetime boundary,float &out[]);
-   int               Value(const int feature,const datetime boundary,float &out);
-   int               ClockValue(const int feature,const datetime boundary,float &out);
-   datetime          LastCutoff() const;
-   string            Error() const { return(m_error); }
-   string            Identity() const { return(m_identity); }
-   string            CsvIdentity(const datetime cutoff);
-
-private:
-   void              Clear();
-   bool              Setup(SAQCMProfileSeries &series);
-   bool              LoadCsv(SAQCMProfileSeries &series);
-   int               ReadClock(const datetime boundary,const int required,int &closed);
-   int               ClockCutoffs(const datetime boundary);
-   int               Read(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   int               ReadCsv(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   int               ReadNative(const SAQCMProfileSeries &series,const datetime cutoff,float &out);
-   static int        Published(const SAQCMProfileSeries &series,const datetime cutoff);
-   static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
-   bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
-   int               HistoryStatus(const string source,const int error);
-   int               Fail(const string message) { m_error=message; return(-1); }
-   int               Missing(const string message) { m_error=message; return(0); }
-   static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
-   static bool       ParseTimestamp(const string text,datetime &value);
-   static bool       ParseValue(const string text,float &value);
-   static string     CsvLine(const uchar &bytes[],int &position);
-   static int        ReadDigits(const string text,int &position);
-   static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
-  };
-
 //+------------------------------------------------------------------+
 //| CAlphaQCMProfileApplication - Run the analytical advisor         |
 //+------------------------------------------------------------------+

@@ -2059,6 +2059,12 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      {
       ReturnFalse
      }
+   if(!AEReady)
+     {
+      LastBarTime=boundary;
+      cycle_complete=true;
+      return(true);
+     }
 #endif
    if(!Pack(bars,end,boundary,true))
      {

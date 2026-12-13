@@ -56,6 +56,8 @@ bool AEProfileIdentity(const int type,const int timeframe)
    AEProfileWord(timeframe);
    AEProfileText(AEPhysical==8?IndicatorName:"");
    AEProfileWord(AEPhysical==8?IndicatorBuffer:0);
+   if(AESourceIdentity!="")
+      AEProfileText(AESourceIdentity);
    for(int i=0;i<AECount;i++)
       AEProfileWord(AEDictionary[i]);
    uchar key[];

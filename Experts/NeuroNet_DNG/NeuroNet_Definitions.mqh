@@ -13,7 +13,9 @@
 input string TokenIDs=""; // Ordered stable IDs after BOS, PAD and STOP
 input string IndicatorName=""; // Optional iCustom series, token 36
 input int IndicatorBuffer=0;
-int AEIndicator=INVALID_HANDLE;
+string AESourceIdentity="";
+bool AEReady=true;
+datetime AEStaged=0;
 int AEPhysical=5;
 int AECount=33;
 uint AEDictionary[64];

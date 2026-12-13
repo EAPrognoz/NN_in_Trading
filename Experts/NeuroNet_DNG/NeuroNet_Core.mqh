@@ -21881,6 +21881,8 @@ bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *outpu
    setArgument(kernel,10,m_account)
    setArgument(kernel,11,m_train)
    setArgument(kernel,12,m_mode)
+   int masked=(int)(staging&&AE_CHANNELS==8&&source.Total()==(AE_CHANNELS+1)*width);
+   setArgument(kernel,13,masked)
    kernelExecute(kernel,offset,work)
    kernel=def_k_AEWindowRead;
    work[0]=AE_CHANNELS*width;
@@ -21892,7 +21894,12 @@ bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *outpu
    kernelExecute(kernel,offset,work)
    AEHistory=GetPointer(m_history);
    AEHead=m_head;
-   m_market=MathMin(10001,m_market+width-m_train);
+   int observed=width-m_train;
+   if(masked)
+      for(int i=m_train;i<width;i++)
+         if(!source.At(AE_CHANNELS*width+i))
+            observed--;
+   m_market=MathMin(10001,m_market+observed);
    if(m_mode==2)
       m_account=MathMin(10001,m_account+1);
    return(true);

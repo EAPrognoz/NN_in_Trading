@@ -11,7 +11,7 @@
 #ifndef NEURONET_ALPHAQCM_APPLICATION_MQH
 #define NEURONET_ALPHAQCM_APPLICATION_MQH
 
-#ifdef AQCM_ANALYTIC_PROFILE
+#ifdef AQCM_FEATURE_DATA
 
 //+------------------------------------------------------------------+
 //| UAQCMProfileFloat - Serialize a value by its binary32 bits       |
@@ -630,6 +630,8 @@ int CAlphaQCMProfileData::ReadNative(const SAQCMProfileSeries &series,const date
    return(1);
   }
 
+#endif // AQCM_FEATURE_DATA
+#ifdef AQCM_ANALYTIC_PROFILE
 //+------------------------------------------------------------------+
 //| CAlphaQCMProfileApplication - Initialize the analytical advisor  |
 //+------------------------------------------------------------------+
@@ -2143,6 +2145,11 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    if(!AEPrime(model,bars,end,warmup_bars,training))
      {
       ReturnFalse
+     }
+   if(!AEReady)
+     {
+      rewarm_required=true;
+      return(SkipBoundary(boundary));
      }
 #endif
    if(!Pack(bars,end,boundary,true))
