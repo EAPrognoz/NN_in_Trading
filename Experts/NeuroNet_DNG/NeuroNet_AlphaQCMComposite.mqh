@@ -681,7 +681,9 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
    // The first newly issued ID also uniquely identifies this transaction.
    ulong first=m_candidate;
    m_candidate+=(ulong)count;
+#ifndef NN_ALPHAEVAL
    m_searchAttempts+=(ulong)count;
+#endif
    m_iTrials+=count;
    m_bWarmBudget=true;
    m_iBatchGenerated=count;
@@ -728,6 +730,9 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
             return(Broken(AQCM_UPDATE_INCONSISTENT));
          m_searchEpisodes++;
         }
+#ifdef NN_ALPHAEVAL
+      m_searchAttempts++;
+#endif
      }
 
    if(!m_boundedLearner&&!Learn())
@@ -972,6 +977,10 @@ bool CNeuronAlphaEvalQCMOCL::Search(CBufferFloat *market,const ulong boundary,co
 //+------------------------------------------------------------------+
 bool CNeuronAlphaEvalQCMOCL::Save(const int handle)
   {
+   if(m_iPendingTrade>=0||m_iTradeCount!=0||m_iTrainingKind!=0||HasSearchDebt())
+     {
+      ReturnFalseEx("Unfinished AlphaEval training transaction")
+     }
    if(!CNeuronAlphaQCMOCL::Save(handle))
      {
       ReturnFalse

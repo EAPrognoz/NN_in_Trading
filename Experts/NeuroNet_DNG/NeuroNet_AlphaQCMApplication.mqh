@@ -3260,6 +3260,11 @@ void CAlphaQCMApplication::StudyFinishProgress()
 //--- Finish reasons: end=1, stop=2, opening ruin=3, bar ruin=4.
 bool CAlphaQCMApplication::BeginStudyFinish(int reason,bool ruin)
   {
+#ifdef NN_ALPHAEVAL
+//--- A stop ends the history, but confirmed records still need their native updates.
+   if(reason==2)
+      stop_requested=false;
+#endif
    study_finish_reason=reason;
    study_finish_ruin=ruin;
    study_finish_saved=false;
@@ -3477,6 +3482,13 @@ bool CAlphaQCMApplication::StudyStep()
      }
    if(study_finish_stage>0)
      {
+#ifdef NN_ALPHAEVAL
+      if(stop_requested)
+        {
+         stop_requested=false;
+         study_finish_reason=2;
+        }
+#endif
       return(StudyFinishStep());
      }
    if(stop_requested)

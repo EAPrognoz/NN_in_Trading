@@ -1534,7 +1534,13 @@ bool CNeuronAlphaEvalGenOCL::SearchStep(CNeuronBaseOCL *source,const ulong bound
          return(true);
         }
      }
-   return(CNeuronAlphaGenOCL::SearchStep(source,boundary));
+   if(!CNeuronAlphaGenOCL::SearchStep(source,boundary))
+     {
+      m_bCorrupted=true;
+      m_iStatus=AG_CORRUPTED;
+      ReturnFalse
+     }
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -1542,6 +1548,10 @@ bool CNeuronAlphaEvalGenOCL::SearchStep(CNeuronBaseOCL *source,const ulong bound
 //+------------------------------------------------------------------+
 bool CNeuronAlphaEvalGenOCL::Save(const int handle)
   {
+   if(m_iPendingTrade>=0||m_iTradeCount!=0||m_iTrainingKind!=0||m_iTokenCount!=0||m_iPrefixLength!=0)
+     {
+      ReturnFalseEx("Unfinished AlphaEval training transaction")
+     }
    if(!CNeuronAlphaGenOCL::Save(handle))
      {
       ReturnFalse

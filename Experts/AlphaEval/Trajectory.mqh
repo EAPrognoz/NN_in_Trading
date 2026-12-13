@@ -4,6 +4,7 @@
 //+------------------------------------------------------------------+
 #ifndef ALPHAEVAL_TRAJECTORY_MQH
 #define ALPHAEVAL_TRAJECTORY_MQH
+#property tester_indicator "Examples\\ATR.ex5"
 #define NN_ALPHAEVAL
 #define NN_ALPHAQCM
 #define AQCM_ADVISOR
