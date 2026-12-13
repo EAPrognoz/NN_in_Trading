@@ -1645,7 +1645,13 @@ bool CAlphaGenApplication::Init(bool train,bool offline)
         {
          ReturnFalse
         }
+#ifdef NN_ALPHAEVAL
+      int last_shift=MathMax(1,iBarShift(_Symbol,TimeFrame,End-1,false));
+      int requested=start_shift+warmup_bars-last_shift+1;
+      int copied=CopyRates(_Symbol,TimeFrame,last_shift,requested,history);
+#else
       int copied=CopyRates(_Symbol,TimeFrame,1,start_shift+warmup_bars,history);
+#endif
       if(copied<=0)
         {
          ReturnFalse
@@ -1659,6 +1665,14 @@ bool CAlphaGenApplication::Init(bool train,bool offline)
         {
          ReturnFalse
         }
+#ifdef NN_ALPHAEVAL
+      if(copied!=requested||cursor<warmup_bars)
+        {
+         ReturnFalseEx("Incomplete training history or warmup")
+        }
+      PrintFormat("AlphaEval Study | AlphaGen | loaded %d bars, warmup %d, training %d [%s, %s], virtual execution",
+                  copied,cursor,copied-cursor,TimeToString(history[cursor].time),TimeToString(history[copied-1].time));
+#endif
       epoch=1;
      }
 #endif
@@ -3187,10 +3201,14 @@ bool CAlphaGenApplication::StudyStep()
       else
          if(agent.HasTraining())
             stage=StringFormat("PPO | buffered search transitions %d",agent.SearchTransitions());
+#ifdef NN_ALPHAEVAL
+      Comment(StringFormat("AlphaEval Study | AlphaGen | epoch %d/%d | %s\n%s\nbalance %.2f equity %.2f | virtual trades %I64u",
+                           epoch,Epochs,TimeToString(bar.time),stage,money.balance,money.equity,money.trades));
+#else
       Comment(StringFormat("AlphaGen Study | epoch %d/%d | %s\n%s\nActive pool %d | prepared pool %d\nSearch PPO updates %I64u | trade PPO updates %I64u",
                            epoch,Epochs,TimeToString(bar.time),stage,agent.ActiveCount(),agent.PreparedCount(),
                            agent.TokenUpdates(),agent.TradeUpdates()));
-
+#endif
       return(true);
      }
    if(!money.Bar(bar))
@@ -3206,7 +3224,15 @@ bool CAlphaGenApplication::StudyStep()
      }
    string pools=StringFormat("Pool active %d prepared %d | search PPO %I64u trade PPO %I64u",
                              agent.ActiveCount(),agent.PreparedCount(),agent.TokenUpdates(),agent.TradeUpdates());
+#ifdef NN_ALPHAEVAL
+   string progress=StringFormat("AlphaEval Study | AlphaGen | epoch %d/%d | %s | balance %.2f equity %.2f | virtual trades %I64u",
+                                epoch,Epochs,TimeToString(bar.time),money.balance,money.equity,money.trades);
+   Comment(progress,"\n",pools);
+   if(cursor%100==0||cursor==ArraySize(history))
+      Print(progress," | ",pools);
+#else
    Comment(pools,"\n",StringFormat("AlphaGen Study | epoch %d/%d | %s\nbalance %.2f equity %.2f | virtual trades %I64u | updates %I64u\nUse the button to stop and save",epoch,Epochs,TimeToString(bar.time),money.balance,money.equity,money.trades,updates));
+#endif
 
    return(true);
   }

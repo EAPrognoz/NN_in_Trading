@@ -1629,6 +1629,14 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
         {
          ReturnFalse
         }
+#ifdef NN_ALPHAEVAL
+      if(copied!=requested||cursor<warmup_bars)
+        {
+         ReturnFalseEx("Incomplete training history or warmup")
+        }
+      PrintFormat("AlphaEval Study | AlphaQCM | loaded %d bars, warmup %d, training %d [%s, %s], virtual execution",
+                  copied,cursor,copied-cursor,TimeToString(history[cursor].time),TimeToString(history[copied-1].time));
+#endif
       epoch=1;
      }
 #endif
@@ -3571,10 +3579,14 @@ bool CAlphaQCMApplication::StudyStep()
       else
          if(qcm.HasTraining())
             stage="Applying a training update";
+#ifdef NN_ALPHAEVAL
+      Comment(StringFormat("AlphaEval Study | AlphaQCM | epoch %d/%d | %s\n%s\nbalance %.2f equity %.2f | virtual trades %I64u",
+                           epoch,Epochs,TimeToString(bar.time),stage,money.balance,money.equity,money.trades));
+#else
       Comment(StringFormat("AlphaQCM Study | epoch %d/%d | %s\n%s\nActive pool %d | prepared pool %d\nQ/IQN updates %I64u | trade PPO updates %I64u",
                            epoch,Epochs,TimeToString(bar.time),stage,qcm.ActiveCount(),qcm.PreparedCount(),
                            qcm.SearchU(),qcm.TradeUpdates()));
-
+#endif
       return(true);
      }
    if(!money.Bar(bar))
@@ -3592,7 +3604,15 @@ bool CAlphaQCMApplication::StudyStep()
    string pools=StringFormat("Active %d gen %I64u | prepared %d rev %I64u | V %I64u U %I64u | trade PPO %I64u",
                              qcm.ActiveCount(),qcm.ActiveGeneration(),qcm.PreparedCount(),qcm.PreparedRevision(),
                              qcm.SearchV(),qcm.SearchU(),qcm.TradeUpdates());
+#ifdef NN_ALPHAEVAL
+   string progress=StringFormat("AlphaEval Study | AlphaQCM | epoch %d/%d | %s | balance %.2f equity %.2f | virtual trades %I64u",
+                                epoch,Epochs,TimeToString(bar.time),money.balance,money.equity,money.trades);
+   Comment(progress,"\n",pools);
+   if(cursor%100==0||cursor==ArraySize(history))
+      Print(progress," | ",pools);
+#else
    Comment(pools,"\n",StringFormat("AlphaQCM Study | epoch %d/%d | %s\nbalance %.2f equity %.2f | virtual trades %I64u | updates %I64u\nUse the button to stop and save",epoch,Epochs,TimeToString(bar.time),money.balance,money.equity,money.trades,updates));
+#endif
 
    return(true);
   }

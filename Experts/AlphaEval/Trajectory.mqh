@@ -303,6 +303,9 @@ bool StartModel(const bool train,const bool offline)
    for(int attempt=0;attempt<2;attempt++)
      {
       AELoadFailed=false;
+      ArrayInitialize(AEParent,0);
+      AEFirstBar=0;
+      AELastBar=0;
       if(SearchFramework==AlphaQCM)
         {
          AlphaQCMRuntime=new CAlphaQCMOpenCL();

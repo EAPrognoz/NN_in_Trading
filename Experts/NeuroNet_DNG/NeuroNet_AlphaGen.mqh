@@ -68,28 +68,71 @@ bool AEProfileIdentity(const int type,const int timeframe)
    return(true);
   }
 //+------------------------------------------------------------------+
-//| AEProfileIO - Check exact descriptor bytes and SHA-256           |
+//| AEReadParent - Identify the exact original stream once           |
+//+------------------------------------------------------------------+
+bool AEReadParent(const int handle)
+  {
+   ulong position=FileTell(handle);
+   ulong size=FileSize(handle);
+   uchar bytes[];
+   uchar key[];
+   uchar hash[];
+   if(!size||size>INT_MAX||!FileSeek(handle,0,SEEK_SET)||FileReadArray(handle,bytes,0,(int)size)!=size||
+      !FileSeek(handle,(long)position,SEEK_SET)||CryptEncode(CRYPT_HASH_SHA256,bytes,key,hash)!=32||
+      ArrayCopy(AEParent,hash,0,0,32)!=32)
+     {
+      ReturnFalseEx("Cannot identify AlphaEval parent model")
+     }
+   return(true);
+  }
+
+//+------------------------------------------------------------------+
+//| AEProfileIO - Validate the profile and optional session record   |
 //+------------------------------------------------------------------+
 bool AEProfileIO(const int handle,const bool restore)
   {
    uint size=ArraySize(AEProfile);
+//--- Session record v1: parent SHA-256, first and last closed bar, SHA-256.
+   uint length=size+80;
+   uchar bytes[];
+   uchar key[];
+   uchar hash[];
    if(!restore)
      {
-      dFileWriteUInt(handle,size)
-      if(FileWriteArray(handle,AEProfile,0,size)!=size)
+      if(AEFirstBar<=0||AELastBar<AEFirstBar||ArrayResize(bytes,48)!=48||ArrayCopy(bytes,AEParent,0,0,32)!=32)
+        {
+         ReturnFalseEx("Incomplete AlphaEval session")
+        }
+      for(int i=0;i<8;i++)
+        {
+         bytes[32+i]=(uchar)((ulong)AEFirstBar>>(8*i));
+         bytes[40+i]=(uchar)((ulong)AELastBar>>(8*i));
+        }
+      dFileWriteUInt(handle,length)
+      if(CryptEncode(CRYPT_HASH_SHA256,bytes,key,hash)!=32||FileWriteArray(handle,AEProfile,0,size)!=size||
+         FileWriteArray(handle,bytes,0,48)!=48||FileWriteArray(handle,hash,0,32)!=32)
         {
          ReturnFalse
         }
+      PrintFormat("AlphaEval session history [%s, %s]",TimeToString(AEFirstBar),TimeToString(AELastBar));
       return(true);
      }
-   uint length=0;
    dFileReadUInt(handle,length)
-   uchar bytes[];
-   if(length!=size||FileReadArray(handle,bytes,0,size)!=size||ArrayCompare(bytes,AEProfile)!=0)
+   if((length!=size&&length!=size+80)||FileReadArray(handle,bytes,0,size)!=size||ArrayCompare(bytes,AEProfile)!=0)
      {
       ReturnFalseEx("Incompatible AlphaEval profile or checksum")
      }
-   return(true);
+   if(length!=size)
+     {
+      uchar stored[];
+      if(ArrayResize(bytes,48)!=48||FileReadArray(handle,bytes,0,48)!=48||FileReadArray(handle,stored,0,32)!=32||
+         CryptEncode(CRYPT_HASH_SHA256,bytes,key,hash)!=32||ArrayCompare(hash,stored)!=0)
+        {
+         ReturnFalseEx("Invalid AlphaEval session record")
+        }
+     }
+//--- Verification loads must not change the parent of the current run.
+   return(AEFirstBar!=0||AEReadParent(handle));
   }
 #endif
 

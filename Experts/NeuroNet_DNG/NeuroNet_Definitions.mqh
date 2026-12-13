@@ -19,6 +19,9 @@ int AECount=33;
 uint AEDictionary[64];
 string AEProgram="";
 uchar AEProfile[];
+uchar AEParent[32];
+datetime AEFirstBar=0;
+datetime AELastBar=0;
 bool AELoadFailed=false;
 #define AG_VOCABULARY AECount
 #define AE_CHANNELS AEPhysical

@@ -21783,6 +21783,13 @@ bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool tra
    m_train=training?m_start:AE_WIDTH;
    if((m_last==0||latest<m_last)&&m_market>1)
       m_train=training?AE_WIDTH-1:AE_WIDTH;
+   if(training)
+     {
+      if(!AEFirstBar||AEFirstBar>latest)
+         AEFirstBar=latest;
+      if(latest>AELastBar)
+         AELastBar=latest;
+     }
    m_last=latest;
    m_mode=account?(training&&latest!=m_snapshot?2:1):0;
    if(m_mode==2)
@@ -21834,6 +21841,13 @@ bool CNeuronAlphaEvalNormOCL::Stage(CBufferFloat *buffer,const MqlRates &bars[],
    m_train=training?m_start:count;
    if((!m_last||latest<m_last)&&m_market>1)
       m_train=training?count-1:count;
+   if(training)
+     {
+      if(!AEFirstBar||AEFirstBar>bars[end-count].time)
+         AEFirstBar=bars[end-count].time;
+      if(latest>AELastBar)
+         AELastBar=latest;
+     }
    m_mode=0;
    m_last=latest;
    if(!Normalize(buffer,buffer,count,true))
