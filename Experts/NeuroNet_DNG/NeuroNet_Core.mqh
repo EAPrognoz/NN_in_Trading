@@ -21768,7 +21768,18 @@ bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool tra
       m_start=0;
       m_snapshot=0;
      }
-   m_head=(m_head+AE_WIDTH-m_start)%AE_CAPACITY;
+   int added=AE_WIDTH-m_start;
+   if(added>0)
+     {
+      int keep=EvaluationWindow-added;
+      if((keep>0&&ArrayCopy(AEClock,AEClock,AG_CTX_SIZE,AG_CTX_SIZE+5*added,5*keep)!=5*keep)||
+         ArrayCopy(AEClock,metadata,AG_CTX_SIZE+5*keep,AG_CTX_SIZE+5*m_start,5*added)!=5*added)
+        {
+         ReturnFalseEx("Failed to advance the evaluation clock")
+        }
+      AEAvailable=MathMin(EvaluationWindow,AEAvailable+added);
+     }
+   m_head=(m_head+added)%AE_CAPACITY;
    m_train=training?m_start:AE_WIDTH;
    if((m_last==0||latest<m_last)&&m_market>1)
       m_train=training?AE_WIDTH-1:AE_WIDTH;
@@ -21806,6 +21817,17 @@ bool CNeuronAlphaEvalNormOCL::Stage(CBufferFloat *buffer,const MqlRates &bars[],
      {
       added=count;
       m_snapshot=0;
+     }
+   if(added>0)
+     {
+      AEAvailable=MathMin(EvaluationWindow,count);
+      for(int i=0;i<AEAvailable;i++)
+        {
+         ulong stamp=(ulong)bars[end-AEAvailable+i].time;
+         int pos=AG_CTX_SIZE+5*(EvaluationWindow-AEAvailable+i);
+         for(int j=0;j<4;j++)
+            AEClock[pos+j]=(float)((stamp>>(16*j))&65535);
+        }
      }
    m_head=(m_head+added+AE_WIDTH+AE_CAPACITY-count)%AE_CAPACITY;
    m_start=count-added;

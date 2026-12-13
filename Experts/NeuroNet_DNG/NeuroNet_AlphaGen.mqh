@@ -40,13 +40,13 @@ bool AEProfileIdentity(const int type,const int timeframe)
    AEProfileWord(type);
    AEProfileWord(AEPhysical);
    AEProfileWord(AECount);
-   AEProfileWord(AE_WIDTH);
+   AEProfileWord(EvaluationWindow);
    AEProfileWord(20);
    AEProfileWord(10000);
    AEProfileWord(AE_K);
    AEProfileWord(1);
    AEProfileWord(8);
-   AEProfileWord(0x3a83126f);
+   AEProfileWord(0x3a83126f); // Ridge lambda, 0.001 in binary32.
    AEProfileWord((uint)RewardMode);
    AEProfileWord((uint)NoiseSeed);
    AEProfileWord((uint)(NoiseSeed>>32));

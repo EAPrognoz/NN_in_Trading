@@ -16,6 +16,9 @@ class CAlphaGenPool
 protected:
    COpenCLMy    *OpenCL;
 #ifdef NN_ALPHAEVAL
+   CBufferFloat m_eval_config;
+   CBufferFloat m_eval_market;
+   CBufferFloat m_eval_time;
    CBufferFloat m_before;
    CBufferFloat m_scratch;
    CBufferFloat m_columns;

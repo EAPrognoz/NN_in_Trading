@@ -24,6 +24,7 @@ enum ENUM_AE_DEVICE
    CPU_ONLY=CL_USE_CPU_ONLY
   };
 input ENUM_AE_FRAMEWORK SearchFramework=AlphaQCM;
+input string ProfileFile=""; // Optional UTF-8 TSV profile in Common/Files
 input ENUM_AE_DEVICE    OpenCLDevice=AUTO;
 #define NN_OPENCL_DEVICE OpenCLDevice
 bool ae_account=false;
@@ -114,12 +115,100 @@ CAlphaGenApplication *Gen=NULL;
 #include "../NeuroNet_DNG/NeuroNet_AlphaQCMApplication.mqh"
 
 //+------------------------------------------------------------------+
+//| AEProfileTokens - Read a typed Common/Files vocabulary           |
+//+------------------------------------------------------------------+
+bool AEProfileTokens(string &tokens)
+  {
+   tokens=TokenIDs;
+   if(ProfileFile=="")
+      return(true);
+   if(tokens!="")
+     {
+      ReturnFalseEx("Select either TokenIDs or ProfileFile")
+     }
+   int file=FileOpen(ProfileFile,FILE_READ|FILE_TXT|FILE_ANSI|FILE_COMMON|FILE_SHARE_READ,0,CP_UTF8);
+   if(file==INVALID_HANDLE)
+     {
+      ReturnFalseEx("Cannot open AlphaEval UTF-8 profile")
+     }
+   bool model=false;
+   bool reward=false;
+   bool valid=true;
+   bool sources[64];
+   ArrayInitialize(sources,false);
+   int line=0;
+   while(valid&&!FileIsEnding(file))
+     {
+      line++;
+      string row=FileReadString(file);
+      string fields[];
+      int size=StringSplit(row,'\t',fields);
+      if(size<3||fields[0]!="AE1")
+        {
+         valid=false;
+         break;
+        }
+      for(int i=0;i<size;i++)
+         for(int j=0;j<StringLen(fields[i]);j++)
+            if(StringGetCharacter(fields[i],j)<32)
+               valid=false;
+      if(fields[1]=="MODEL")
+        {
+         valid=valid&&!model&&size==3&&fields[2]==EnumToString(SearchFramework);
+         model=true;
+         continue;
+        }
+      if(fields[1]=="REWARD")
+        {
+         valid=valid&&!reward&&size==4&&fields[2]==EnumToString(RewardMode)&&fields[3]==IntegerToString(EvaluationWindow);
+         reward=true;
+         continue;
+        }
+      int id=(int)StringToInteger(fields[2]);
+      if(id<3||id>63||IntegerToString(id)!=fields[2])
+        {
+         valid=false;
+         break;
+        }
+      bool series=id<=7||id==33||id==34||id==36;
+      if(fields[1]=="SOURCE")
+        {
+         string provider=id<=7?"OHLCV":id==36?"iCustom":"OHLC";
+         valid=valid&&series&&!sources[id]&&size==4&&fields[3]==provider;
+         sources[id]=true;
+         continue;
+        }
+      valid=valid&&fields[1]=="TOKEN"&&size==3&&(!series||sources[id]);
+      tokens+=(tokens==""?"":",")+fields[2];
+     }
+   FileClose(file);
+   if(!valid||!model||!reward||tokens=="")
+     {
+      ReturnFalseEx(StringFormat("Invalid or incomplete AlphaEval profile at line %d",line))
+     }
+   return(true);
+  }
+//+------------------------------------------------------------------+
 //| AEConfigure - Validate and bind the dense runtime vocabulary     |
 //+------------------------------------------------------------------+
 bool AEConfigure(void)
   {
+   if(EvaluationWindow!=512&&EvaluationWindow!=1024&&EvaluationWindow!=2048)
+     {
+      ReturnFalseEx("Unsupported AlphaEval window")
+     }
+   if(ArrayResize(AEClock,AG_CTX_SIZE+5*EvaluationWindow)!=AG_CTX_SIZE+5*EvaluationWindow)
+     {
+      ReturnFalse
+     }
+   ArrayInitialize(AEClock,0.0f);
    string ids[];
-   int n=TokenIDs==""?30:StringSplit(TokenIDs,',',ids);
+   string tokens;
+   if(!AEProfileTokens(tokens))
+     {
+      ReturnFalse
+     }
+   int n=tokens==""?30:StringSplit(tokens,',',ids);
    if(n<1||n>61)
      {
       ReturnFalseEx("Expected 1 to 61 operand and operator IDs")
@@ -135,7 +224,7 @@ bool AEConfigure(void)
    for(int i=0;i<AECount;i++)
      {
       int id=i;
-      if(i>=3&&TokenIDs!="")
+      if(i>=3&&tokens!="")
         {
          id=(int)StringToInteger(ids[i-3]);
          if(id<3||id>=64||IntegerToString(id)!=ids[i-3])
@@ -175,6 +264,12 @@ bool AEConfigure(void)
    AEProgram=StringFormat("#define AE_NORMALIZED 1\n#define AG_VOCABULARY %d\n#define AE_CHANNELS %d\n",AECount,AEPhysical);
    AEProgram+=StringFormat("#define AE_HAS_BINARY %d\n#define AE_HAS_ROLL %d\n#define AE_HAS_PAIR %d\n",
                            (int)binary,(int)roll,(int)pair);
+   int fit=EvaluationWindow/2;
+   int block=EvaluationWindow==512?40:(EvaluationWindow==1024?120:256);
+   int score=EvaluationWindow-1-3*block;
+   AEProgram+=StringFormat("#define AE_EVAL %d\n#define AE_FIT %d\n#define AE_BLOCK %d\n",EvaluationWindow,fit,block);
+   AEProgram+=StringFormat("#define AE_FIRST %d\n#define AE_GAP %d\n#define AE_SCORE %d\n#define AE_LAST %d\n",
+                           score-fit-1,score-1,score,EvaluationWindow-2);
    AEProgram+="__constant int ae_ids[]={"+table+"};\n";
    PrintFormat("AlphaEval V=%d F=%d reward=%s tokens=%s",AECount,AEPhysical,EnumToString(RewardMode),table);
    return(true);

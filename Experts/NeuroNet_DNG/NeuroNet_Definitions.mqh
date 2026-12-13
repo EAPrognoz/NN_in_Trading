@@ -28,6 +28,9 @@ enum ENUM_AE_REWARD
   };
 input ENUM_AE_REWARD RewardMode=D_full;
 input ulong NoiseSeed=42;
+input int EvaluationWindow=512; // AlphaEval window (512, 1024 or 2048)
+float AEClock[];
+int AEAvailable=0;
 ulong AEKey=0;
 class CBufferFloat;
 CBufferFloat *AEHistory=NULL;

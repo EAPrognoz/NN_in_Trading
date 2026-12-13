@@ -2117,13 +2117,13 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
    int slot=target?2*AE_K:is_new*AE_K+rank;
    int bad=0;
    float scale=0;
-   for(int i=134+lane;i<=510;i+=64)
+   for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
      {
-      if(i==390)
+      if(i==AE_GAP)
          continue;
       if(status[i]!=AG_OK)
          bad+=status[i]==AG_INVALID?1:1024;
-      if(i<390)
+      if(i<AE_GAP)
          scale=fmax(scale,fabs(raw[i]));
      }
    float issues=AESum(bad,tree);
@@ -2137,22 +2137,22 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
      }
    scale=tree[0]>0?tree[0]:1.0f;
    barrier(CLK_LOCAL_MEM_FENCE);
-   float origin=raw[134]/scale;
+   float origin=raw[AE_FIRST]/scale;
    float total=0;
-   for(int i=134+lane;i<390;i+=64)
+   for(int i=AE_FIRST+lane;i<AE_GAP;i+=64)
       total+=raw[i]/scale-origin;
-   float mean=AESum(total,tree)/256;
+   float mean=AESum(total,tree)/AE_FIT;
    total=0;
-   for(int i=134+lane;i<390;i+=64)
+   for(int i=AE_FIRST+lane;i<AE_GAP;i+=64)
      {
       float v=(raw[i]/scale-origin)-mean;
       total+=v*v;
      }
-   float sd=sqrt(AESum(total,tree)/256);
+   float sd=sqrt(AESum(total,tree)/AE_FIT);
    if(lane==0)
       meta[slot==2*AE_K?3*AE_K:slot]=issues>=1024?-2:issues>0?-1:sd>1e-7f;
-   for(int i=134+lane;i<=510;i+=64)
-      x[slot*w+i]=target&&i>390?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
+   for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
+      x[slot*w+i]=target&&i>AE_GAP?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
   }
 //+------------------------------------------------------------------+
 //| AECorrelation - Signed Pearson or exact midrank correlation      |
@@ -2160,29 +2160,46 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
 inline float AECorrelation(__local float *a,__local float *b,int ranks,__local float *tree)
   {
    int lane=get_local_id(0);
-   float x=0;
-   float y=0;
-   if(lane<40)
+   float sx=0;
+   float sy=0;
+   float vx[4];
+   float vy[4];
+   for(int row=lane;row<AE_BLOCK;row+=64)
      {
+      float x=0;
+      float y=0;
       if(ranks)
-         for(int i=0;i<40;i++)
+         for(int i=0;i<AE_BLOCK;i++)
            {
-            x+=a[i]<a[lane]?1.0f:(a[i]==a[lane]?0.5f:0.0f);
-            y+=b[i]<b[lane]?1.0f:(b[i]==b[lane]?0.5f:0.0f);
+            x+=a[i]<a[row]?1.0f:(a[i]==a[row]?0.5f:0.0f);
+            y+=b[i]<b[row]?1.0f:(b[i]==b[row]?0.5f:0.0f);
            }
       else
         {
-         x=a[lane]-a[0];
-         y=b[lane]-b[0];
+         x=a[row]-a[0];
+         y=b[row]-b[0];
         }
+      vx[row/64]=x;
+      vy[row/64]=y;
+      sx+=x;
+      sy+=y;
      }
-   float mx=AESum(x,tree)/40;
-   float my=AESum(y,tree)/40;
-   x=lane<40?x-mx:0;
-   y=lane<40?y-my:0;
-   float xx=AESum(x*x,tree);
-   float yy=AESum(y*y,tree);
-   float xy=AESum(x*y,tree);
+   float mx=AESum(sx,tree)/AE_BLOCK;
+   float my=AESum(sy,tree)/AE_BLOCK;
+   float xx=0;
+   float yy=0;
+   float xy=0;
+   for(int row=lane;row<AE_BLOCK;row+=64)
+     {
+      float x=vx[row/64]-mx;
+      float y=vy[row/64]-my;
+      xx+=x*x;
+      yy+=y*y;
+      xy+=x*y;
+     }
+   xx=AESum(xx,tree);
+   yy=AESum(yy,tree);
+   xy=AESum(xy,tree);
    float corr=xx>0&&yy>0?(xy/sqrt(xx))/sqrt(yy):0;
    return(isfinite(corr)&&fabs(corr)<=1.00001f?clamp(corr,-1.0f,1.0f):NAN);
   }
@@ -2215,12 +2232,12 @@ __kernel void AEGram(__global const float *x,__global float *gram,int k0,int k1)
    if(j<i)
       return;
    __local float tree[64];
-   int a=(side*AE_K+i)*AE_WIDTH;
-   int b=(j==k?2*AE_K:side*AE_K+j)*AE_WIDTH;
+   int a=(side*AE_K+i)*AE_EVAL;
+   int b=(j==k?2*AE_K:side*AE_K+j)*AE_EVAL;
    float sum=0;
-   for(int t=134+get_local_id(0);t<390;t+=64)
+   for(int t=AE_FIRST+get_local_id(0);t<AE_GAP;t+=64)
       sum+=x[a+t]*x[b+t];
-   float dot=AESum(sum,tree)/256+(i==j?0.001f:0.0f);
+   float dot=AESum(sum,tree)/AE_FIT+(i==j?0.001f:0.0f);
    if(!get_local_id(0))
      {
       int base=side*AE_K*(AE_K+1);
@@ -2244,8 +2261,8 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    int n=k-(skip>=0);
    __local float tree[64];
    __local float weights[AE_K];
-   __local float a[40];
-   __local float b[40];
+   __local float a[AE_BLOCK];
+   __local float b[AE_BLOCK];
    __global float *mat=workspace+role*AE_K*AE_K;
    __global const float *g=gram+side*AE_K*(AE_K+1);
    int bad=0;
@@ -2322,15 +2339,15 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    float q[3];
    for(int block=0;block<3;block++)
      {
-      if(lane<40)
+      for(int row=lane;row<AE_BLOCK;row+=64)
         {
-         int t=391+block*40+lane;
+         int t=AE_SCORE+block*AE_BLOCK+row;
          float sum=0;
          float carry=0;
          for(int j=0;j<n;j++)
-            AEAccumulate(weights[j]*x[(side*AE_K+j+(skip>=0&&j>=skip))*AE_WIDTH+t],&sum,&carry);
-         a[lane]=sum;
-         b[lane]=x[2*AE_K*AE_WIDTH+t];
+            AEAccumulate(weights[j]*x[(side*AE_K+j+(skip>=0&&j>=skip))*AE_EVAL+t],&sum,&carry);
+         a[row]=sum;
+         b[row]=x[2*AE_K*AE_EVAL+t];
         }
       barrier(CLK_LOCAL_MEM_FENCE);
       float ic=AECorrelation(a,b,0,tree);
@@ -2372,7 +2389,7 @@ __kernel void AEShift(__global const float *history,__global const float *time,
    for(int j=0;j<2;j++)
      {
       ulong stamp=0;
-      int offset=AG_CTX_SIZE+(j?i:AE_WIDTH-1)*5;
+      int offset=AG_CTX_SIZE+(j?i:AE_EVAL-1)*5;
       for(int k=0;k<4;k++)
          stamp|=(ulong)time[offset+k]<<(16*k);
       h=AEWord(h,stamp);
@@ -2414,7 +2431,7 @@ __kernel void AEShift(__global const float *history,__global const float *time,
          raw=(history[3*span+left*AE_CAPACITY+pos]+delta)-(history[3*span+right*AE_CAPACITY+pos]+delta);
         }
       float value=c==4?history[slot]:(raw>0||c>=5)?(raw-history[span+slot])/sqrt(history[2*span+slot]):NAN;
-      scenarios[(rep*AE_CHANNELS+c)*AE_WIDTH+i]=value;
+      scenarios[(rep*AE_CHANNELS+c)*AE_EVAL+i]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -2431,32 +2448,34 @@ __kernel void AEStability(__global const float *noise,__global const float *cfg,
       return;
    int index=(int)meta[2*AE_K+held]-1;
    int t=(int)cfg[AG_CFG_MAX_TOKENS];
-   int step=2*AE_WIDTH*(t+1);
+   int step=2*AE_EVAL*(t+1);
    __global const float *record=after+10+index*AGPoolStride(cfg);
-   __global float *clean=scratch+(k0+index)*step+2*AE_WIDTH*t;
+   __global float *clean=scratch+(k0+index)*step+2*AE_EVAL*t;
    __global float *stack=scratch+(2*AE_K+1+rep)*step;
-   __global float *raw=stack+2*AE_WIDTH*t;
-   __global float *status=raw+AE_WIDTH;
-   __local float a[40];
-   __local float b[40];
+   __global float *raw=stack+2*AE_EVAL*t;
+   __global float *status=raw+AE_EVAL;
+   __local float a[AE_BLOCK];
+   __local float b[AE_BLOCK];
    __local float tree[64];
    __local int syntax;
-   __global const float *market=noise+rep*AE_WIDTH*AE_CHANNELS;
-   AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,stack+AE_WIDTH*t,raw,status,1,&syntax);
+   __global const float *market=noise+rep*AE_EVAL*AE_CHANNELS;
+   AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,stack+AE_EVAL*t,raw,status,1,&syntax);
    barrier(CLK_GLOBAL_MEM_FENCE);
    int bad=0;
-   for(int i=lane;i<AE_CHANNELS*AE_WIDTH;i+=64)
+   for(int i=lane;i<AE_CHANNELS*AE_EVAL;i+=64)
       bad+=!isfinite(market[i]);
    float sum=AESum(bad,tree)>0?NAN:0;
    for(int j=0;j<3;j++)
      {
-      int row=391+j*40+lane;
-      if(lane<40)
+      int issues=0;
+      for(int i=lane;i<AE_BLOCK;i+=64)
         {
-         a[lane]=clean[row];
-         b[lane]=raw[row];
+         int row=AE_SCORE+j*AE_BLOCK+i;
+         a[i]=clean[row];
+         b[i]=raw[row];
+         issues+=status[row]==AG_OK?0:status[row]==AG_INVALID?1:1024;
         }
-      float issue=AESum(lane>=40||status[row]==AG_OK?0:status[row]==AG_INVALID?1:1024,tree);
+      float issue=AESum(issues,tree);
       if(issue>=1024)
          sum=NAN;
       else if(issue==0)
@@ -2473,7 +2492,7 @@ inline float AEDot(__global const float *a,__global const float *b)
   {
    float value=0;
    float carry=0;
-   for(int i=0;i<256;i++)
+   for(int i=0;i<AE_FIT;i++)
       AEAccumulate(a[i]*b[i],&value,&carry);
    return(value);
   }
@@ -2494,11 +2513,11 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
    __local float tree[64];
    __local int pivot;
    __local int basis[AE_K];
-   __global const float *z=x+AE_K*AE_WIDTH+134;
+   __global const float *z=x+AE_K*AE_EVAL+AE_FIRST;
    if(pos>0&&(mode==5||mode==7))
      {
-      for(int i=lane;i<k1*256;i+=64)
-         qr[i]=z[(i/256)*AE_WIDTH+i%256]/16;
+      for(int i=lane;i<k1*AE_FIT;i+=64)
+         qr[i]=z[(i/AE_FIT)*AE_EVAL+i%AE_FIT]/sqrt((float)AE_FIT);
       barrier(CLK_GLOBAL_MEM_FENCE);
       int rank=0;
       for(int p=0;p<k1-1;p++)
@@ -2508,7 +2527,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
             int used=i==held;
             for(int j=0;j<rank;j++)
                used|=basis[j]==i;
-            norms[i]=used?0:AEDot(qr+i*256,qr+i*256);
+            norms[i]=used?0:AEDot(qr+i*AE_FIT,qr+i*AE_FIT);
            }
          barrier(CLK_LOCAL_MEM_FENCE);
          if(!lane)
@@ -2527,26 +2546,26 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(pivot<0)
             break;
          int col=pivot;
-         __global float *q=qr+col*256;
+         __global float *q=qr+col*AE_FIT;
          // Reorthogonalize against the entire basis before normalizing a small pivot.
          for(int j=0;j<rank;j++)
            {
-            __global float *previous=qr+basis[j]*256;
+            __global float *previous=qr+basis[j]*AE_FIT;
             float value=0;
-            for(int i=lane;i<256;i+=64)
+            for(int i=lane;i<AE_FIT;i+=64)
                value+=q[i]*previous[i];
             float proj=AESum(value,tree);
-            for(int i=lane;i<256;i+=64)
+            for(int i=lane;i<AE_FIT;i+=64)
                q[i]-=proj*previous[i];
             barrier(CLK_GLOBAL_MEM_FENCE);
            }
          float length2=0;
-         for(int i=lane;i<256;i+=64)
+         for(int i=lane;i<AE_FIT;i+=64)
             length2+=q[i]*q[i];
          float length=sqrt(AESum(length2,tree));
          if(length<=1e-5f)
            {
-            for(int i=lane;i<256;i+=64)
+            for(int i=lane;i<AE_FIT;i+=64)
                q[i]=0;
             barrier(CLK_GLOBAL_MEM_FENCE);
             continue;
@@ -2554,7 +2573,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(!lane)
             basis[rank]=col;
          rank++;
-         for(int i=lane;i<256;i+=64)
+         for(int i=lane;i<AE_FIT;i+=64)
             q[i]/=length;
          barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
          for(int j=lane;j<k1;j+=64)
@@ -2564,9 +2583,9 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
                used|=basis[r]==j;
             if(used)
                continue;
-            __global float *v=qr+j*256;
+            __global float *v=qr+j*AE_FIT;
             float dot=AEDot(v,q);
-            for(int i=0;i<256;i++)
+            for(int i=0;i<AE_FIT;i++)
                v[i]-=dot*q[i];
            }
          barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
@@ -2574,7 +2593,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
       float error=0;
       for(int i=lane;i<rank*rank;i+=64)
         {
-         float dot=AEDot(qr+basis[i/rank]*256,qr+basis[i%rank]*256);
+         float dot=AEDot(qr+basis[i/rank]*AE_FIT,qr+basis[i%rank]*AE_FIT);
          error+=fabs(dot-(i/rank==i%rank))>1e-4f;
         }
       float residual=0;
@@ -2584,14 +2603,14 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(j==held||meta[AE_K+j]<=0)
             continue;
          count++;
-         __global float *v=qr+(AE_K+j)*256;
-         for(int i=0;i<256;i++)
-            v[i]=z[j*AE_WIDTH+i]/16;
+         __global float *v=qr+(AE_K+j)*AE_FIT;
+         for(int i=0;i<AE_FIT;i++)
+            v[i]=z[j*AE_EVAL+i]/sqrt((float)AE_FIT);
          for(int r=0;r<rank;r++)
            {
-            __global float *q=qr+basis[r]*256;
-            float dot=AEDot(z+j*AE_WIDTH,q)/16;
-            for(int i=0;i<256;i++)
+            __global float *q=qr+basis[r]*AE_FIT;
+            float dot=AEDot(z+j*AE_EVAL,q)/sqrt((float)AE_FIT);
+            for(int i=0;i<AE_FIT;i++)
                v[i]-=dot*q[i];
            }
          residual+=AEDot(v,v);
@@ -2599,18 +2618,18 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
       float bad=AESum(error,tree);
       float rr=AESum(residual,tree);
       float size=AESum(count,tree);
-      __global float *factor=qr+held*256;
-      for(int j=lane;j<256;j+=64)
-         factor[j]=z[held*AE_WIDTH+j]/16;
+      __global float *factor=qr+held*AE_FIT;
+      for(int j=lane;j<AE_FIT;j+=64)
+         factor[j]=z[held*AE_EVAL+j]/sqrt((float)AE_FIT);
       barrier(CLK_GLOBAL_MEM_FENCE);
       for(int j=0;j<rank;j++)
         {
-         __global float *q=qr+basis[j]*256;
+         __global float *q=qr+basis[j]*AE_FIT;
          float value=0;
-         for(int i=lane;i<256;i+=64)
-            value+=z[held*AE_WIDTH+i]*q[i]/16;
+         for(int i=lane;i<AE_FIT;i+=64)
+            value+=z[held*AE_EVAL+i]*q[i]/sqrt((float)AE_FIT);
          float proj=AESum(value,tree);
-         for(int i=lane;i<256;i+=64)
+         for(int i=lane;i<AE_FIT;i+=64)
             factor[i]-=proj*q[i];
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
@@ -2655,14 +2674,14 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    __local float tree[64];
    int lane=get_local_id(0);
    int group=get_group_id(0);
-   int begin=group?391+40*(group-1):134;
-   int n=group?40:256;
+   int begin=group?AE_SCORE+AE_BLOCK*(group-1):AE_FIRST;
+   int n=group?AE_BLOCK:AE_FIT;
    float peak=0;
    float sum=0;
    int bad=0;
    for(int i=lane;i<n;i+=64)
      {
-      int pos=3*AE_WIDTH+begin+i;
+      int pos=3*AE_EVAL+begin+i;
       float y=market[pos+1]-market[pos];
       peak=max(peak,fabs(y));
       sum+=y;
@@ -2683,7 +2702,7 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    sum=0;
    for(int i=lane;i<n;i+=64)
      {
-      int pos=3*AE_WIDTH+begin+i;
+      int pos=3*AE_EVAL+begin+i;
       float d=(market[pos+1]-market[pos])-mean;
       sum+=d*d;
      }

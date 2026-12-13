@@ -19,13 +19,25 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
      {
       ReturnFalseEx("Unsupported AlphaEval geometry")
      }
+   if(AEAvailable<EvaluationWindow)
+      return(true);
    if(m_score.Total()==0)
      {
-      if(!Allocate(m_score,30)||!Allocate(m_before,m_iBankSize)||
-         !Allocate(m_scratch,(2*AE_K+17)*2*AE_WIDTH*(m_iTokens+1))||
-         !Allocate(m_columns,(2*AE_K+1)*AE_WIDTH)||!Allocate(m_flags,3*AE_K+1)||
-         !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,2*AE_K*256)||
-         !Allocate(m_noise,16*AE_CHANNELS*AE_WIDTH))
+      float settings[];
+      if(ArrayResize(settings,AG_CFG_SIZE)!=AG_CFG_SIZE)
+        {
+         ReturnFalse
+        }
+      for(int i=0;i<AG_CFG_SIZE;i++)
+         settings[i]=m_cConfig.At(i);
+      settings[AG_CFG_W]=(float)EvaluationWindow;
+      if(!m_eval_config.AssignArray(settings)||!m_eval_config.BufferCreate(OpenCL)||
+         !Allocate(m_eval_market,EvaluationWindow*AE_CHANNELS)||!Allocate(m_eval_time,ArraySize(AEClock))||
+         !Allocate(m_score,30)||!Allocate(m_before,m_iBankSize)||
+         !Allocate(m_scratch,(2*AE_K+17)*2*EvaluationWindow*(m_iTokens+1))||
+         !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,3*AE_K+1)||
+         !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,AE_K*EvaluationWindow)||
+         !Allocate(m_noise,16*AE_CHANNELS*EvaluationWindow))
         {
          ReturnFalseEx("RESOURCE_UNSUPPORTED: AlphaEval workspace")
         }
@@ -33,8 +45,17 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
    uint offset[]={0};
    uint global[]={256};
    uint local[]={64};
-   int kernel=def_k_AEAdmit;
-   setBuffer(kernel,0,market.GetIndex())
+   int head=(AEHead+AE_WIDTH+AE_CAPACITY-EvaluationWindow)%AE_CAPACITY;
+   int kernel=def_k_AEWindowRead;
+   uint shape_market[]={(uint)(EvaluationWindow*AE_CHANNELS)};
+   setBuffer(kernel,0,AEHistory.GetIndex())
+   setBuffer(kernel,1,m_eval_market.GetIndex())
+   setArgument(kernel,2,(int)EvaluationWindow)
+   setArgument(kernel,3,head)
+   setArgument(kernel,4,(int)AE_CAPACITY)
+   kernelExecute(kernel,offset,shape_market)
+   kernel=def_k_AEAdmit;
+   setBuffer(kernel,0,m_eval_market.GetIndex())
    setBuffer(kernel,1,m_score.GetIndex())
    kernelExecuteLoc(kernel,offset,global,local)
    float status[4];
@@ -55,11 +76,15 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
      {
       kernel=def_k_AEShift;
       uint origin[]={0,0};
-      uint shape[]={AE_WIDTH,16};
+      uint shape[]={(uint)EvaluationWindow,16};
+      if(EvaluationWindow!=AE_WIDTH&&!OpenCL.BufferWrite(m_eval_time.GetIndex(),AEClock,0,0,ArraySize(AEClock)))
+        {
+         ReturnFalse
+        }
       setBuffer(kernel,0,AEHistory.GetIndex())
-      setBuffer(kernel,1,service.GetIndex())
+      setBuffer(kernel,1,(EvaluationWindow==AE_WIDTH?service.GetIndex():m_eval_time.GetIndex()))
       setBuffer(kernel,2,m_noise.GetIndex())
-      setArgument(kernel,3,AEHead)
+      setArgument(kernel,3,head)
       setArgument(kernel,4,AEKey)
       setArgument(kernel,5,(float)(5*_Point))
       kernelExecute(kernel,origin,shape)
@@ -102,6 +127,10 @@ bool CAlphaGenPool::Snapshot(void)
 //+------------------------------------------------------------------+
 bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
   {
+   if(!market||market.Total()<m_iWindow*AE_CHANNELS)
+     {
+      ReturnFalseEx("Invalid donor market geometry")
+     }
    if(RewardMode==A0||m_cControl.At(AG_POOL_STATUS)==AG_INVALID)
       return(true);
    if(!sink||address<0||address>=sink.Total()||m_cControl.At(AG_POOL_STATUS)!=AG_OK||
@@ -120,8 +149,8 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
    uint global[]={(uint)(64*(k0+k1+1))};
    uint local[]={64};
    int kernel=def_k_AEColumns;
-   setBuffer(kernel,0,market.GetIndex())
-   setBuffer(kernel,1,m_cConfig.GetIndex())
+   setBuffer(kernel,0,m_eval_market.GetIndex())
+   setBuffer(kernel,1,m_eval_config.GetIndex())
    setBuffer(kernel,2,m_before.GetIndex())
    setBuffer(kernel,3,m_cBanks.GetIndex())
    setBuffer(kernel,4,m_scratch.GetIndex())
@@ -154,7 +183,7 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
       kernel=def_k_AEStability;
       global[0]=1024;
       setBuffer(kernel,0,m_noise.GetIndex())
-      setBuffer(kernel,1,m_cConfig.GetIndex())
+      setBuffer(kernel,1,m_eval_config.GetIndex())
       setBuffer(kernel,2,m_cBanks.GetIndex())
       setBuffer(kernel,3,m_scratch.GetIndex())
       setBuffer(kernel,4,m_flags.GetIndex())

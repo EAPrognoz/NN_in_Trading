@@ -1573,6 +1573,9 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
      }
 
    warmup_bars=(int)MathMax(window,required);
+#ifdef NN_ALPHAEVAL
+   warmup_bars=MathMax(warmup_bars,EvaluationWindow);
+#endif
    if(!model.TrainMode(train))
      {
       ReturnFalse
