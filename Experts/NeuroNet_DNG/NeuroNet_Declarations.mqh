@@ -27419,6 +27419,7 @@ protected:
    int          m_market;
    int          m_account;
    int          m_head;
+   int          m_lag;
    int          m_start;
    int          m_train;
    int          m_mode;

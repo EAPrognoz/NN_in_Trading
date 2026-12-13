@@ -31,8 +31,9 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
       for(int i=0;i<AG_CFG_SIZE;i++)
          settings[i]=m_cConfig.At(i);
       settings[AG_CFG_W]=(float)EvaluationWindow;
+      int planes=(RewardMode==D_S||RewardMode==D_full)?4:1;
       if(!m_eval_config.AssignArray(settings)||!m_eval_config.BufferCreate(OpenCL)||
-         !Allocate(m_eval_market,EvaluationWindow*AE_CHANNELS)||!Allocate(m_eval_time,ArraySize(AEClock))||
+         !Allocate(m_eval_market,planes*EvaluationWindow*AE_CHANNELS)||!Allocate(m_eval_time,ArraySize(AEClock))||
          !Allocate(m_score,46)||!Allocate(m_before,m_iBankSize)||
          !Allocate(m_scratch,(2*AE_K+17)*2*EvaluationWindow*(m_iTokens+1))||
          !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,3*AE_K+1)||
@@ -47,7 +48,9 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
    uint local[]={64};
    int head=(AEHead+AE_WIDTH+AE_CAPACITY-EvaluationWindow)%AE_CAPACITY;
    int kernel=def_k_AEWindowRead;
-   uint shape_market[]={(uint)(EvaluationWindow*AE_CHANNELS)};
+//--- Pin the normalized market, means, variances and raw observations in
+//--- one chronological read. Lazy SHIFT never reads the moving history.
+   uint shape_market[]={(uint)m_eval_market.Total()};
    setBuffer(kernel,0,AEHistory.GetIndex())
    setBuffer(kernel,1,m_eval_market.GetIndex())
    setArgument(kernel,2,(int)EvaluationWindow)
@@ -78,7 +81,6 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
         {
          ReturnFalse
         }
-      m_eval_head=head;
      }
    ready=true;
    return(true);
@@ -188,11 +190,10 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
       setBuffer(kernel,5,m_score.GetIndex())
       setArgument(kernel,6,k0)
       setArgument(kernel,7,k1)
-      setBuffer(kernel,8,AEHistory.GetIndex())
+      setBuffer(kernel,8,m_eval_market.GetIndex())
       setBuffer(kernel,9,m_eval_time.GetIndex())
-      setArgument(kernel,10,m_eval_head)
-      setArgument(kernel,11,AEKey)
-      setArgument(kernel,12,(float)(5*_Point))
+      setArgument(kernel,10,AEKey)
+      setArgument(kernel,11,(float)(5*_Point))
       kernelExecuteLoc(kernel,offset,global,local)
      }
    kernel=def_k_AEReward;

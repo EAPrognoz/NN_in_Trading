@@ -28,7 +28,6 @@ protected:
    CBufferFloat m_score;
    CBufferFloat m_noise;
    int          m_before_count;
-   int          m_eval_head;
 #endif
    CBufferFloat m_cConfig;
    CBufferFloat m_cBanks;

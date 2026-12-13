@@ -21663,6 +21663,7 @@ bool CNeuronAlphaEvalNormOCL::Workspace(void)
    m_last=0;
    m_snapshot=0;
    m_head=0;
+   m_lag=0;
    m_market=1;
    m_account=1;
    m_skip=true;
@@ -21743,6 +21744,7 @@ bool CNeuronAlphaEvalNormOCL::Load(const int handle)
 //+------------------------------------------------------------------+
 bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool training,bool account)
   {
+   m_lag=0;
    m_skip=phase==AG_BACKWARD||phase==AG_FLUSH;
    if(m_skip)
       return(true);
@@ -21762,6 +21764,20 @@ bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool tra
    if(latest<=0)
      {
       ReturnFalseEx("Missing market observation ID")
+     }
+//--- Staged rows already contain their own causal BN outputs. Read them in
+//--- chronological order without rewinding the ring, clock or statistics.
+   if(latest<m_last&&AE_CHANNELS==8&&AEStaged==m_last)
+     {
+      int last=ArrayBsearch(AESlots,latest);
+      if(phase!=AG_OBSERVE||account||last<AE_WIDTH-1||AESlots[last]!=latest)
+        {
+         ReturnFalseEx("Invalid staged market observation")
+        }
+      m_lag=ArraySize(AESlots)-1-last;
+      m_train=AE_WIDTH;
+      m_mode=0;
+      return(true);
      }
    if(latest<m_last)
      {
@@ -21889,7 +21905,8 @@ bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *outpu
    setBuffer(kernel,0,m_history.GetIndex())
    setBuffer(kernel,1,output.GetIndex())
    setArgument(kernel,2,(int)width)
-   setArgument(kernel,3,m_head)
+   int read_head=staging?m_head:(m_head+AE_CAPACITY-m_lag)%AE_CAPACITY;
+   setArgument(kernel,3,read_head)
    setArgument(kernel,4,(int)AE_CAPACITY)
    kernelExecute(kernel,offset,work)
    AEHistory=GetPointer(m_history);

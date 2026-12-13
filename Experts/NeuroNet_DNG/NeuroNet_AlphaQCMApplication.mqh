@@ -2185,6 +2185,10 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         }
      }
    bool reset=!resume_here&&(market_cursor==0||end-count<window-1);
+#ifdef NN_ALPHAEVAL
+   if(AEPhysical==8&&count>ArraySize(AESlots)-window+1)
+      reset=true;
+#endif
    if(reset&&qcm.ActiveCount()>0)
      {
       bool valid=false;

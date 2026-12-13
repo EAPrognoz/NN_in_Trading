@@ -2086,6 +2086,10 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      }
    bool reset=market_cursor==0||count>window||
               (end>=window&&market_cursor<bars[end-window].time);
+#ifdef NN_ALPHAEVAL
+   if(AEPhysical==8&&count>ArraySize(AESlots)-window+1)
+      reset=true;
+#endif
    if(observed_boundary!=boundary)
      {
       int first=reset?end-1:end-count;

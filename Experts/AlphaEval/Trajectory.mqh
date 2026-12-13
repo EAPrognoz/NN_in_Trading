@@ -54,10 +54,9 @@ input ENUM_AQCM_FEATURE_SOURCE ExternalSource=AQCM_FEATURE_INDICATOR;
 input string ExternalSymbol="";
 input ENUM_TIMEFRAMES ExternalPeriod=PERIOD_CURRENT;
 input string ExternalCsv=""; // Common/Files: observation,availability,value
-input int ExternalMaxAge=0; // Seconds from source close or CSV observation
+input int ExternalMaxAge=0; // Age in seconds (H4 on H1: 10800, exact close: 0)
 CAlphaQCMProfileData AEProvider;
 ENUM_TIMEFRAMES AEPeriod;
-datetime AESlots[];
 float AEValues[];
 uchar AEValidity[];
 
@@ -111,8 +110,9 @@ bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width,bo
             AEReady=false;
         }
      }
-   int first=ArraySize(AESlots)-width;
-   if(first<0)
+//--- A catch-up pass may request an earlier slice of the same staged window.
+   int first=ArrayBsearch(AESlots,bars[end-width].time);
+   if(first<0||first+width>ArraySize(AESlots)||AESlots[first]!=bars[end-width].time)
       return(false);
    for(int i=0;i<width;i++)
      {
@@ -329,6 +329,10 @@ bool AEConfigure(void)
       features[0].location=ExternalSource==AQCM_FEATURE_CSV?ExternalCsv:IndicatorName;
       features[0].buffer=IndicatorBuffer;
       features[0].max_age_seconds=ExternalMaxAge;
+      int span=PeriodSeconds(features[0].timeframe)-PeriodSeconds(AEPeriod);
+      if(ExternalSource!=AQCM_FEATURE_CSV&&span>ExternalMaxAge)
+         PrintFormat("AlphaEval: %s on %s, ExternalMaxAge=%d s. Full aligned coverage requires at least %d s between source closes.",
+                     EnumToString(features[0].timeframe),EnumToString(AEPeriod),ExternalMaxAge,span);
       features[0].units="raw";
       if(!AEProvider.Configure(features,_Symbol,AEPeriod,EvaluationWindow))
         {

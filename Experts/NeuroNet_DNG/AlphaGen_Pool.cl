@@ -2432,7 +2432,7 @@ inline float AEUniform(ulong h,int draw)
 //| AEShift - Common raw-price noise for all factors on an anchor    |
 //+------------------------------------------------------------------+
 inline void AEShift(__global const float *history,__global const float *time,
-                    __global float *scenarios,int head,ulong key,float sigma,int i,int rep)
+                    __global float *scenarios,ulong key,float sigma,int i,int rep)
   {
    ulong h=key;
    for(int j=0;j<2;j++)
@@ -2469,15 +2469,14 @@ inline void AEShift(__global const float *history,__global const float *time,
      }
    for(int c=0;c<AE_CHANNELS;c++)
      {
-      int slot=c*AE_CAPACITY+(head+i)%AE_CAPACITY;
-      int span=AE_CHANNELS*AE_CAPACITY;
+      int slot=c*AE_EVAL+i;
+      int span=AE_CHANNELS*AE_EVAL;
       float raw=history[3*span+slot]+delta;
       if(c==5||c==6)
         {
-         int pos=(head+i)%AE_CAPACITY;
          int left=c==5?3:1;
          int right=c==5?0:2;
-         raw=(history[3*span+left*AE_CAPACITY+pos]+delta)-(history[3*span+right*AE_CAPACITY+pos]+delta);
+         raw=(history[3*span+left*AE_EVAL+i]+delta)-(history[3*span+right*AE_EVAL+i]+delta);
         }
       float value=c==4?history[slot]:(raw>0||c>=5)?(raw-history[span+slot])/sqrt(history[2*span+slot]):NAN;
       scenarios[(rep*AE_CHANNELS+c)*AE_EVAL+i]=value;
@@ -2489,7 +2488,7 @@ inline void AEShift(__global const float *history,__global const float *time,
 __kernel void AEStability(__global float *noise,__global const float *cfg,
                           __global const float *after,__global float *scratch,
                           __global const float *meta,__global float *score,int k0,int k1,
-                          __global const float *history,__global const float *time,int head,ulong key,float sigma)
+                          __global const float *history,__global const float *time,ulong key,float sigma)
   {
    int rep=get_group_id(0);
    int lane=get_local_id(0);
@@ -2502,7 +2501,7 @@ __kernel void AEStability(__global float *noise,__global const float *cfg,
    if(!cached)
      {
       for(int i=lane;i<AE_EVAL;i+=64)
-         AEShift(history,time,noise,head,key,sigma,i,rep);
+         AEShift(history,time,noise,key,sigma,i,rep);
       barrier(CLK_GLOBAL_MEM_FENCE);
       if(!lane)
          score[30+rep]=1;

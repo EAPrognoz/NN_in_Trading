@@ -16,6 +16,7 @@ input int IndicatorBuffer=0;
 string AESourceIdentity="";
 bool AEReady=true;
 datetime AEStaged=0;
+datetime AESlots[];
 int AEPhysical=5;
 int AECount=33;
 uint AEDictionary[64];
