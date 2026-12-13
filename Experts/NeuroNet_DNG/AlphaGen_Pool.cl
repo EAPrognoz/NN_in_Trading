@@ -2261,6 +2261,7 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    int n=k-(skip>=0);
    __local float tree[64];
    __local float weights[AE_K];
+   __local float delta[AE_K];
    __local float a[AE_BLOCK];
    __local float b[AE_BLOCK];
    __global float *mat=workspace+role*AE_K*AE_K;
@@ -2287,7 +2288,10 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
       int col=j+(skip>=0&&j>=skip);
       mat[id]=g[row*(AE_K+1)+col];
       if(!j)
-         weights[i]=g[row*(AE_K+1)+k];
+        {
+         weights[i]=0;
+         delta[i]=g[row*(AE_K+1)+k];
+        }
      }
    barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
    for(int p=0;p<n;p++)
@@ -2307,35 +2311,52 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
         }
       barrier(CLK_GLOBAL_MEM_FENCE);
      }
-   for(int pass=0;pass<2;pass++)
-      for(int p=0;p<n;p++)
-        {
-         int i=pass?n-1-p:p;
-         if(!lane)
-            weights[i]/=mat[i*n+i];
-         barrier(CLK_LOCAL_MEM_FENCE);
-         for(int j=p+1+lane;j<n;j+=64)
-           {
-            int r=pass?n-1-j:j;
-            weights[r]-=weights[i]*(pass?mat[i*n+r]:mat[r*n+i]);
-           }
-         barrier(CLK_LOCAL_MEM_FENCE);
-        }
-   float residual=0;
-   float norm=0;
-   for(int i=lane;i<n;i+=64)
+//--- Refine against the original Gram matrix, reusing the Cholesky factor.
+   float rr=0;
+   float bb=0;
+   for(int iteration=0;iteration<4;iteration++)
      {
-      int row=(i+(skip>=0&&i>=skip))*(AE_K+1);
-      float dot=0;
-      float carry=0;
-      for(int j=0;j<n;j++)
-         AEAccumulate(g[row+j+(skip>=0&&j>=skip)]*weights[j],&dot,&carry);
-      float error=dot-g[row+k];
-      residual+=error*error;
-      norm+=g[row+k]*g[row+k];
+      for(int pass=0;pass<2;pass++)
+         for(int p=0;p<n;p++)
+           {
+            int i=pass?n-1-p:p;
+            if(!lane)
+               delta[i]/=mat[i*n+i];
+            barrier(CLK_LOCAL_MEM_FENCE);
+            for(int j=p+1+lane;j<n;j+=64)
+              {
+               int r=pass?n-1-j:j;
+               delta[r]-=delta[i]*(pass?mat[i*n+r]:mat[r*n+i]);
+              }
+            barrier(CLK_LOCAL_MEM_FENCE);
+           }
+      for(int i=lane;i<n;i+=64)
+         weights[i]+=delta[i];
+      barrier(CLK_LOCAL_MEM_FENCE);
+      float residual=0;
+      float norm=0;
+      for(int i=lane;i<n;i+=64)
+        {
+         int row=(i+(skip>=0&&i>=skip))*(AE_K+1);
+         float dot=-g[row+k];
+         float carry=0;
+         for(int j=0;j<n;j++)
+           {
+            float aij=g[row+j+(skip>=0&&j>=skip)];
+            float product=aij*weights[j];
+            AEAccumulate(product,&dot,&carry);
+            AEAccumulate(fma(aij,weights[j],-product),&dot,&carry);
+           }
+         float error=dot-carry;
+         delta[i]=-error;
+         residual+=error*error;
+         norm+=g[row+k]*g[row+k];
+        }
+      rr=AESum(residual,tree);
+      bb=AESum(norm,tree);
+      if(rr<=1e-8f*bb||!isfinite(rr+bb))
+         break;
      }
-   float rr=AESum(residual,tree);
-   float bb=AESum(norm,tree);
    float q[3];
    for(int block=0;block<3;block++)
      {
@@ -2357,7 +2378,7 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    if(!lane)
       score[20+role]=bb>0?sqrt(rr/bb):rr;
    if(!lane)
-      score[role]=rr<=1e-8f*bb&&isfinite(q[0]+q[1]+q[2])?
+      score[role]=isfinite(rr+bb)&&rr<=1e-8f*bb&&isfinite(q[0]+q[1]+q[2])?
                   max(min(q[0],q[1]),min(max(q[0],q[1]),q[2])):NAN;
   }
 //+------------------------------------------------------------------+

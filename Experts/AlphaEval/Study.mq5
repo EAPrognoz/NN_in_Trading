@@ -7,6 +7,7 @@
 //| Input parameters                                                 |
 //+------------------------------------------------------------------+
 input bool PPOProfile=false;
+input uint SessionBars=0; // QCM virtual session length before flush and save (0 = full period)
 #define ALPHAGEN_PPO_PROFILE PPOProfile
 input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
 #define ALPHAGEN_TRADE_BACKWARD_BARS TradeBackwardBars

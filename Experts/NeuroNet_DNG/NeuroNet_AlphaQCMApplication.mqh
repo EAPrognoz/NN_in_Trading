@@ -3383,6 +3383,9 @@ bool CAlphaQCMApplication::StudyFinishStep()
                Finalized=false;
                bool save=stop_requested||study_finish_reason==2||
                          (study_finish_reason==1&&epoch>=Epochs);
+#ifdef NN_ALPHAEVAL
+               save=save||study_finish_reason==5||((study_finish_reason==3||study_finish_reason==4)&&SessionBars>0);
+#endif
                study_finish_stage=save?6:9;
               }
             else
@@ -3395,7 +3398,11 @@ bool CAlphaQCMApplication::StudyFinishStep()
                      PrintFormat("AlphaQCM checkpoint phase %d/3 FAILED error=%d",phase+1,GetLastError());
 
                      save_retry_pending=true;
+#ifdef NN_ALPHAEVAL
+                     ObjectSetString(0,"AlphaEvalStop",OBJPROP_TEXT,"Retry save");
+#else
                      ObjectSetString(0,"AlphaQCMStop",OBJPROP_TEXT,"Retry save");
+#endif
                      Comment("AlphaQCM checkpoint write failed. Click Retry save to retry.");
                      return(true);
                     }
@@ -3610,6 +3617,12 @@ bool CAlphaQCMApplication::StudyStep()
    Comment(progress,"\n",pools);
    if(cursor%100==0||cursor==ArraySize(history))
       Print(progress," | ",pools);
+//--- End a virtual session only after a complete bar. Keep the same market cursor.
+   if(SessionBars>0&&processed_bars%SessionBars==0&&cursor<ArraySize(history)&&history[cursor].time<End)
+     {
+      PrintFormat("AlphaEval session ending after %I64u bars, next bar %s",processed_bars,TimeToString(history[cursor].time));
+      return(BeginStudyFinish(5,false));
+     }
 #else
    Comment(pools,"\n",StringFormat("AlphaQCM Study | epoch %d/%d | %s\nbalance %.2f equity %.2f | virtual trades %I64u | updates %I64u\nUse the button to stop and save",epoch,Epochs,TimeToString(bar.time),money.balance,money.equity,money.trades,updates));
 #endif
