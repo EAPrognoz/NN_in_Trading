@@ -63,7 +63,7 @@ bool CAlphaQCMOpenCL::SelectSource(string &source) const
                            StringSubstr(aqcm_program,0,profile_start));
    const string full=
 #ifdef NN_ALPHAEVAL
-      "#define AE_NORMALIZED 1\n"+
+      AEProgram+
 #endif
       "\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program+"\n"+
                       aqcm_replay_program+"\n"+aqcm_network_program+"\n"+aqcm_pool_program+"\n"+generator;

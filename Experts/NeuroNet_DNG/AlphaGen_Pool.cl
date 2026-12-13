@@ -32,7 +32,7 @@ inline void AGPoolEvaluate(__global const float*market,
          syntax=0;
          break;
         }
-      int token=(int)raw_token;
+      int token=AGSemantic((int)raw_token);
 
       if(k==length-1)
          syntax=token==AG_STOP&&depth==1&&types[0]==0&&dependent[0];
@@ -58,16 +58,16 @@ inline void AGPoolEvaluate(__global const float*market,
 
    for(int k=0;k<length;k++)
      {
-      int token=(int)tokens[k];
+      int token=AGSemantic((int)tokens[k]);
 
       if(token==AG_STOP)
          break;
 
-      if(token>=AG_OPEN&&token<AG_ABS)
+      if((token>=AG_OPEN&&token<AG_ABS)||AGSeries(token)||token>=37)
         {
          for(int i=0;i<w;i++)
            {
-            float x=token<=AG_VOLUME?market[(token-AG_OPEN)*w+i]:
+            float x=token>=37?(float)(token-36):AGSeries(token)?market[AGChannel(token)*w+i]:
                     token<AG_INTERVAL_FIRST?cfg[AG_CFG_CONSTANTS+token-AG_CONSTANT_FIRST]:
                     cfg[AG_CFG_INTERVALS+token-AG_INTERVAL_FIRST];
             stack[depth*w+i]=x;
@@ -77,7 +77,7 @@ inline void AGPoolEvaluate(__global const float*market,
          continue;
         }
 
-      if(token>=AG_ABS&&token<=AG_LOG)
+      if(AGUnary(token))
         {
          for(int i=0;i<w;i++)
            {
@@ -90,7 +90,7 @@ inline void AGPoolEvaluate(__global const float*market,
             if(token==AG_LOG&&!(x>0.0f))
                validity[p]=AG_INVALID;
             else
-               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):log(x);
+               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):token==35?x*x:log(x);
 
             if(!isfinite(stack[p]))
                validity[p]=AG_INVALID;
@@ -2338,6 +2338,8 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
       barrier(CLK_LOCAL_MEM_FENCE);
      }
    if(!lane)
+      score[20+role]=bb>0?sqrt(rr/bb):rr;
+   if(!lane)
       score[role]=rr<=1e-8f*bb&&isfinite(q[0]+q[1]+q[2])?
                   max(min(q[0],q[1]),min(max(q[0],q[1]),q[2])):NAN;
   }
@@ -2404,7 +2406,14 @@ __kernel void AEShift(__global const float *history,__global const float *time,
       int slot=c*AE_CAPACITY+(head+i)%AE_CAPACITY;
       int span=AE_CHANNELS*AE_CAPACITY;
       float raw=history[3*span+slot]+delta;
-      float value=c==4?history[slot]:raw>0?(raw-history[span+slot])/sqrt(history[2*span+slot]):NAN;
+      if(c==5||c==6)
+        {
+         int pos=(head+i)%AE_CAPACITY;
+         int left=c==5?3:1;
+         int right=c==5?0:2;
+         raw=(history[3*span+left*AE_CAPACITY+pos]+delta)-(history[3*span+right*AE_CAPACITY+pos]+delta);
+        }
+      float value=c==4?history[slot]:(raw>0||c>=5)?(raw-history[span+slot])/sqrt(history[2*span+slot]):NAN;
       scenarios[(rep*AE_CHANNELS+c)*AE_WIDTH+i]=value;
      }
   }
@@ -2512,16 +2521,41 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
                   pivot=i;
                   best=norms[i];
                  }
-            basis[p]=pivot;
+
            }
          barrier(CLK_LOCAL_MEM_FENCE);
          if(pivot<0)
             break;
          int col=pivot;
-         rank++;
          __global float *q=qr+col*256;
+         // Reorthogonalize against the entire basis before normalizing a small pivot.
+         for(int j=0;j<rank;j++)
+           {
+            __global float *previous=qr+basis[j]*256;
+            float value=0;
+            for(int i=lane;i<256;i+=64)
+               value+=q[i]*previous[i];
+            float proj=AESum(value,tree);
+            for(int i=lane;i<256;i+=64)
+               q[i]-=proj*previous[i];
+            barrier(CLK_GLOBAL_MEM_FENCE);
+           }
+         float length2=0;
          for(int i=lane;i<256;i+=64)
-            q[i]/=sqrt(norms[col]);
+            length2+=q[i]*q[i];
+         float length=sqrt(AESum(length2,tree));
+         if(length<=1e-5f)
+           {
+            for(int i=lane;i<256;i+=64)
+               q[i]=0;
+            barrier(CLK_GLOBAL_MEM_FENCE);
+            continue;
+           }
+         if(!lane)
+            basis[rank]=col;
+         rank++;
+         for(int i=lane;i<256;i+=64)
+            q[i]/=length;
          barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
          for(int j=lane;j<k1;j+=64)
            {
@@ -2531,12 +2565,9 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
             if(used)
                continue;
             __global float *v=qr+j*256;
-            for(int pass=0;pass<2;pass++)
-              {
-               float dot=AEDot(v,q);
-               for(int i=0;i<256;i++)
-                  v[i]-=dot*q[i];
-              }
+            float dot=AEDot(v,q);
+            for(int i=0;i<256;i++)
+               v[i]-=dot*q[i];
            }
          barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
         }
@@ -2568,7 +2599,28 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
       float bad=AESum(error,tree);
       float rr=AESum(residual,tree);
       float size=AESum(count,tree);
-      u=AEDot(qr+held*256,qr+held*256);
+      __global float *factor=qr+held*256;
+      for(int j=lane;j<256;j+=64)
+         factor[j]=z[held*AE_WIDTH+j]/16;
+      barrier(CLK_GLOBAL_MEM_FENCE);
+      for(int j=0;j<rank;j++)
+        {
+         __global float *q=qr+basis[j]*256;
+         float value=0;
+         for(int i=lane;i<256;i+=64)
+            value+=z[held*AE_WIDTH+i]*q[i]/16;
+         float proj=AESum(value,tree);
+         for(int i=lane;i<256;i+=64)
+            factor[i]-=proj*q[i];
+        }
+      barrier(CLK_GLOBAL_MEM_FENCE);
+      u=AEDot(factor,factor);
+      if(!lane)
+        {
+         score[23]=bad;
+         score[24]=size>0?sqrt(rr/size):0;
+         score[25]=u;
+        }
       if(bad>0||rr>size*1e-8f||u>1.0001f)
          u=NAN;
       else
@@ -2589,6 +2641,10 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
       if(valid)
          sink[offset]=clamp(reward,-1.0f,1.0f);
       score[19]=valid;
+      score[26]=u;
+      score[27]=s;
+      score[28]=held;
+      score[29]=meta[3*AE_K];
      }
   }
 //+------------------------------------------------------------------+

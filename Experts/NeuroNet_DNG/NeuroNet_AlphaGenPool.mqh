@@ -21,7 +21,7 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
      }
    if(m_score.Total()==0)
      {
-      if(!Allocate(m_score,20)||!Allocate(m_before,m_iBankSize)||
+      if(!Allocate(m_score,30)||!Allocate(m_before,m_iBankSize)||
          !Allocate(m_scratch,(2*AE_K+17)*2*AE_WIDTH*(m_iTokens+1))||
          !Allocate(m_columns,(2*AE_K+1)*AE_WIDTH)||!Allocate(m_flags,3*AE_K+1)||
          !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,2*AE_K*256)||
@@ -177,6 +177,10 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
    float valid[1];
    if(!OpenCL.BufferRead(m_score.GetIndex(),valid,19*sizeof(float),0,1)||valid[0]!=1)
      {
+      if(m_score.BufferRead())
+         PrintFormat("AlphaEval q=%g/%g/%g residual=%g/%g/%g orth=%g projection=%g rawU=%g U=%g S=%g held=%g target=%g",
+                     m_score.At(0),m_score.At(1),m_score.At(2),m_score.At(20),m_score.At(21),m_score.At(22),
+                     m_score.At(23),m_score.At(24),m_score.At(25),m_score.At(26),m_score.At(27),m_score.At(28),m_score.At(29));
       ReturnFalseEx(StringFormat("AlphaEval numerical failure P0=%d P1=%d",k0,k1))
      }
    return(true);
@@ -262,7 +266,7 @@ bool CAlphaGenPool::Configure(COpenCLMy*context,const float&config[])
 bool CAlphaGenPool::Transaction(CBufferFloat*market,CBufferFloat*tokens,const int length,const int mode)
   {
    if(!OpenCL||!market||!tokens||m_iWindow<1||
-      ((mode==0||mode==1)&&market.Total()<5*m_iWindow)||
+      ((mode==0||mode==1)&&market.Total()<AE_CHANNELS*m_iWindow)||
       (mode==0&&(length<2||length>m_iTokens||tokens.Total()<length)))
      {
       PrintFormat("AlphaGen pool input rejected: mode=%d length=%d max_tokens=%d window=%d context=%d market=%d tokens=%d",
@@ -323,7 +327,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
    long capacity_check=samples.Total();
 
    if(first_row>=capacity_check||
-      (long)market.Total()<5*(long)m_iWindow||
+      (long)market.Total()<AE_CHANNELS*(long)m_iWindow||
       (long)candidates.Total()<(long)count*(1+(long)m_iTokens*(4+AG_VOCABULARY))||
       (long)prefixes.Total()<capacity_check*(m_iTokens+1)||
       (long)masks.Total()<capacity_check*AG_VOCABULARY||
@@ -479,7 +483,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 //+------------------------------------------------------------------+
 bool CAlphaGenPool::SetWarmupHistory(const float&history[],const int count)
   {
-   if(!OpenCL||count<m_iWindow||(long)count*5!=ArraySize(history))
+   if(!OpenCL||count<m_iWindow||(long)count*AE_CHANNELS!=ArraySize(history))
      {
       ReturnFalse
      }
@@ -497,7 +501,7 @@ bool CAlphaGenPool::SetWarmupHistory(const float&history[],const int count)
 bool CAlphaGenPool::SignalStep(CBufferFloat*market,const int mode,const bool first,const int count)
   {
    int span=count>0?count:m_iWindow;
-   if(!OpenCL||!market||span<m_iWindow||(long)market.Total()<5*(long)span)
+   if(!OpenCL||!market||span<m_iWindow||(long)market.Total()<AE_CHANNELS*(long)span)
      {
       ReturnFalse
      }

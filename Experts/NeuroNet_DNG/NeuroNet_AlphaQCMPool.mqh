@@ -272,7 +272,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
             if(bar>=0)
               {
                float snapshot[];
-               const int count=5*m_iWindow;
+               const int count=AE_CHANNELS*m_iWindow;
                if(ArrayResize(snapshot,count)==count&&
                   OpenCL.BufferRead(market.GetIndex(),snapshot,0,0,count))
                  {
@@ -306,7 +306,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
 bool CAlphaGenPool::QCMRefresh(CBufferFloat *market,const bool pin,const ulong window)
   {
    m_iQCMStatus=AG_TECHNICAL;
-   if(m_bQCMUncertain||!OpenCL||!market||(long)market.Total()<5*(long)m_iWindow)
+   if(m_bQCMUncertain||!OpenCL||!market||(long)market.Total()<AE_CHANNELS*(long)m_iWindow)
      {
       ReturnFalse
      }
@@ -359,7 +359,7 @@ bool CAlphaGenPool::QCMEvaluateBatch(CBufferFloat *market,CBufferFloat *packed,c
    m_iQCMStatus=AG_TECHNICAL;
    m_iQCMBatch=0;
    if(m_bQCMUncertain||!m_bQCMBaseline||!market||!packed||count<1||
-      m_iQCMMarket!=market.GetIndex()||(long)market.Total()<5*(long)m_iWindow||
+      m_iQCMMarket!=market.GetIndex()||(long)market.Total()<AE_CHANNELS*(long)m_iWindow||
       packed.Total()<(long)count*(1+(long)m_iTokens*(4+AG_VOCABULARY))||
       !QCMCache(market,packed,GetPointer(m_cEvaluated),count,true))
      {
@@ -395,7 +395,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
   {
    m_iQCMStatus=AG_TECHNICAL;
    int span=count>0?count:m_iWindow;
-   if(m_bQCMUncertain||!OpenCL||!market||span<m_iWindow||(long)market.Total()<5*(long)span)
+   if(m_bQCMUncertain||!OpenCL||!market||span<m_iWindow||(long)market.Total()<AE_CHANNELS*(long)span)
      {
       ReturnFalse
      }
@@ -453,7 +453,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
    else
      {
       long stack=(long)m_iWindow*m_iTokens;
-      long stride=stack+MathMax(stack,3*(m_iTokens+1))+7*(long)m_iWindow;
+      long stride=stack+MathMax(stack,3*(m_iTokens+1))+(AE_CHANNELS+2)*(long)m_iWindow;
       int chunk=MathMin(8,m_iCapacity);
       while(chunk>0&&!QCMEnsure(m_cEvaluationWork,stride*chunk))
          chunk/=2;

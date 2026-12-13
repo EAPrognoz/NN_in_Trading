@@ -17,7 +17,7 @@
 //| Defines: the single source of AlphaGen algorithm settings.       |
 //+------------------------------------------------------------------+
 #define AG_WINDOW 512
-#define AG_CHANNELS 5
+#define AG_CHANNELS AE_CHANNELS
 #define AG_ACCOUNT_SIZE 13
 #define AG_OUTPUT_SIZE 6
 #define AG_LOOKBACK 120
@@ -1491,6 +1491,9 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
      {
       if(!model.Load(path,error,undefined,forecast,stamp,common))
         {
+#ifdef NN_ALPHAEVAL
+         AELoadFailed=true;
+#endif
          ReturnFalse
         }
      }
@@ -1541,6 +1544,14 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
          ReturnFalse
         }
      }
+#ifdef NN_ALPHAEVAL
+   if(!model.Layer(1)||model.Layer(1).Type()!=defNeuronAlphaEvalNormOCL||
+      !model.Layer(2)||model.Layer(2).Type()!=AE_GEN_TYPE||CheckPointer(model.Layer(3))!=POINTER_INVALID)
+     {
+      AELoadFailed=exists;
+      ReturnFalseEx("Incompatible AlphaEval graph")
+     }
+#endif
    if(!model.Layer(0)||!model.Layer(AE_OUTPUT_LAYER)||model.Layer(AE_OUTPUT_LAYER).Type()!=AE_GEN_TYPE||model.Layer(AE_OUTPUT_LAYER).Neurons()!=AG_OUTPUT_SIZE)
      {
       ReturnFalse
@@ -1834,6 +1845,8 @@ bool CAlphaGenApplication::Pack(MqlRates &bars[],int end,datetime boundary,bool 
       context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
      }
 #ifdef NN_ALPHAEVAL
+   if(!AEIndicatorWindow(input_values,bars,end,window))
+      return(false);
    ae_account=account;
 #endif
    float    a[];
@@ -1949,7 +1962,7 @@ bool CAlphaGenApplication::AdvancePoolWarmup()
       ReturnFalse
      }
    float warmup_history[];
-   if(warmup_bars<=0||warmup_bars>INT_MAX/5||end<warmup_bars||ArrayResize(warmup_history,5*warmup_bars)!=5*warmup_bars)
+   if(warmup_bars<=0||warmup_bars>INT_MAX/5||end<warmup_bars||ArrayResize(warmup_history,AE_CHANNELS*warmup_bars)!=AE_CHANNELS*warmup_bars)
      {
       ReturnFalse
      }
@@ -1968,6 +1981,12 @@ bool CAlphaGenApplication::AdvancePoolWarmup()
       warmup_history[4*warmup_bars+i]=(float)bar.tick_volume;
      }
    int flags=AG_FLAG_WARMUP|AG_FLAG_RESET_WORK|AG_FLAG_END;
+#ifdef NN_ALPHAEVAL
+   if(!AEIndicatorWindow(warmup_history,pool_warmup_rates,end,warmup_bars))
+     {
+      ReturnFalse
+     }
+#endif
    if(!agent.SetPoolWarmupHistory(warmup_history,warmup_bars)||
 #ifdef NN_ALPHAEVAL
       !((CNeuronAlphaEvalNormOCL*)model.Layer(1)).Stage(agent.PoolHistory(),pool_warmup_rates,end,warmup_bars,training)||
@@ -2018,6 +2037,12 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 
       return(true);
      }
+#ifdef NN_ALPHAEVAL
+   if(!AEPrime(model,bars,end,warmup_bars,training))
+     {
+      ReturnFalse
+     }
+#endif
    if(!Pack(bars,end,boundary,true))
      {
       return(true);

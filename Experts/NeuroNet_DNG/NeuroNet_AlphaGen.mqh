@@ -8,6 +8,91 @@
 #endif // NEURONET_BUILDING_FACADE
 #ifndef NEURONET_ALPHA_GEN_MQH
 #define NEURONET_ALPHA_GEN_MQH
+#ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| AEProfileWord - Append an unsigned LE word                       |
+//+------------------------------------------------------------------+
+void AEProfileWord(const uint value)
+  {
+   int offset=ArraySize(AEProfile);
+   ArrayResize(AEProfile,offset+4,1024);
+   for(int i=0;i<4;i++)
+      AEProfile[offset+i]=(uchar)(value>>(8*i));
+  }
+//+------------------------------------------------------------------+
+//| AEProfileText - Length-prefixed UTF-8                            |
+//+------------------------------------------------------------------+
+void AEProfileText(const string value)
+  {
+   uchar bytes[];
+   int count=StringToCharArray(value,bytes,0,WHOLE_ARRAY,CP_UTF8)-1;
+   AEProfileWord(count);
+   if(count>0)
+      ArrayCopy(AEProfile,bytes,ArraySize(AEProfile),0,count);
+  }
+//+------------------------------------------------------------------+
+//| AEProfileIdentity - Persist the resolved numerical contract      |
+//+------------------------------------------------------------------+
+bool AEProfileIdentity(const int type,const int timeframe)
+  {
+   ArrayFree(AEProfile);
+   AEProfileWord(AE_PAYLOAD_VERSION);
+   AEProfileWord(type);
+   AEProfileWord(AEPhysical);
+   AEProfileWord(AECount);
+   AEProfileWord(AE_WIDTH);
+   AEProfileWord(20);
+   AEProfileWord(10000);
+   AEProfileWord(AE_K);
+   AEProfileWord(1);
+   AEProfileWord(8);
+   AEProfileWord(0x3a83126f);
+   AEProfileWord((uint)RewardMode);
+   AEProfileWord((uint)NoiseSeed);
+   AEProfileWord((uint)(NoiseSeed>>32));
+   AEProfileText("AE_GPU_NOISE_1");
+   AEProfileText("OHLCV:tick_volume:CloseDelta:1");
+   AEProfileText(_Symbol);
+   AEProfileWord(timeframe);
+   AEProfileText(AEPhysical==8?IndicatorName:"");
+   AEProfileWord(AEPhysical==8?IndicatorBuffer:0);
+   for(int i=0;i<AECount;i++)
+      AEProfileWord(AEDictionary[i]);
+   uchar key[];
+   uchar hash[];
+   if(CryptEncode(CRYPT_HASH_SHA256,AEProfile,key,hash)!=32||
+      ArrayCopy(AEProfile,hash,ArraySize(AEProfile),0,32)!=32)
+     {
+      ReturnFalseEx("Unable to hash the AlphaEval profile")
+     }
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| AEProfileIO - Check exact descriptor bytes and SHA-256           |
+//+------------------------------------------------------------------+
+bool AEProfileIO(const int handle,const bool restore)
+  {
+   uint size=ArraySize(AEProfile);
+   if(!restore)
+     {
+      dFileWriteUInt(handle,size)
+      if(FileWriteArray(handle,AEProfile,0,size)!=size)
+        {
+         ReturnFalse
+        }
+      return(true);
+     }
+   uint length=0;
+   dFileReadUInt(handle,length)
+   uchar bytes[];
+   if(length!=size||FileReadArray(handle,bytes,0,size)!=size||ArrayCompare(bytes,AEProfile)!=0)
+     {
+      ReturnFalseEx("Incompatible AlphaEval profile or checksum")
+     }
+   return(true);
+  }
+#endif
+
 //+------------------------------------------------------------------+
 //| Configure - Configure device state                               |
 //+------------------------------------------------------------------+
@@ -123,7 +208,7 @@ bool CNeuronAlphaGenEvaluatorOCL::Mask(CBufferFloat*tokens,const int length)
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenEvaluatorOCL::Evaluate(CBufferFloat*market,CBufferFloat*tokens,const int length)
   {
-   if(!market||!tokens||market.Total()<5*m_iWindow||length<2||length>m_iMaxTokens||
+   if(!market||!tokens||market.Total()<AE_CHANNELS*m_iWindow||length<2||length>m_iMaxTokens||
       tokens.Total()<length)
      {
       ReturnFalse

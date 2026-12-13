@@ -158,7 +158,7 @@ bool CNeuronAlphaQCMOCL::SearchWorkspace(const bool create)
                           (ulong)m_qcmConfig[AQCM_CFG_PER_BETA_UPDATES-AG_CFG_SIZE],
                           m_qcmConfig[AQCM_CFG_PER_ALPHA-AG_CFG_SIZE])||
       !Allocate(m_preflight,3)||!Allocate(m_reward,1)||
-      !Allocate(m_cSearchMarket,(long)m_fConfig[AG_CFG_W]*5+AG_ACCOUNT))
+      !Allocate(m_cSearchMarket,(long)m_fConfig[AG_CFG_W]*AE_CHANNELS+AG_ACCOUNT))
      {
       ReturnFalse
      }
@@ -281,6 +281,14 @@ bool CNeuronAlphaQCMOCL::CausalIdentity(const string symbol,const ENUM_TIMEFRAME
    if(m_historySymbol!=symbol||m_historyTimeframe!=timeframe||m_historyServer!=server)
       m_observationWatermark=0;
 
+#ifdef NN_ALPHAEVAL
+   m_observationWatermark=0;
+   m_preparedWindow=0;
+   m_preparedUsable=false;
+   m_uActionBoundary=0;
+   m_uBoundary=0;
+   m_bWorkReady=false;
+#endif
    m_uObserved=m_observationWatermark;
    m_historyServer=server;
 
@@ -307,7 +315,7 @@ bool CNeuronAlphaQCMOCL::feedForward(CNeuronBaseOCL *source,CBufferFloat *contex
 bool CNeuronAlphaQCMOCL::feedForward(CNeuronBaseOCL *source)
   {
    if(!m_qReady||!source||!m_cService||m_cService.Total()<AG_CTX_SIZE||
-      source.Neurons()!=(uint)(5*m_fConfig[AG_CFG_W]+AG_ACCOUNT)||m_bFrame||m_bCorrupted)
+      source.Neurons()!=(uint)(AE_CHANNELS*m_fConfig[AG_CFG_W]+AG_ACCOUNT)||m_bFrame||m_bCorrupted)
      {
       ReturnFalse
      }
@@ -362,7 +370,7 @@ bool CNeuronAlphaQCMOCL::ObservePool(CNeuronBaseOCL *source,const int flags,cons
    m_bNextReady=false;
    CBufferFloat *market=source.getOutput();
 
-   if(!Slice(market,(int)m_fConfig[AG_CFG_W]*5,GetPointer(m_cAccount),0,AG_ACCOUNT)||!PoolControl())
+   if(!Slice(market,(int)m_fConfig[AG_CFG_W]*AE_CHANNELS,GetPointer(m_cAccount),0,AG_ACCOUNT)||!PoolControl())
      {
       ReturnFalse
      }
@@ -527,7 +535,7 @@ bool CNeuronAlphaQCMOCL::TradingAction(CNeuronBaseOCL *source,const ulong bounda
       return(true);
      }
 
-   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*5,GetPointer(m_cAccount),0,AG_ACCOUNT))
+   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*AE_CHANNELS,GetPointer(m_cAccount),0,AG_ACCOUNT))
       return(Broken(AQCM_OPENCL_ERROR));
 
    if(!m_cTrading.Forward(m_cPool.Context(),(int)m_fConfig[AG_CFG_CONTEXT],GetPointer(m_cWorkAnchor),
@@ -972,7 +980,7 @@ bool CNeuronAlphaEvalQCMOCL::Save(const int handle)
    dFileWriteUInt(handle,RewardMode)
    dFileWriteUInt(handle,(uint)NoiseSeed)
    dFileWriteUInt(handle,(uint)(NoiseSeed>>32))
-   return(true);
+   return(AEProfileIO(handle,false));
   }
 //+------------------------------------------------------------------+
 //| Load - Reject incompatible search profiles                       |
@@ -995,7 +1003,7 @@ bool CNeuronAlphaEvalQCMOCL::Load(const int handle)
      {
       ReturnFalseEx("Incompatible AlphaEval payload")
      }
-   return(true);
+   return(AEProfileIO(handle,true));
   }
 #endif
 
@@ -1020,7 +1028,12 @@ bool CNeuronAlphaQCMOCL::Save(const int handle)
      {
       dFileWriteFloat(handle,m_qcmConfig[i])
      }
+#ifdef NN_ALPHAEVAL
+   uint vocabulary[];
+   ArrayCopy(vocabulary,AEDictionary,0,0,AECount);
+#else
    uint vocabulary[]=AG_VOCABULARY_ORDER;
+#endif
    dFileWriteUInt(handle,AG_VOCABULARY)
    for(int i=0;i<AG_VOCABULARY;i++)
      {
@@ -1108,7 +1121,12 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
          ReturnFalse
         }
      }
+#ifdef NN_ALPHAEVAL
+   uint vocabulary[];
+   ArrayCopy(vocabulary,AEDictionary,0,0,AECount);
+#else
    uint vocabulary[]=AG_VOCABULARY_ORDER;
+#endif
    uint token=0;
    dFileReadUInt(handle,length)
    if(length!=AG_VOCABULARY)

@@ -20,7 +20,7 @@ protected:
    virtual string ProgramSource(void) const override
      {
 #ifdef NN_ALPHAEVAL
-      return("#define AE_NORMALIZED 1\n"+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
+      return(AEProgram+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
 #else
       return(cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
 #endif

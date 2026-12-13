@@ -27431,6 +27431,7 @@ public:
    virtual bool Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
+   bool         NewSession(datetime latest) const { return(!m_last||latest<m_last); }
    bool         Stage(CBufferFloat *buffer,const MqlRates &bars[],int end,int count,bool training);
    bool         Prepare(const float &metadata[],int phase,bool training,bool account);
 protected:

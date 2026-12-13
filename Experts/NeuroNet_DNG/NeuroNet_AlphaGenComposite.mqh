@@ -121,7 +121,7 @@ bool CNeuronAlphaGenOCL::Workspace(void)
       !Allocate(m_cTradeContextMetadata,(long)trade_capacity*context*8)||
       !Allocate(m_cTradeIdentifiers,(long)trade_capacity*8)||!Allocate(m_cWorkAnchor,hidden*2)||
       !Allocate(m_cStageAnchor,hidden*2)||!Allocate(m_cEvicted,1)||!Allocate(m_cPrefix,max_tokens+1)||
-      !Allocate(m_cFormula,max_tokens)||!Allocate(m_cSearchMarket,(long)m_fConfig[AG_CFG_W]*5+AG_ACCOUNT)||
+      !Allocate(m_cFormula,max_tokens)||!Allocate(m_cSearchMarket,(long)m_fConfig[AG_CFG_W]*AE_CHANNELS+AG_ACCOUNT)||
       !Allocate(m_cTokenPrefixes,(long)token_capacity*(max_tokens+1))||
       !Allocate(m_cTokenMasks,(long)token_capacity*AG_VOCABULARY)||!Allocate(m_cTokenSamples,token_capacity)||
       !Allocate(m_cTokenMetadata,(long)token_capacity*7)||
@@ -275,7 +275,7 @@ bool CNeuronAlphaGenOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*context)
 bool CNeuronAlphaGenOCL::feedForward(CNeuronBaseOCL*source)
   {
    if(!m_bConfigured||!source||!m_cService||m_cService.Total()<AG_CTX_SIZE||
-      source.Neurons()!=(uint)(5*m_fConfig[AG_CFG_W]+AG_ACCOUNT)||m_bFrame||m_bCorrupted)
+      source.Neurons()!=(uint)(AE_CHANNELS*m_fConfig[AG_CFG_W]+AG_ACCOUNT)||m_bFrame||m_bCorrupted)
      {
       ReturnFalse
      }
@@ -336,7 +336,7 @@ bool CNeuronAlphaGenOCL::Observe(CNeuronBaseOCL*source,const int flags,const ulo
   {
    m_bNextReady=false;
 
-   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*5,GetPointer(m_cAccount),0,AG_ACCOUNT))
+   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*AE_CHANNELS,GetPointer(m_cAccount),0,AG_ACCOUNT))
      {
       ReturnFalse
      }
@@ -1118,7 +1118,7 @@ bool CNeuronAlphaGenOCL::Act(CNeuronBaseOCL*source,const ulong boundary)
       return(true);
      }
 
-   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*5,GetPointer(m_cAccount),0,AG_ACCOUNT))
+   if(!Slice(source.getOutput(),(int)m_fConfig[AG_CFG_W]*AE_CHANNELS,GetPointer(m_cAccount),0,AG_ACCOUNT))
      {
       ReturnFalse
      }
@@ -1550,7 +1550,7 @@ bool CNeuronAlphaEvalGenOCL::Save(const int handle)
    dFileWriteUInt(handle,RewardMode)
    dFileWriteUInt(handle,(uint)NoiseSeed)
    dFileWriteUInt(handle,(uint)(NoiseSeed>>32))
-   return(true);
+   return(AEProfileIO(handle,false));
   }
 //+------------------------------------------------------------------+
 //| Load - Reject incompatible search profiles                       |
@@ -1573,7 +1573,7 @@ bool CNeuronAlphaEvalGenOCL::Load(const int handle)
      {
       ReturnFalseEx("Incompatible AlphaEval payload")
      }
-   return(true);
+   return(AEProfileIO(handle,true));
   }
 #endif
 
@@ -1594,7 +1594,12 @@ bool CNeuronAlphaGenOCL::Save(const int handle)
      {
       dFileWriteFloat(handle,m_fConfig[i])
      }
+#ifdef NN_ALPHAEVAL
+   uint dictionary[];
+   ArrayCopy(dictionary,AEDictionary,0,0,AECount);
+#else
    uint dictionary[]=AG_VOCABULARY_ORDER;
+#endif
 
    dFileWriteUInt(handle,AG_VOCABULARY)
 
@@ -1642,7 +1647,12 @@ bool CNeuronAlphaGenOCL::Load(const int handle)
      {
       dFileReadUFloat(handle,m_fConfig[i])
      }
+#ifdef NN_ALPHAEVAL
+   uint dictionary[];
+   ArrayCopy(dictionary,AEDictionary,0,0,AECount);
+#else
    uint dictionary[]=AG_VOCABULARY_ORDER;
+#endif
    uint vocabulary_size=0;
    uint token=0;
 

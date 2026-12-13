@@ -10,6 +10,18 @@
 #define NN_SEARCH_AUTO (-10001)
 #ifdef NN_ALPHAEVAL
 #define AE_OUTPUT_LAYER 2
+input string TokenIDs=""; // Ordered stable IDs after BOS, PAD and STOP
+input string IndicatorName=""; // Optional iCustom series, token 36
+input int IndicatorBuffer=0;
+int AEIndicator=INVALID_HANDLE;
+int AEPhysical=5;
+int AECount=33;
+uint AEDictionary[64];
+string AEProgram="";
+uchar AEProfile[];
+bool AELoadFailed=false;
+#define AG_VOCABULARY AECount
+#define AE_CHANNELS AEPhysical
 enum ENUM_AE_REWARD
   {
    A0,A1,AE_B,AE_C,D0,D_U,D_S,D_full

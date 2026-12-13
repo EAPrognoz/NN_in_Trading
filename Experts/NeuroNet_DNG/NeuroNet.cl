@@ -1959,6 +1959,12 @@ __kernel void AEWindowNorm(__global float *input,__global float *options,
       int pos=account?channels*width+channel-channels:channel*width+i;
       int update=account?account_mode==2:i>=train_from;
       float x=input[pos];
+#ifdef AE_NORMALIZED
+      if(!account&&channel==5)
+         x=input[3*width+i]-input[i];
+      if(!account&&channel==6)
+         x=input[width+i]-input[2*width+i];
+#endif
       float value=0.0f;
       if(count==1&&update)
         {

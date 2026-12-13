@@ -31,7 +31,9 @@
 #define AG_MAX 30
 #define AG_CORR 31
 #define AG_COV 32
+#ifndef AG_VOCABULARY
 #define AG_VOCABULARY 33
+#endif
 #define AG_VOCABULARY_ORDER {AG_BOS,AG_PAD,AG_STOP,AG_OPEN,AG_HIGH,AG_LOW,AG_CLOSE,AG_VOLUME, \
  AG_CONSTANT_FIRST,AG_CONSTANT_FIRST+1,AG_CONSTANT_FIRST+2,AG_CONSTANT_FIRST+3,AG_CONSTANT_FIRST+4, \
  AG_INTERVAL_FIRST,AG_INTERVAL_FIRST+1,AG_INTERVAL_FIRST+2,AG_INTERVAL_FIRST+3,AG_INTERVAL_FIRST+4, \
@@ -136,7 +138,7 @@
 #define defNeuronAlphaEvalQCMOCL 0x9004
 #define defNeuronAlphaEvalGenOCL 0x9005
 #define defNeuronAlphaEvalNormOCL 0x9006
-#define AE_PAYLOAD_VERSION 2
+#define AE_PAYLOAD_VERSION 3
 #define defNeuronAlphaGenEvaluatorOCL 0x9001
 #define def_k_AGMask 402
 #define def_k_AGEvaluate 403
@@ -166,7 +168,9 @@
 #define def_k_AEWindowNorm 429
 #define def_k_AEWindowRead 430
 #define AE_WIDTH 512
+#ifndef AE_CHANNELS
 #define AE_CHANNELS 5
+#endif
 #define AE_ACCOUNT AG_ACCOUNT
 #define AE_CAPACITY 2304
 #define def_k_AGPoolEvaluateHistory 428

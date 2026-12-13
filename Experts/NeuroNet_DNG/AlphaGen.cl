@@ -9,13 +9,21 @@
 //+------------------------------------------------------------------+
 //| AGApplyToken - Implement AGApplyToken                            |
 //+------------------------------------------------------------------+
+#ifdef AE_NORMALIZED
+#define AGSemantic(i) ((uint)(i)<AG_VOCABULARY?ae_ids[(i)]:-1)
+#else
+#define AGSemantic(i) (i)
+#endif
+#define AGSeries(i) (((i)>=AG_OPEN&&(i)<=AG_VOLUME)||(i)==33||(i)==34||(i)==36)
+#define AGChannel(i) ((i)==36?7:(i)>=33?(i)-28:(i)-AG_OPEN)
+#define AGUnary(i) (((i)>=AG_ABS&&(i)<=AG_LOG)||(i)==35)
 inline int AGApplyToken(const int token,__global const float*cfg,
                         __global int *types,__global int*lookback,
                         __global int *dependent,int depth)
   {
    const int limit=(int)cfg[AG_CFG_LOOKBACK];
 
-   if(token>=AG_OPEN&&token<=AG_VOLUME)
+   if(AGSeries(token))
      {
       if(depth>0&&types[depth-1]!=0)
          return(-1);
@@ -27,7 +35,7 @@ inline int AGApplyToken(const int token,__global const float*cfg,
       return(depth+1);
      }
 
-   if(token>=AG_CONSTANT_FIRST&&token<AG_INTERVAL_FIRST)
+   if((token>=AG_CONSTANT_FIRST&&token<AG_INTERVAL_FIRST)||token>=37)
      {
       if(depth>0&&types[depth-1]!=0)
          return(-1);
@@ -56,7 +64,7 @@ inline int AGApplyToken(const int token,__global const float*cfg,
       return(depth+1);
      }
 
-   if(token>=AG_ABS&&token<=AG_LOG)
+   if(AGUnary(token))
       return(depth>0&&types[depth-1]==0?depth:-1);
 
    if(token>=AG_ADD&&token<=AG_DIV)
@@ -122,7 +130,7 @@ inline float AGMaskToken(__global const float*tokens,const int length,const int 
 
    for(int i=0;i<length;i++)
      {
-      depth=AGApplyToken((int)tokens[i*stride],cfg,types,lookback,dependent,depth);
+      depth=AGApplyToken(AGSemantic((int)tokens[i*stride]),cfg,types,lookback,dependent,depth);
 
       if(depth<0)
          return(0.0f);
@@ -133,11 +141,21 @@ inline float AGMaskToken(__global const float*tokens,const int length,const int 
       return(depth==1&&types[0]==0&&dependent[0])?1.0f:0.0f;
 
      }
-   depth=AGApplyToken(candidate,cfg,types,lookback,dependent,depth);
+   depth=AGApplyToken(AGSemantic(candidate),cfg,types,lookback,dependent,depth);
 
    if(depth<0)
       return(0.0f);
 
+#ifdef AE_NORMALIZED
+   if(!AE_HAS_BINARY&&(depth>1&&types[depth-1]==0))
+      return(0.0f);
+   if(!AE_HAS_BINARY&&depth==1&&!dependent[0])
+      return(0.0f);
+#if !AE_HAS_ROLL
+   if(depth>0&&types[depth-1]>0)
+      return(0.0f);
+#endif
+#endif
    int remaining=(int)cfg[AG_CFG_MAX_TOKENS]-length-1;
    int has_market=0;
 
@@ -153,6 +171,9 @@ inline float AGMaskToken(__global const float*tokens,const int length,const int 
       //--- otherwise a one-Expr rolling operator precedes binary reduction.
       int pair=depth>=3&&types[depth-2]==0&&types[depth-3]==0&&
                max(lookback[depth-2],lookback[depth-3])+types[depth-1]-1<=(int)cfg[AG_CFG_LOOKBACK];
+#ifdef AE_NORMALIZED
+      pair=pair&&AE_HAS_PAIR;
+#endif
       required=depth-(pair?1:0)+(has_market?0:2);
      }
 
@@ -202,7 +223,7 @@ inline void AGFormulaEvaluate(__global const float*market,
             (*syntax_state)=0;
             break;
            }
-         int token=(int)raw_token;
+         int token=AGSemantic((int)raw_token);
 
          if(k==length-1)
             (*syntax_state)=token==AG_STOP&&depth==1&&types[0]==0&&dependent[0];
@@ -230,16 +251,16 @@ inline void AGFormulaEvaluate(__global const float*market,
 
    for(int k=0;k<length;k++)
      {
-      int token=(int)tokens[k*token_stride];
+      int token=AGSemantic((int)tokens[k*token_stride]);
 
       if(token==AG_STOP)
          break;
 
-      if(token>=AG_OPEN&&token<AG_ABS)
+      if((token>=AG_OPEN&&token<AG_ABS)||AGSeries(token)||token>=37)
         {
          for(int i=lane;i<w;i+=lanes)
            {
-            float x=token<=AG_VOLUME?market[(token-AG_OPEN)*w+i]:
+            float x=token>=37?(float)(token-36):AGSeries(token)?market[AGChannel(token)*w+i]:
                     token<AG_INTERVAL_FIRST?cfg[AG_CFG_CONSTANTS+token-AG_CONSTANT_FIRST]:
                     cfg[AG_CFG_INTERVALS+token-AG_INTERVAL_FIRST];
             stack[depth*w+i]=x;
@@ -250,7 +271,7 @@ inline void AGFormulaEvaluate(__global const float*market,
          continue;
         }
 
-      if(token>=AG_ABS&&token<=AG_LOG)
+      if(AGUnary(token))
         {
          for(int i=lane;i<w;i+=lanes)
            {
@@ -263,7 +284,7 @@ inline void AGFormulaEvaluate(__global const float*market,
             if(token==AG_LOG&&!(x>0.0f))
                validity[p]=AG_INVALID;
             else
-               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):log(x);
+               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):token==35?x*x:log(x);
 
             if(!isfinite(stack[p]))
                validity[p]=AG_INVALID;
@@ -1626,7 +1647,7 @@ int AGApplyTokenLocal(const int token,__global const float*cfg,
   {
    const int limit=(int)cfg[AG_CFG_LOOKBACK];
 
-   if(token>=AG_OPEN&&token<=AG_VOLUME)
+   if(AGSeries(token))
      {
       if(depth>0&&types[depth-1]!=0)
          return(-1);
@@ -1638,7 +1659,7 @@ int AGApplyTokenLocal(const int token,__global const float*cfg,
       return(depth+1);
      }
 
-   if(token>=AG_CONSTANT_FIRST&&token<AG_INTERVAL_FIRST)
+   if((token>=AG_CONSTANT_FIRST&&token<AG_INTERVAL_FIRST)||token>=37)
      {
       if(depth>0&&types[depth-1]!=0)
          return(-1);
@@ -1667,7 +1688,7 @@ int AGApplyTokenLocal(const int token,__global const float*cfg,
       return(depth+1);
      }
 
-   if(token>=AG_ABS&&token<=AG_LOG)
+   if(AGUnary(token))
       return(depth>0&&types[depth-1]==0?depth:-1);
 
    if(token>=AG_ADD&&token<=AG_DIV)
@@ -1748,7 +1769,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
             (*syntax_state)=0;
             break;
            }
-         int token=(int)raw_token;
+         int token=AGSemantic((int)raw_token);
 
          if(k==length-1)
             (*syntax_state)=token==AG_STOP&&depth==1&&types[0]==0&&dependent[0];
@@ -1776,16 +1797,16 @@ void AGFormulaEvaluateLocal(__global const float*market,
 
    for(int k=0;k<length;k++)
      {
-      int token=(int)tokens[k*token_stride];
+      int token=AGSemantic((int)tokens[k*token_stride]);
 
       if(token==AG_STOP)
          break;
 
-      if(token>=AG_OPEN&&token<AG_ABS)
+      if((token>=AG_OPEN&&token<AG_ABS)||AGSeries(token)||token>=37)
         {
          for(int i=lane;i<w;i+=lanes)
            {
-            float x=token<=AG_VOLUME?market[(token-AG_OPEN)*market_count+offset+i]:
+            float x=token>=37?(float)(token-36):AGSeries(token)?market[AGChannel(token)*market_count+offset+i]:
                     token<AG_INTERVAL_FIRST?cfg[AG_CFG_CONSTANTS+token-AG_CONSTANT_FIRST]:
                     cfg[AG_CFG_INTERVALS+token-AG_INTERVAL_FIRST];
             stack[depth*w+i]=x;
@@ -1796,7 +1817,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
          continue;
         }
 
-      if(token>=AG_ABS&&token<=AG_LOG)
+      if(AGUnary(token))
         {
          for(int i=lane;i<w;i+=lanes)
            {
@@ -1809,7 +1830,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
             if(token==AG_LOG&&!(x>0.0f))
                validity[p]=AG_INVALID;
             else
-               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):log(x);
+               stack[p]=token==AG_ABS?fabs(x):token==AG_SIGN?sign(x):token==35?x*x:log(x);
 
             if(!isfinite(stack[p]))
                validity[p]=AG_INVALID;

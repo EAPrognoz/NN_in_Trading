@@ -45,6 +45,64 @@ bool AlphaEvalInsertNorm(CArrayObj &description,const uint count)
    norm.optimization=ADAM;
    return(true);
   }
+//+------------------------------------------------------------------+
+//| AEIndicatorWindow - Synchronize a closed indicator buffer        |
+//+------------------------------------------------------------------+
+bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width)
+  {
+   if(AEIndicator==INVALID_HANDLE)
+      return(true);
+   double values[];
+   datetime first=bars[end-width].time;
+   datetime last=bars[end-1].time;
+   if(CopyBuffer(AEIndicator,IndicatorBuffer,first,last,values)!=width)
+      return(false);
+   for(int i=0;i<width;i++)
+     {
+      if(values[i]==EMPTY_VALUE||!MathIsValidNumber((float)values[i]))
+         return(false);
+      data[7*width+i]=(float)values[i];
+     }
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| AEPrime - Seed all market rows needed by the first publication   |
+//+------------------------------------------------------------------+
+bool AEPrime(CNet &model,const MqlRates &bars[],int end,int count,bool training)
+  {
+   CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
+   if(!norm||end<AE_WIDTH||end>ArraySize(bars))
+     {
+      ReturnFalse
+     }
+   if(!norm.NewSession(bars[end-1].time))
+      return(true);
+   count=MathMin(end,count);
+   float values[];
+   if(ArrayResize(values,AE_CHANNELS*count)!=AE_CHANNELS*count)
+     {
+      ReturnFalse
+     }
+   ArrayInitialize(values,0.0f);
+   for(int i=0;i<count;i++)
+     {
+      MqlRates bar=bars[end-count+i];
+      if(bar.time<=0||(i>0&&bar.time<=bars[end-count+i-1].time)||bar.open<=0||bar.close<=0||
+         bar.high<bar.low||bar.tick_volume<0||!MathIsValidNumber((float)(bar.open+bar.high+bar.low+bar.close)))
+         return(false);
+      values[i]=(float)bar.open;
+      values[count+i]=(float)bar.high;
+      values[2*count+i]=(float)bar.low;
+      values[3*count+i]=(float)bar.close;
+      values[4*count+i]=(float)bar.tick_volume;
+     }
+   CBufferFloat history;
+   if(!AEIndicatorWindow(values,bars,end,count)||!history.AssignArray(values)||!history.BufferCreate(model.GetOpenCL()))
+     {
+      ReturnFalse
+     }
+   return(norm.Stage(GetPointer(history),bars,end,count,training));
+  }
 #include "../AlphaGen/Trajectory.mqh"
 
 //+------------------------------------------------------------------+
@@ -55,6 +113,72 @@ CAlphaQCMApplication *Qcm=NULL;
 CAlphaGenApplication *Gen=NULL;
 #include "../NeuroNet_DNG/NeuroNet_AlphaQCMApplication.mqh"
 
+//+------------------------------------------------------------------+
+//| AEConfigure - Validate and bind the dense runtime vocabulary     |
+//+------------------------------------------------------------------+
+bool AEConfigure(void)
+  {
+   string ids[];
+   int n=TokenIDs==""?30:StringSplit(TokenIDs,',',ids);
+   if(n<1||n>61)
+     {
+      ReturnFalseEx("Expected 1 to 61 operand and operator IDs")
+     }
+   bool used[64];
+   ArrayInitialize(used,false);
+   AECount=n+3;
+   bool source=false;
+   bool binary=false;
+   bool roll=false;
+   bool pair=false;
+   string table="";
+   for(int i=0;i<AECount;i++)
+     {
+      int id=i;
+      if(i>=3&&TokenIDs!="")
+        {
+         id=(int)StringToInteger(ids[i-3]);
+         if(id<3||id>=64||IntegerToString(id)!=ids[i-3])
+           {
+            ReturnFalseEx("Invalid token ID")
+           }
+        }
+      if(used[id])
+        {
+         ReturnFalseEx("Duplicate token ID")
+        }
+      used[id]=true;
+      AEDictionary[i]=(uint)id;
+      table+=(i==0?"":",")+IntegerToString(id);
+      source=source||(id>=3&&id<=7)||id==33||id==34||id==36;
+      binary=binary||(id>=21&&id<=24);
+      roll=roll||(id>=25&&id<=30);
+      pair=pair||id==31||id==32;
+     }
+   if(!source)
+     {
+      ReturnFalseEx("A market operand is required")
+     }
+   AEPhysical=used[36]?8:used[34]?7:used[33]?6:5;
+   if(used[36])
+     {
+      if(IndicatorName==""||IndicatorBuffer<0||RewardMode==D_S||RewardMode==D_full)
+        {
+         ReturnFalseEx("Token 36 requires a registered indicator and a reward without SHIFT")
+        }
+      AEIndicator=iCustom(_Symbol,TimeFrame,IndicatorName);
+      if(AEIndicator==INVALID_HANDLE)
+        {
+         ReturnFalseEx("iCustom initialization failed")
+        }
+     }
+   AEProgram=StringFormat("#define AE_NORMALIZED 1\n#define AG_VOCABULARY %d\n#define AE_CHANNELS %d\n",AECount,AEPhysical);
+   AEProgram+=StringFormat("#define AE_HAS_BINARY %d\n#define AE_HAS_ROLL %d\n#define AE_HAS_PAIR %d\n",
+                           (int)binary,(int)roll,(int)pair);
+   AEProgram+="__constant int ae_ids[]={"+table+"};\n";
+   PrintFormat("AlphaEval V=%d F=%d reward=%s tokens=%s",AECount,AEPhysical,EnumToString(RewardMode),table);
+   return(true);
+  }
 //+------------------------------------------------------------------+
 //| StartModel - Allocate only the selected application              |
 //+------------------------------------------------------------------+
@@ -74,17 +198,47 @@ bool StartModel(const bool train,const bool offline)
          for(int j=0;j<version;j++)
             AEKey=(AEKey^bytes[j])*1099511628211;
      }
-   ModelFile=Checkpoint==""?"AlphaEval\\\\"+EnumToString(SearchFramework)+".nn":Checkpoint;
-   if(SearchFramework==AlphaQCM)
+   ModelFile=Checkpoint==""?"AlphaEval\\"+EnumToString(SearchFramework)+".nn":Checkpoint;
+   if(!AEConfigure()||!AEProfileIdentity(SearchFramework==AlphaGen?AE_GEN_TYPE:AE_QCM_TYPE,
+                                         (int)(TimeFrame==PERIOD_CURRENT?_Period:TimeFrame)))
      {
-      AlphaQCMRuntime=new CAlphaQCMOpenCL();
-      Qcm=new CAlphaQCMApplication();
-      return(!!AlphaQCMRuntime&&!!Qcm&&Qcm.Init(train,offline));
+      ReturnFalse
      }
-   if(SearchFramework==AlphaGen)
+   for(int attempt=0;attempt<2;attempt++)
      {
-      Gen=new CAlphaGenApplication();
-      return(!!Gen&&Gen.Init(train,offline));
+      AELoadFailed=false;
+      if(SearchFramework==AlphaQCM)
+        {
+         AlphaQCMRuntime=new CAlphaQCMOpenCL();
+         Qcm=new CAlphaQCMApplication();
+         if(!!AlphaQCMRuntime&&!!Qcm&&Qcm.Init(train,offline))
+            return(true);
+        }
+      else if(SearchFramework==AlphaGen)
+        {
+         Gen=new CAlphaGenApplication();
+         if(!!Gen&&Gen.Init(train,offline))
+            return(true);
+        }
+      if(!train||!AELoadFailed||attempt>0)
+        {
+         ReturnFalse
+        }
+      DeleteObj(Qcm)
+      DeleteObj(Gen)
+      DeleteObj(AlphaQCMRuntime)
+      Qcm=NULL;
+      Gen=NULL;
+      AlphaQCMRuntime=NULL;
+      AEHistory=NULL;
+      string path=ModelFile;
+      int index=1;
+      do
+        {
+         ModelFile=path+".fresh-"+IntegerToString(index++);
+        }
+      while(FileIsExist(ModelFile,FILE_COMMON));
+      Print("FRESH_AFTER_LOAD_FAILURE preserved ",path," creating ",ModelFile);
      }
    ReturnFalseEx("Unknown search framework")
   }
@@ -94,6 +248,8 @@ bool StartModel(const bool train,const bool offline)
 void OnDeinit(const int reason)
   {
    EventKillTimer();
+   if(AEIndicator!=INVALID_HANDLE)
+      IndicatorRelease(AEIndicator);
 #ifdef ALPHAGEN_STUDY
    ObjectDelete(0,"AlphaEvalStop");
    Comment("");

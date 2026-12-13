@@ -757,16 +757,16 @@ __kernel void AQCMPoolHistoryGlobal(__global const float *market,__global const 
    __global const float *bank=banks+(mode==2?3:1)*AGPoolBankSize(cfg);
    if(formula>=(int)bank[0]||bank[9]!=1)return;
    int w=cfg[AG_CFG_W],t=cfg[AG_CFG_MAX_TOKENS],halo=cfg[AG_CFG_LOOKBACK];
-   int stride=w*t+max(w*t,3*(t+1))+7*w;
+   int stride=w*t+max(w*t,3*(t+1))+(AE_CHANNELS+2)*w;
    __global float *frame=workspace+(size_t)group*stride;
-   __global float *raw=frame+5*w,*status=raw+w,*stack=status+w,*valid=stack+w*t;
+   __global float *raw=frame+AE_CHANNELS*w,*status=raw+w,*stack=status+w,*valid=stack+w*t;
    __global float *out=values+(size_t)formula*span*2;
    __global const float *record=bank+10+formula*AGPoolStride(cfg);
    __local int syntax;
    for(int first=start;first<span;first+=w-halo)
      {
       int offset=max(0,first-halo),end=min(span,first+w-halo);
-      for(int i=lane;i<5*w;i+=lanes)
+      for(int i=lane;i<AE_CHANNELS*w;i+=lanes)
         {
          int row=offset+i%w;
          frame[i]=row<span?market[(size_t)(i/w)*span+row]:0;

@@ -1431,6 +1431,9 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
      {
       if(!model.Load(path,error,undefined,forecast,stamp,common))
         {
+#ifdef NN_ALPHAEVAL
+         AELoadFailed=true;
+#endif
          ReturnFalseEx("AlphaQCM checkpoint load failed: "+path)
         }
      }
@@ -1485,6 +1488,14 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
         }
      }
 
+#ifdef NN_ALPHAEVAL
+   if(!model.Layer(1)||model.Layer(1).Type()!=defNeuronAlphaEvalNormOCL||
+      !model.Layer(2)||model.Layer(2).Type()!=AE_QCM_TYPE||CheckPointer(model.Layer(3))!=POINTER_INVALID)
+     {
+      AELoadFailed=exists;
+      ReturnFalseEx("Incompatible AlphaEval graph")
+     }
+#endif
    if(!model.Layer(0)||model.Layer(0).Type()!=defNeuronBaseOCL||!model.Layer(AE_OUTPUT_LAYER)||CheckPointer(model.Layer(AE_OUTPUT_LAYER+1))!=POINTER_INVALID||
       model.Layer(AE_OUTPUT_LAYER).Type()!=AE_QCM_TYPE||
       model.Layer(AE_OUTPUT_LAYER).Neurons()!=AG_OUTPUT_SIZE)
@@ -1933,7 +1944,7 @@ bool CAlphaQCMApplication::StageHistory(MqlRates &bars[],int end,bool &valid)
       ReturnFalse
      }
    float history_values[];
-   if(ArrayResize(history_values,5*warmup_bars)!=5*warmup_bars)
+   if(ArrayResize(history_values,AE_CHANNELS*warmup_bars)!=AE_CHANNELS*warmup_bars)
      {
       ReturnFalse
      }
@@ -1953,6 +1964,11 @@ bool CAlphaQCMApplication::StageHistory(MqlRates &bars[],int end,bool &valid)
    valid=true;
 #ifdef NN_ALPHAEVAL
    CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
+   if(!AEIndicatorWindow(history_values,bars,end,warmup_bars))
+     {
+      valid=false;
+      return(true);
+     }
    return(qcm.SetPoolWarmupHistory(history_values,warmup_bars)&&norm.Stage(qcm.PoolHistory(),bars,end,warmup_bars,training));
 #else
    return(qcm.SetPoolWarmupHistory(history_values,warmup_bars));
@@ -2112,6 +2128,12 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      }
 
 //--- Locate the market history needed to resume or warm up the pool.
+#ifdef NN_ALPHAEVAL
+   if(!AEPrime(model,bars,end,warmup_bars,training))
+     {
+      ReturnFalse
+     }
+#endif
    if(!Pack(bars,end,boundary,true))
      {
       return(SkipBoundary(boundary));

@@ -15818,7 +15818,7 @@ bool CNet::Load(string file_name,float&error,float&undefine,float&forecast,datet
         }
      }
 #ifdef NN_ALPHAQCM
-   if(layers.Total()==num&&num==2)
+   if(layers.Total()==num&&(num==2||num==3))
      {
       CNeuronBaseOCL *output=Layer(1);
       if(!!output&&output.Type()==defNeuronAlphaEvalNormOCL)
@@ -21771,7 +21771,7 @@ bool CNeuronAlphaEvalNormOCL::Prepare(const float &metadata[],int phase,bool tra
    m_head=(m_head+AE_WIDTH-m_start)%AE_CAPACITY;
    m_train=training?m_start:AE_WIDTH;
    if((m_last==0||latest<m_last)&&m_market>1)
-      m_train=AE_WIDTH;
+      m_train=training?AE_WIDTH-1:AE_WIDTH;
    m_last=latest;
    m_mode=account?(training&&latest!=m_snapshot?2:1):0;
    if(m_mode==2)
@@ -21811,7 +21811,7 @@ bool CNeuronAlphaEvalNormOCL::Stage(CBufferFloat *buffer,const MqlRates &bars[],
    m_start=count-added;
    m_train=training?m_start:count;
    if((!m_last||latest<m_last)&&m_market>1)
-      m_train=count;
+      m_train=training?count-1:count;
    m_mode=0;
    m_last=latest;
    if(!Normalize(buffer,buffer,count,true))
@@ -21828,7 +21828,7 @@ bool CNeuronAlphaEvalNormOCL::Stage(CBufferFloat *buffer,const MqlRates &bars[],
 bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *output,int width,bool staging)
   {
    uint offset[1]={0};
-   uint work[1]={AE_CHANNELS+AE_ACCOUNT};
+   uint work[1]={(uint)(AE_CHANNELS+AE_ACCOUNT)};
    if(staging)
       work[0]=AE_CHANNELS;
    int kernel=def_k_AEWindowNorm;

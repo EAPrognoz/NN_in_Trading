@@ -1165,6 +1165,8 @@ bool CAlphaQCMApplicationBase::Pack(MqlRates &bars[],int end,datetime boundary,b
       context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
      }
 #ifdef NN_ALPHAEVAL
+   if(!AEIndicatorWindow(input_values,bars,end,window))
+      return(false);
    ae_account=account;
 #endif
    float    a[];
