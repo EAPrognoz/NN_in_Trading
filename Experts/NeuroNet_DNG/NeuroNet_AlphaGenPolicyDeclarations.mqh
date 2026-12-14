@@ -62,6 +62,16 @@ public:
      {
       return(m_cWeightsLSTM.GetIndex());
      }
+#ifdef NN_ALPHAEVAL
+   int RecurrentGradientIndex(void)
+     {
+      return(m_iWeightsGradient);
+     }
+   int RecurrentWeightCount(void)
+     {
+      return(m_cWeightsLSTM.Total());
+     }
+#endif
    bool Geometry(const int inputs,const int hidden,const int capacity);
    bool Check(CNeuronAlphaGenEvaluatorOCL*evaluator);
    bool SaveState(const int handle);
@@ -151,6 +161,12 @@ protected:
    CBufferFloat                 m_cSignalGradient;
    CBufferFloat                 *m_cSignal;
    int                          m_iLength;
+
+   bool TradeLinear(CNeuronAlphaGenDenseOCL*source,CNeuronAlphaGenDenseOCL*next);
+#ifdef NN_ALPHAEVAL
+   CBufferFloat m_cClipStats;
+   bool ClipTradeGradient(void);
+#endif
 
 public:
    CNeuronAlphaGenTradingPolicyOCL(void);

@@ -321,7 +321,9 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       !Require(def_k_AEFit,"AEFit")||
       !Require(def_k_AEStability,"AEStability")||
       !Require(def_k_AEReward,"AEReward")||
-      !Require(def_k_AEAdmit,"AEAdmit"))
+      !Require(def_k_AEAdmit,"AEAdmit")||
+      !Require(def_k_AETradeLinear,"AETradeLinear")||
+      !Require(def_k_AETradeNorm,"AETradeNorm"))
      {
       ReturnFalse
      }

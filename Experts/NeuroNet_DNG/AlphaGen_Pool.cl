@@ -2790,4 +2790,82 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    if(!lane)
       result[group]=invalid>0?-1:sd>1e-7f*peak;
   }
+//| AETradeLinear - Propagate linear derivatives before joint clipping |
+//+------------------------------------------------------------------+
+__kernel void AETradeLinear(__global const float *weights,__global const float *gradient,
+                            __global float *result,int outputs)
+  {
+   int i=get_global_id(0),inputs=get_global_size(0),lane=get_local_id(1);
+   __local float tree[LOCAL_ARRAY_SIZE];
+   float sum=0.0f;
+   for(int k=4*lane;k<outputs;k+=4*get_local_size(1))
+     {
+      float4 w=0.0f,g=0.0f;
+      for(int j=0;j<4&&k+j<outputs;j++)
+        {
+         w[j]=weights[RCtoFlat(k+j,i,outputs,inputs+1,0)];
+         g[j]=gradient[k+j];
+        }
+      sum+=dot(w,g);
+     }
+   sum=LocalSumRaw(sum,1,tree);
+   if(!lane)
+      result[i]=sum;
+  }
+//+------------------------------------------------------------------+
+//| AETradeNorm - Clip one complete PPO update, including biases     |
+//+------------------------------------------------------------------+
+__kernel void AETradeNorm(__global float *recurrent,int nr,__global float *input,int ni,
+                          __global float *hidden,int nh,__global float *head,int no,
+                          __global float *stats,int trace)
+  {
+   __global float *buffers[4]={recurrent,input,hidden,head};
+   int sizes[4]={nr,ni,nh,no};
+   int lane=get_local_id(0),stride=get_local_size(0);
+   __local float tree[LOCAL_ARRAY_SIZE];
+//--- One work group owns the update. Each lane writes only its own entries.
+   float peak=0.0f;
+   for(int b=0;b<4;b++)
+      for(int i=lane;i<sizes[b];i+=stride)
+         peak=fmax(peak,fabs(buffers[b][i]));
+   peak=LocalMax(peak,0,tree);
+   BarrierLoc
+   float squares=0.0f;
+   if(peak>0.0f)
+      for(int b=0;b<4;b++)
+         for(int i=lane;i<sizes[b];i+=stride)
+           {
+            float x=buffers[b][i]/peak;
+            squares+=x*x;
+           }
+   float length=sqrt(LocalSumRaw(squares,0,tree));
+   float bound=length>0.0f?MAX_GRAD/length:peak;
+   float scale=peak>bound?bound/peak:1.0f;
+   float after=0.0f;
+   if(peak>bound||trace)
+      for(int b=0;b<4;b++)
+         for(int i=lane;i<sizes[b];i+=stride)
+           {
+            float x=buffers[b][i];
+            if(peak>bound)
+              {
+               x=(x/peak)*bound;
+               buffers[b][i]=x;
+              }
+            if(trace)
+               after+=x*x;
+           }
+   if(trace)
+     {
+      BarrierLoc
+      after=LocalSumRaw(after,0,tree);
+      if(!lane)
+        {
+         stats[0]=peak*length;
+         stats[1]=scale;
+         stats[2]=sqrt(after);
+        }
+     }
+  }
+//+------------------------------------------------------------------+
 #endif

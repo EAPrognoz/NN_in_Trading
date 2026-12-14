@@ -852,15 +852,74 @@ bool CNeuronAlphaGenTradingPolicyOCL::Forward(CBufferFloat*signal,const int leng
    return(Encode(signal,length,anchor)&&Heads(account,mode));
   }
 //+------------------------------------------------------------------+
+//| TradeLinear - Leave the hidden derivatives unclipped in L2 mode  |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaGenTradingPolicyOCL::TradeLinear(CNeuronAlphaGenDenseOCL*source,CNeuronAlphaGenDenseOCL*next)
+  {
+#ifdef NN_ALPHAEVAL
+   if(TradeGradientNorm)
+     {
+      const int kernel=def_k_AETradeLinear;
+      uint lanes=(uint)MathMin((next.Neurons()+3)/4,OpenCL.GetMaxLocalSize(1));
+      if(!lanes)
+        {
+         ReturnFalse
+        }
+      setBuffer(kernel,0,source.getWeightsIndex())
+      setBuffer(kernel,1,next.getGradientIndex())
+      setBuffer(kernel,2,source.getGradientIndex())
+      setArgument(kernel,3,next.Neurons())
+      uint offset[]={0,0};
+      uint global[]={(uint)source.Neurons(),lanes};
+      uint local[]={1,lanes};
+      kernelExecuteLoc(kernel,offset,global,local)
+      return(true);
+     }
+#endif
+   return(source.CalcHiddenGradients(next));
+  }
+//+------------------------------------------------------------------+
+#ifdef NN_ALPHAEVAL
+//| ClipTradeGradient - Scale all preflighted gradients before Adam  |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaGenTradingPolicyOCL::ClipTradeGradient(void)
+  {
+   const int kernel=def_k_AETradeNorm;
+   uint lanes=OpenCL.AlphaGenGroupSize(kernel,256,1);
+   if(!lanes||(!m_cClipStats.Total()&&!Allocate(m_cClipStats,3)))
+     {
+      ReturnFalse
+     }
+   setBuffer(kernel,0,m_cRecurrent.RecurrentGradientIndex())
+   setArgument(kernel,1,m_cRecurrent.RecurrentWeightCount())
+   setBuffer(kernel,2,m_cInput.WeightGradient().GetIndex())
+   setArgument(kernel,3,m_cInput.WeightGradient().Total())
+   setBuffer(kernel,4,m_cHidden1.WeightGradient().GetIndex())
+   setArgument(kernel,5,m_cHidden1.WeightGradient().Total())
+   setBuffer(kernel,6,m_cHidden2.WeightGradient().GetIndex())
+   setArgument(kernel,7,m_cHidden2.WeightGradient().Total())
+   setBuffer(kernel,8,m_cClipStats.GetIndex())
+   setArgument(kernel,9,(int)AlphaEvalTrace)
+   uint offset[]={0};
+   uint global[]={lanes};
+   uint local[]={lanes};
+   kernelExecuteLoc(kernel,offset,global,local)
+   if(AlphaEvalTrace&&m_cClipStats.BufferRead())
+      PrintFormat("AlphaEval PPO L2 before=%.9g scale=%.9g after=%.9g",
+                  m_cClipStats.At(0),m_cClipStats.At(1),m_cClipStats.At(2));
+   return(true);
+  }
+//+------------------------------------------------------------------+
+#endif
 //| Backward - Calculate all example gradients before numeric...     |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenTradingPolicyOCL::Backward(CNeuronAlphaGenEvaluatorOCL*evaluator)
   {
    m_bReady=false;
 
-   if(!evaluator||m_iMode!=2||!m_cHidden2.CalcHiddenGradients(GetPointer(m_cHead))||
-      !ReLU(GetPointer(m_cHidden2),1)||!m_cHidden1.CalcHiddenGradients(GetPointer(m_cHidden2))||
-      !ReLU(GetPointer(m_cHidden1),1)||!m_cInput.CalcHiddenGradients(GetPointer(m_cHidden1))||
+   if(!evaluator||m_iMode!=2||!TradeLinear(GetPointer(m_cHidden2),GetPointer(m_cHead))||
+      !ReLU(GetPointer(m_cHidden2),1)||!TradeLinear(GetPointer(m_cHidden1),GetPointer(m_cHidden2))||
+      !ReLU(GetPointer(m_cHidden1),1)||!TradeLinear(GetPointer(m_cInput),GetPointer(m_cHidden1))||
       !m_cInput.Outer(GetPointer(m_cHidden1))||!m_cHidden1.Outer(GetPointer(m_cHidden2))||
       !m_cHidden2.Outer(GetPointer(m_cHead))||
       !SequenceMap(m_cInput.getGradient(),m_cRecurrent.SequenceGradient(),m_iLength,TradeHidden(),3,
@@ -905,6 +964,10 @@ bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
    m_bReady=false;
 
 #ifdef NN_ALPHAEVAL
+   if(TradeGradientNorm&&!ClipTradeGradient())
+     {
+      ReturnFalse
+     }
 //--- The PPO metadata was read during preflight. Inspect only the two
 //--- directional outputs before Adam, without changing the update.
    if(AlphaEvalTrace)
