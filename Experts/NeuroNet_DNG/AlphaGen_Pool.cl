@@ -811,7 +811,7 @@ inline float AGPoolReduce(float value,__local float*scratch,const int operation)
    int lane=get_local_id(0);
    int lanes=get_local_size(0);
    scratch[lane]=value;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(int step=lanes/2;step>0;step/=2)
      {
@@ -819,10 +819,10 @@ inline float AGPoolReduce(float value,__local float*scratch,const int operation)
          scratch[lane]=operation==0?scratch[lane]+scratch[lane+step]:
                        operation==1?fmax(scratch[lane],scratch[lane+step]):
                        fmin(scratch[lane],scratch[lane+step]);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    float result=scratch[0];
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
 //--- no lane may overwrite scratch before all read.
    return(result);
@@ -898,12 +898,12 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
      {
       int i=base+lane;
       reduce[lane]=i<count?(input[offset+i]/a-origin)/b/(float)count:0.0f;
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       if(lane==0)
          for(int j=0;j<min(lanes,count-base);j++)
             mean+=reduce[j];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    mean=AGPoolReduce(mean,reduce,0);
    float variance=0.0f;
@@ -913,12 +913,12 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
       int   i=base+lane;
       float d=i<count?(input[offset+i]/a-origin)/b-mean:0.0f;
       reduce[lane]=d*d/(float)count;
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       if(lane==0)
          for(int j=0;j<min(lanes,count-base);j++)
             variance+=reduce[j];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    variance=AGPoolReduce(variance,reduce,0);
 
@@ -1279,7 +1279,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
                shared[1]=c;
            }
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       int cached=shared[1];
 
       if(cached>=0)
@@ -1482,7 +1482,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
            }
          shared[2]=remove;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       int remove=shared[2];
 
       if(remove==count)
@@ -1830,7 +1830,7 @@ __kernel void AGPoolEvaluateHistory(__global const float*market,__global const f
       const int end=min(count,first+step);
       AGFormulaEvaluateLocal(market,record+5,(int)record[0],cfg,scratch,valid,
                              raw+offset,status+offset,1,&syntax,count,offset,end-offset,first-offset);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
   }
 
@@ -1906,9 +1906,9 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
            }
          shifted[0]=sum;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       float score=shifted[0];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       if(!isfinite(score))
         {
