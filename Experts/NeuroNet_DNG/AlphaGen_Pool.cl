@@ -2039,21 +2039,12 @@ inline void AEAccumulate(float x,float *sum,float *carry)
    *sum=next;
   }
 //+------------------------------------------------------------------+
-//| AESum - Reduce a work group of 64 lanes                          |
+//| AESum - Preserve numerical faults and allow immediate tree reuse |
 //+------------------------------------------------------------------+
 inline float AESum(float value,__local float *tree)
   {
-   int lane=get_local_id(0);
-   tree[lane]=value;
-   barrier(CLK_LOCAL_MEM_FENCE);
-   for(int step=32;step;step/=2)
-     {
-      if(lane<step)
-         tree[lane]+=tree[lane+step];
-      barrier(CLK_LOCAL_MEM_FENCE);
-     }
-   float result=tree[0];
-   barrier(CLK_LOCAL_MEM_FENCE);
+   float result=LocalSumRaw(value,0,tree);
+   BarrierLoc
    return(result);
   }
 //+------------------------------------------------------------------+
@@ -2156,15 +2147,15 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
      }
    float issues=AESum(bad,tree);
    tree[lane]=scale;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int s=32;s;s/=2)
      {
       if(lane<s)
          tree[lane]=fmax(tree[lane],tree[lane+s]);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    scale=tree[0]>0?tree[0]:1.0f;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    float origin=raw[AE_FIRST]/scale;
    float total=0;
    for(int i=AE_FIRST+lane;i<AE_GAP;i+=64)
@@ -2352,17 +2343,17 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
             int i=pass?n-1-p:p;
             if(!lane)
                delta[i]/=mat[i*n+i];
-            barrier(CLK_LOCAL_MEM_FENCE);
+            BarrierLoc
             for(int j=p+1+lane;j<n;j+=64)
               {
                int r=pass?n-1-j:j;
                delta[r]-=delta[i]*(pass?mat[i*n+r]:mat[r*n+i]);
               }
-            barrier(CLK_LOCAL_MEM_FENCE);
+            BarrierLoc
            }
       for(int i=lane;i<n;i+=64)
          weights[i]+=delta[i];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       float residual=0;
       float norm=0;
       for(int i=lane;i<n;i+=64)
@@ -2400,10 +2391,10 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
          a[row]=sum;
          b[row]=x[2*AE_K*AE_EVAL+t];
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       float ic=AECorrelation(a,b,0,tree);
       q[block]=mode<=2?ic:0.5f*(ic+AECorrelation(a,b,1,tree));
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    if(!lane)
       score[20+role]=bb>0?sqrt(rr/bb):rr;
@@ -2540,7 +2531,7 @@ __kernel void AEStability(__global float *noise,__global const float *cfg,
          sum=NAN;
       else if(issue==0)
          sum+=AECorrelation(a,b,1,tree);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    if(!lane)
       score[3+rep]=sum/3;
@@ -2589,7 +2580,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
                used|=basis[j]==i;
             norms[i]=used?0:AEDot(qr+i*AE_FIT,qr+i*AE_FIT);
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
          if(!lane)
            {
             pivot=-1;
@@ -2602,7 +2593,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
                  }
 
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
          if(pivot<0)
             break;
          int col=pivot;
@@ -2752,15 +2743,15 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    float invalid=AESum(bad,tree);
    float mean=AESum(sum,tree)/n;
    tree[lane]=peak;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int step=32;step;step/=2)
      {
       if(lane<step)
          tree[lane]=max(tree[lane],tree[lane+step]);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    peak=tree[0];
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    sum=0;
    for(int i=lane;i<n;i+=64)
      {

@@ -287,22 +287,22 @@ float LocalMin(const float value,const int loc,__local float*Temp)
    return(Temp[0]);
   }
 //+------------------------------------------------------------------+
-//| LocalSum - Performs a local reduction (local sum) over the...    |
+//| LocalSumRaw - Reduce a work group without filtering NaN or Inf   |
 //+------------------------------------------------------------------+
-float LocalSum(const float value,const int loc,__local float*Temp)
+static inline float LocalSumRaw(const float value,const int loc,__local float*Temp)
   {
    const size_t id=get_local_id(loc);
    const size_t total=get_local_size(loc);
 
 //---
    if(total<=1)
-      return(IsNaNOrInf(value,0.0f));
+      return(value);
 
 //---
    const uint ls=min((uint)total,(uint)LOCAL_ARRAY_SIZE);
 
 //--- sum
-   float result=IsNaNOrInf(value,0);
+   float result=value;
 
    if(id<ls)
       Temp[id]=result;
@@ -329,10 +329,18 @@ float LocalSum(const float value,const int loc,__local float*Temp)
       BarrierLoc
      }
    while(count>1);
-   result=IsNaNOrInf(Temp[0],0);
+   result=Temp[0];
 
 //---
    return(result);
+  }
+//+------------------------------------------------------------------+
+//| LocalSum - Preserve the library policy for non-finite values     |
+//+------------------------------------------------------------------+
+float LocalSum(const float value,const int loc,__local float*Temp)
+  {
+   float result=LocalSumRaw(IsNaNOrInf(value,0.0f),loc,Temp);
+   return(IsNaNOrInf(result,0.0f));
   }
 //+------------------------------------------------------------------+
 //| LocalSum4 - Performs a local reduction (local sum4) over the...  |
