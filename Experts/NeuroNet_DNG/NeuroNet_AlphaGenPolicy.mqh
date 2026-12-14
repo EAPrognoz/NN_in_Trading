@@ -904,6 +904,21 @@ bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
 
    m_bReady=false;
 
+#ifdef NN_ALPHAEVAL
+//--- The PPO metadata was read during preflight. Inspect only the two
+//--- directional outputs before Adam, without changing the update.
+   if(AlphaEvalTrace)
+     {
+      float gradient[4],buy[1],sell[1];
+      const uint stride=MLP()+1;
+      const uint offset=(stride-1)*sizeof(float);
+      if(OpenCL.BufferRead(m_cHead.getGradientIndex(),gradient,0,0,4)&&
+         OpenCL.BufferRead(m_cHidden2.getWeightsIndex(),buy,offset,0,1)&&
+         OpenCL.BufferRead(m_cHidden2.getWeightsIndex(),sell,offset+3*stride*sizeof(float),0,1))
+         PrintFormat("AlphaEval PPO advantage=%.8g log_ratio=%.8g grad_buy=%.8g grad_sell=%.8g bias_buy=%.8g bias_sell=%.8g",
+                     m_cMetadata.At(4),m_cMetadata.At(0)-m_cMetadata.At(3),gradient[0],gradient[3],buy[0],sell[0]);
+     }
+#endif
    return(m_cRecurrent.Apply()&&m_cInput.Apply()&&m_cHidden1.Apply()&&m_cHidden2.Apply());
   }
 //+------------------------------------------------------------------+
