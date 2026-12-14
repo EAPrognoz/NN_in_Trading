@@ -454,6 +454,14 @@ class COpenCLMy:public COpenCL
   {
 protected:
    CNet                *m_inference_owner;
+   int                  m_gradient_buffer;
+   uint                 m_gradient_capacity;
+   uint                 m_gradient_lanes;
+   bool GradientWorkspace(const uint count);
+   bool ReduceGradient(const int source,const uint first,const uint count);
+   int GradientArgument(const int kernel) const;
+   bool MeasureGradient(const int kernel,const int argument,const int dimensions,
+                        const uint&offset[],const uint&global[],const uint&local[]);
    CAlphaGenPPOProfile m_cPPOProfile;
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
    int   m_ag_trace_file;
@@ -464,13 +472,15 @@ protected:
    uaLongChar uMaxWorkGroup;
 
 public:
+   bool PrepareAdamGradient(const int source,const uint count,const bool prepared=false);
    bool BeginSearchContext(const int device,long &local_bytes,long &global_bytes,long &allocation);
    bool Supports12(const string version,const string prefix) const;
    bool DeviceLimits(const int device,long &local_bytes,long &global_bytes,long &allocation);
 
    //--- COpenCLMy - Initialize the object state
    /// Constructor
-                     COpenCLMy(CNet*owner=NULL):m_inference_owner(owner)
+                     COpenCLMy(CNet*owner=NULL):m_inference_owner(owner),m_gradient_buffer(INVALID_HANDLE),
+                     m_gradient_capacity(0),m_gradient_lanes(0)
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
                      ,m_ag_trace_file(INVALID_HANDLE),m_ag_last_kernel(-1),m_ag_write_sequence(0)
 #endif
@@ -494,26 +504,34 @@ public:
    //--- BufferWrite - Implement BufferWrite
    bool BufferWrite(const int buffer,T&data[],const uint offset,const uint start,const uint count);
 
-   //--- Execute - Implement Execute
+#endif
+   //--- The same context owns the temporary reduction buffer and its kernels.
+   void Shutdown(void)
+     {
+      m_gradient_buffer=INVALID_HANDLE;
+      m_gradient_capacity=0;
+      m_gradient_lanes=0;
+      COpenCL::Shutdown();
+     }
    bool Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[])
      {
-      bool result=COpenCL::Execute(kernel,dimensions,offset,global);
-
-      if(result)m_ag_last_kernel=kernel;
-
-      return(result);
+      uint local[];
+      return(Execute(kernel,dimensions,offset,global,local));
      }
-
-   //--- Execute - Implement Execute
    bool Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[],const uint&local[])
      {
-      bool result=COpenCL::Execute(kernel,dimensions,offset,global,local);
-
+      int argument=GradientArgument(kernel);
+      if(argument>=0&&!MeasureGradient(kernel,argument,dimensions,offset,global,local))
+        {
+         ReturnFalse
+        }
+      bool result=ArraySize(local)>0?COpenCL::Execute(kernel,dimensions,offset,global,local):
+                  COpenCL::Execute(kernel,dimensions,offset,global);
+#ifdef ALPHAGEN_TEST_DIAGNOSTICS
       if(result)m_ag_last_kernel=kernel;
-
+#endif
       return(result);
      }
-#endif
    bool Initialize(const string program,const bool show_log=true);
 
    //--- IsCollectingSelectiveKernels - Report inactive collection
@@ -27093,7 +27111,7 @@ public:
    bool         RestoreWorkspace(COpenCLMy*context,const int capacity);
    bool         Sequence(CBufferFloat*source,const int length);
    bool         Backward(CBufferFloat*source,CBufferFloat*input_gradient,const int horizon=0);
-   bool         Apply(void);
+   bool         Apply(const bool prepared=false);
    bool         ResetAnchor(void);
    bool         SetAnchor(CBufferFloat*anchor);
    bool         CommitAnchor(void);

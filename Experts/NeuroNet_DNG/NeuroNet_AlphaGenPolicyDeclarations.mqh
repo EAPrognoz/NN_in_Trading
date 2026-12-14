@@ -38,7 +38,7 @@ public:
    bool         Outer(CNeuronBaseOCL*next);
    CBufferFloat *WeightGradient(void);
    bool         Check(CNeuronAlphaGenEvaluatorOCL*evaluator);
-   bool         Apply(void);
+   bool         Apply(const bool prepared=false);
    bool         SaveState(const int handle);
    bool         LoadState(const int handle,COpenCLMy*context);
 
@@ -162,7 +162,6 @@ protected:
    CBufferFloat                 *m_cSignal;
    int                          m_iLength;
 
-   bool TradeLinear(CNeuronAlphaGenDenseOCL*source,CNeuronAlphaGenDenseOCL*next);
 #ifdef NN_ALPHAEVAL
    CBufferFloat m_cClipStats;
    bool ClipTradeGradient(void);

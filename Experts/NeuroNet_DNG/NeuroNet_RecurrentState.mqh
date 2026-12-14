@@ -582,6 +582,40 @@ bool CNeuronLSTM::updateInputWeights(CLayer*&prevLayer)
      }
 
 //---
+   CLayer *gates[4]={ForgetGate,InputGate,OutputGate,NewContent};
+   double inputs=0.0,outputs=0.0;
+   for(int i=0;i<Input.Total();i++)
+     {
+      double x=Input.At(i);
+      if(x==DBL_MAX||x==FLT_MAX)
+         x=1.0;
+      inputs+=x*x;
+     }
+   for(int k=0;k<4;k++)
+     {
+      if(!gates[k])
+        {
+         ReturnFalse
+        }
+      for(int j=0;j<gates[k].Total();j++)
+        {
+         CNeuronBase *cell=gates[k].At(j);
+         if(!cell)
+           {
+            ReturnFalse
+           }
+         double g=cell.getGradient();
+         outputs+=g*g;
+        }
+     }
+   double scale=GradientL2Scale(inputs*outputs);
+   if(scale<1.0)
+      for(int k=0;k<4;k++)
+         for(int j=0;j<gates[k].Total();j++)
+           {
+            CNeuronBase *cell=gates[k].At(j);
+            cell.setGradient((float)(cell.getGradient()*scale));
+           }
    if(!updateInputWeights(ForgetGate,Input)||!updateInputWeights(InputGate,Input)||!updateInputWeights(OutputGate,Input)
       ||!updateInputWeights(NewContent,Input))
      {
@@ -626,10 +660,10 @@ bool CNeuronLSTM::updateInputWeights(CLayer*gate,CArrayFloat*input_data)
            }
 
          float data=input_data.At(i);
-         float g=neuron.getGradient();
+         float g=neuron.getGradient()*(data==DBL_MAX||data==FLT_MAX?1.0f:data);
 
          if(optimization==SGD)
-            con.weight+=con.deltaWeight=(g!=0&&data!=0?lr*g*(data!=DBL_MAX?data:1):0)+alpha*con.deltaWeight;
+            con.weight+=con.deltaWeight=lr*g+alpha*con.deltaWeight;
          else
            {
             con.mt=b1*con.mt+(1-b1)*g;
@@ -1065,6 +1099,10 @@ bool CNeuronLSTMOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint global_work_offset[]={0,0};
    uint global_work_size[]={(m_iInputs+Neurons())/m_iVariables+1,Neurons()/m_iVariables};
+   if(!OpenCL.PrepareAdamGradient(m_iWeightsGradient,global_work_size[0]*global_work_size[1]))
+     {
+      ReturnFalse
+     }
    kernelExecute(def_k_LSTM_UpdateWeightsAdam,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!m_cWeightsLSTM.BufferRead())

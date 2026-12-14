@@ -172,7 +172,7 @@ float Deactivation(const float grad,const float inp_value,const int function)
         }
 
 //---
-   return(clamp(IsNaNOrInf(result,0),-MAX_GRAD,MAX_GRAD));
+   return(IsNaNOrInf(result,0));
   }
 //+------------------------------------------------------------------+
 //| RCtoFlat - Maps the row/column indices of a tensor to its flat...|
@@ -622,6 +622,51 @@ __kernel void CalcHiddenGradient(__global float*matrix_w, ///<[in] Weights matri
    matrix_ig[i]=Deactivation(sum,out,activation);
   }
 //+------------------------------------------------------------------+
+//| GradientIndex - Flatten the current optimizer launch, excluding offsets |
+//+------------------------------------------------------------------+
+inline size_t GradientIndex(void)
+  {
+   size_t x=get_global_id(0)-get_global_offset(0);
+   size_t y=get_global_id(1)-get_global_offset(1);
+   size_t z=get_global_id(2)-get_global_offset(2);
+   return(RCtoFlat(y,x,get_global_size(1),get_global_size(0),z));
+  }
+//+------------------------------------------------------------------+
+//| GradientBound - Stable L2 reduction shared with Adam preflight   |
+//+------------------------------------------------------------------+
+inline float2 GradientBound(__global const float *values,uint count,__local float *tree)
+  {
+   uint lane=get_local_id(0),step=get_local_size(0);
+   float peak=0.0f;
+   for(uint i=lane;i<count;i+=step)
+      peak=fmax(peak,fabs(IsNaNOrInf(values[i],0.0f)));
+   peak=LocalMax(peak,0,tree);
+   BarrierLoc
+   float sum=0.0f;
+   if(peak>0.0f)
+      for(uint i=lane;i<count;i+=step)
+        {
+         float x=IsNaNOrInf(values[i],0.0f)/peak;
+         sum+=x*x;
+        }
+   float norm=sqrt(LocalSumRaw(sum,0,tree));
+   return((float2)(peak,norm>0.0f?MAX_GRAD/norm:peak));
+  }
+//+------------------------------------------------------------------+
+//| GradientL2 - One coefficient per complete parameter update       |
+//+------------------------------------------------------------------+
+__kernel void GradientL2(__global float *data,uint count,__global const float *source,uint first)
+  {
+   __local float tree[LOCAL_ARRAY_SIZE];
+   float2 limits=GradientBound(source+first,count,tree);
+   if(!get_local_id(0))
+      vstore2(limits,0,data);
+  }
+//--- Pass one publishes one contribution per work item. Pass two
+//--- scales the derivative before modifying either optimizer moment.
+#define ScaleL2(g) if(norm_data[0]>norm_data[1]) { (g)=((g)/norm_data[0])*norm_data[1]; }
+#define ClipL2(g,value) if(measure) { norm_data[2+GradientIndex()]=(value); return; } ScaleL2(g)
+//+------------------------------------------------------------------+
 ///\ingroup neuron_base_opt  Neuron Base SGD Updating Weights Calculation kernel
 /// Describes the process of SGD optimization weights for the Neuron Base
 /// (#CNeuronBaseOCL).
@@ -639,14 +684,15 @@ __kernel void UpdateWeightsMomentum(__global float*matrix_w, ///<[in,out] Weight
                                     __global float *matrix_dw, ///<[in,out] Matrix of delta weights in last correction
                                     int            inputs, ///< Number of inputs
                                     float          learning_rates, ///< Learning rates
-                                    float          momentum ///< Momentum multiplier
-                                   )
+                                    float          momentum, ///< Momentum multiplier
+                                    __global float *norm_data,int measure)
   {
    int   i=get_global_id(0);
    int   j=get_global_id(1);
    int   wi=i*(inputs+1)+j;
-   float grad=clamp(matrix_g[i],-MAX_GRAD,MAX_GRAD);
-   float delta=IsNaNOrInf(learning_rates*grad*(j<inputs?matrix_i[j]:1),0)+
+   float grad=IsNaNOrInf(matrix_g[i]*(j<inputs?matrix_i[j]:1),0);
+   ClipL2(grad,grad)
+   float delta=IsNaNOrInf(learning_rates*grad,0)+
                  IsNaNOrInf(momentum*matrix_dw[wi],0);
    matrix_dw[wi]=delta;
 
@@ -675,8 +721,8 @@ __kernel void UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weights ma
                                 const int            inputs, ///< Number of inputs
                                 const float          l, ///< Learning rates
                                 const float          b1, ///< First momentum multiplier
-                                const float          b2 ///< Second momentum multiplier
-                               )
+                                const float          b2, ///< Second momentum multiplier
+                                __global float *norm_data,int measure)
   {
    const int i=get_global_id(0);
    const int j=get_global_id(1);
@@ -691,7 +737,8 @@ __kernel void UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weights ma
    v=IsNaNOrInf(matrix_v[wi],0);
 
 //---
-   float g=clamp(IsNaNOrInf(matrix_g[i]*inp,0),-MAX_GRAD,MAX_GRAD);
+   float g=IsNaNOrInf(matrix_g[i]*inp,0);
+   ClipL2(g,g)
    float mt=IsNaNOrInf(b1*m+(1-b1)*g,0);
    float vt=IsNaNOrInf(b2*v+(1-b2)*(g*g),0);
    float delta=
@@ -722,8 +769,8 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
                               __global float       *matrix_xx, ///<[in,out] Matrix of summ x*x
                               const int            inputs, ///< Number of inputs
                               const float          l, ///< Learning rates
-                              const int            update ///< Update flag
-                             )
+                              const int            update, ///< Update flag
+                              __global float *norm_data,int measure)
   {
    const int i=get_global_id(0);
    const int j=get_global_id(1);
@@ -733,7 +780,7 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
    float4    weight;
    float4    inp;
 
-   switch(inputs+1-j*4)
+   switch(inputs-j*4)
      {
       case 0:
          inp=(float4)(1,0,0,0);
@@ -761,16 +808,25 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
          break;
      }
    xg=(float4)(matrix_g[i])*inp;
+   if(update)
+     {
+      for(int c=0;c<4&&j*4+c<=inputs;c++)
+         xg[c]+=matrix_xg[wi+c];
+     }
+   if(update||measure)
+     {
+      ClipL2(xg,length(xg))
+     }
    xx=inp*inp;
 
-   switch(min(inputs+1-j*4,3))
+   switch(min(inputs-j*4,3))
      {
       case 3:
 
          if(update)
            {
             matrix_w[wi+3]=
-               matrix_w[wi+3]+l*(matrix_xg[wi+3]+xg.s3)/
+               matrix_w[wi+3]+l*xg.s3/
                (matrix_xx[wi+3]+xx.s3+1.0e-37f);
             matrix_xg[wi+3]=0;
             matrix_xx[wi+3]=0;
@@ -785,7 +841,7 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
          if(update)
            {
             matrix_w[wi+2]=
-               matrix_w[wi+2]+l*(matrix_xg[wi+2]+xg.s2)/
+               matrix_w[wi+2]+l*xg.s2/
                (matrix_xx[wi+2]+xx.s2+1.0e-37f);
             matrix_xg[wi+2]=0;
             matrix_xx[wi+2]=0;
@@ -800,7 +856,7 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
          if(update)
            {
             matrix_w[wi+1]=
-               matrix_w[wi+1]+l*(matrix_xg[wi+1]+xg.s1)/
+               matrix_w[wi+1]+l*xg.s1/
                (matrix_xx[wi+1]+xx.s1+1.0e-37f);
             matrix_xg[wi+1]=0;
             matrix_xx[wi+1]=0;
@@ -814,7 +870,7 @@ __kernel void UpdateWeightsLS(__global float*matrix_w, ///<[in,out] Weights matr
 
          if(update)
            {
-            matrix_w[wi]=matrix_w[wi]+l*(matrix_xg[wi]+xg.s0)/
+            matrix_w[wi]=matrix_w[wi]+l*xg.s0/
                            (matrix_xx[wi]+xx.s0+1.0e-37f);
             matrix_xg[wi]=0;
             matrix_xx[wi]=0;
@@ -1014,8 +1070,8 @@ __kernel void UpdateWeightsConvMomentum(__global float*matrix_w, ///<[in,out] We
                                         float momentum, ///< Momentum multiplier
                                         int   window_in, ///< Size of input window
                                         int   window_out, ///< Size of output window
-                                        int   step ///< Step size
-                                       )
+                                        int   step, ///< Step size
+                                        __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
 
@@ -1041,6 +1097,7 @@ __kernel void UpdateWeightsConvMomentum(__global float*matrix_w, ///<[in,out] We
                          (shift==window_in?1:matrix_i[shift+t*step+shift_var_in]),
                        0.0f);
      }
+   ClipL2(grad,grad)
    float delta=IsNaNOrInf(learning_rates*grad,0)+momentum*matrix_dw[i];
 
    if(!isnan(delta))
@@ -1072,8 +1129,8 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
                                     const float          b2, ///< Second momentum multiplier
                                     int                  window_in, ///< Size of input window
                                     int                  window_out, ///< Size of output window
-                                    int                  step ///< Step size
-                                   )
+                                    int                  step, ///< Step size
+                                    __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
 
@@ -1098,7 +1155,8 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
       grad+=IsNaNOrInf(matrix_g[t*window_out+shift_out+shift_var_out]*
                          (shift==window_in?1:matrix_i[shift+t*step+shift_var_in]),0);
      }
-   grad=clamp(IsNaNOrInf(grad,0),-MAX_GRAD,MAX_GRAD);
+   grad=IsNaNOrInf(grad,0);
+   ClipL2(grad,grad)
    float mt=IsNaNOrInf(b1*matrix_m[i]+(1-b1)*grad,0);
    float vt=IsNaNOrInf(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0f);
    float weight=IsNaNOrInf(matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0),0);
@@ -1127,9 +1185,10 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
                                   const int            update, ///< Update flag
                                   int                  window_in, ///< Size of input window
                                   int                  window_out, ///< Size of output window
-                                  int                  step ///< Step size
-                                 )
+                                  int                  step, ///< Step size
+                                  __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    const int i=get_global_id(0);
 
    if(i>window_in)
@@ -1140,6 +1199,7 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
    total=(inputs-(window_in-step)-total)/step+(total>0?1:0);
 
 //---
+   float magnitude=0.0f;
    for(int out=0;out<window_out;out++)
      {
       if((window_out-out)>4)
@@ -1160,7 +1220,7 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
             x2+=(i==window_in?1:matrix_i[i+t*step]*matrix_i[i+t*step]);
            }
 
-         if(update)
+         if(update||measure)
            {
             xg=(float4)(matrix_xg[shift_w],matrix_xg[shift_w+window_in+1],
                         matrix_xg[shift_w+2*(window_in+1)],
@@ -1171,6 +1231,13 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
                         matrix_xx[shift_w+2*(window_in+1)],
                         matrix_xx[shift_w+3*(window_in+1)])+
                x2;
+            if(measure)
+              {
+               magnitude=hypot(magnitude,length(xg));
+               out+=3;
+               continue;
+              }
+            ScaleL2(xg)
             float4 delta=l*xg/(xx+1.0e-37f);
             float4 weight=
                (float4)(matrix_w[shift_w],matrix_w[shift_w+(window_in+1)],
@@ -1217,10 +1284,16 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
             xx+=(i==window_in?1:matrix_i[i+t*step]*matrix_i[i+t*step]);
            }
 
-         if(update)
+         if(update||measure)
            {
             xg=matrix_xg[shift_w]+xg;
             xx=matrix_xx[shift_w]+xx;
+            if(measure)
+              {
+               magnitude=hypot(magnitude,xg);
+               continue;
+              }
+            ScaleL2(xg)
             float delta=l*xg/(xx+1.0e-37f);
             matrix_w[shift_w]=matrix_w[shift_w]+delta;
             matrix_xg[shift_w]=0;
@@ -1233,6 +1306,7 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
            }
         }
      }
+   if(measure) norm_data[2+GradientIndex()]=magnitude;
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_atten_ff Attention Neuron Score calculation kernel |
@@ -2093,16 +2167,18 @@ __kernel void CalcHiddenGradientBatch(__global float*options, ///<[in] Options m
 __kernel void UpdateBatchOptionsMomentum(__global float*options, ///<[in,out] Options matrix m*7, where m - Number of neurons in previous layer
       __global float *matrix_g, ///<[in] Tensor of gradients at current layer
       float          learning_rates, ///< Learning rates
-      float          momentum ///< Momentum multiplier
-                                        )
+      float          momentum, ///< Momentum multiplier
+      __global float *norm_data,int measure)
   {
    const int n=get_global_id(0);
    const int inputs=get_global_size(0);
    const int shift=n*7;
-   float     grad=clamp(IsNaNOrInf(matrix_g[n],0),-MAX_GRAD,MAX_GRAD);
+   float     grad=IsNaNOrInf(matrix_g[n],0);
 
 //---
-   float2 delta=learning_rates*grad*(float2)(IsNaNOrInf(options[shift+2],0),1)+
+   float2 pair=grad*(float2)(IsNaNOrInf(options[shift+2],0),1);
+   ClipL2(pair,length(pair))
+   float2 delta=learning_rates*pair+
                   momentum*(float2)(IsNaNOrInf(options[shift+5],0),IsNaNOrInf(options[shift+6],0));
 
 //---
@@ -2134,13 +2210,13 @@ __kernel void UpdateBatchOptionsAdam(__global float*options, ///<[in,out] Option
                                      __global float *matrix_g, ///<[in] Tensor of gradients at current layer
                                      const float    l, ///< Learning rates
                                      const float    b1, ///< First momentum multiplier
-                                     const float    b2 ///< Second momentum multiplier
-                                    )
+                                     const float    b2, ///< Second momentum multiplier
+                                     __global float *norm_data,int measure)
   {
    const int n=get_global_id(0);
    int       inputs=get_global_size(0);
    const int shift=n*9;
-   float     grad=clamp(IsNaNOrInf(matrix_g[n],0),-MAX_GRAD,MAX_GRAD);
+   float     grad=IsNaNOrInf(matrix_g[n],0);
 
 //---
    float nx=IsNaNOrInf(options[shift+2],0);
@@ -2157,16 +2233,18 @@ __kernel void UpdateBatchOptionsAdam(__global float*options, ///<[in,out] Option
    float betta_m2=IsNaNOrInf(options[shift+8],0);
 
 //---
-   float2 mt=b1*(float2)(gamma_m1,betta_m1)+
-               (1-b1)*(float2)(grad*nx,grad);
    float2 grad2=(float2)(grad*nx,grad);
+   ClipL2(grad2,length(grad2))
+   float2 mt=b1*(float2)(gamma_m1,betta_m1)+
+               (1-b1)*grad2;
+
    float2 vt=b2*(float2)(gamma_m2,betta_m2)+
                (1-b2)*(grad2*grad2);
    vt.s0=IsNaNOrInf(vt.s0,1);
    vt.s1=IsNaNOrInf(vt.s1,1);
    float2 delta=l*mt/sqrt(vt);
    delta.s0=IsNaNOrInf(delta.s0,0);
-   delta.s1=IsNaNOrInf(delta.s0,0);
+   delta.s1=IsNaNOrInf(delta.s1,0);
    float2 weight=delta-
                    (l1*sign((float2)(gamma,betta))+
                     l2*(float2)(gamma,betta)/inputs);
@@ -2241,7 +2319,7 @@ __kernel void VAE_CalcHiddenGradient(__global float*inputs,
      {
       //--- every lane reaches every barrier, including for non-power-of-two N.
       uint   k=(uint)get_global_id(1)*total+i;
-      float  c=clamp(IsNaNOrInf(gradient[k],0),-MAX_GRAD,MAX_GRAD);
+      float  c=IsNaNOrInf(gradient[k],0);
       float  ell_gradient=0.5f*c*exp(0.5f*inputs[i+total])*random[k];
       float4 v=(float4)(c,ell_gradient,!isfinite(ell_gradient),0);
       float4 sum=LocalSum4(v,1,scratch);
@@ -2258,7 +2336,7 @@ __kernel void VAE_CalcHiddenGradient(__global float*inputs,
    float mean=IsNaNOrInf(inputs[i],0);
    float sigma=exp(0.5f*log_var);
    float variance=exp(log_var);
-   float grad=clamp(IsNaNOrInf(gradient[i],0),-MAX_GRAD,MAX_GRAD);
+   float grad=IsNaNOrInf(gradient[i],0);
 
 //--- gradient stores the negative downstream derivative used by additive updates.
 //--- add the negative derivative of kld_mult * KL(N(mean,variance)||N(0,1)).
@@ -2539,14 +2617,18 @@ __kernel void LSTM_UpdateWeightsAdam(__global float*weights, ///<[in,out] Weight
                                      __global float *matrix_v, ///<[in,out] Matrix of seconfd momentum
                                      const float    l, ///< Learning rates
                                      const float    b1, ///< First momentum multiplier
-                                     const float    b2 ///< Second momentum multiplier
-                                    )
+                                     const float    b2, ///< Second momentum multiplier
+                                     __global const float *norm_data,int prepared)
   {
    const uint id=get_global_id(0);
    const uint total=get_global_size(0);
    const uint id1=get_global_id(1);
    const uint wi=id1*total+id;
-   float      g=clamp(IsNaNOrInf(weights_gradient[wi],0),-MAX_GRAD,MAX_GRAD);
+   float      g=IsNaNOrInf(weights_gradient[wi],0);
+   if(!prepared)
+     {
+      ScaleL2(g)
+     }
    float      mt=b1*IsNaNOrInf(matrix_m[wi],0)+(1-b1)*g;
    float      vt=b2*IsNaNOrInf(matrix_v[wi],1)+(1-b2)*(g*g);
    float      weight=IsNaNOrInf(weights[wi],0);
@@ -3614,8 +3696,10 @@ __kernel void UpdateWeightsAdamMultiModels(
    const float          l, ///< Learning rates
    const float          b1, ///< First momentum multiplier
    const float          b2, ///< Second momentum multiplier
-   const int            model)
+   const int            model,
+   __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    const int outputs=get_global_size(0);
    const int i=get_global_id(0);
    const int j=get_global_id(1);
@@ -3626,10 +3710,10 @@ __kernel void UpdateWeightsAdamMultiModels(
    float4    inp;
    int       shift_in=j*4+inputs*model;
 
-   if((inputs+1-j*4)<0)
+   if((inputs-j*4)<0)
       return;
 
-   switch(inputs+1-j*4)
+   switch(inputs-j*4)
      {
       case 0:
          inp=(float4)(1,0,0,0);
@@ -3671,12 +3755,13 @@ __kernel void UpdateWeightsAdamMultiModels(
          break;
      }
    float4 g=(float4)(matrix_g[(outputs+1)*model+i])*inp;
+   ClipL2(g,length(g))
    float4 mt=b1*m+(1-b1)*g;
    float4 vt=b2*v+(1-b2)*(g*g);
    float4 delta=
       l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
 
-   switch(min(inputs+1-j*4,3))
+   switch(min(inputs-j*4,3))
      {
       case 3:
 
@@ -3879,9 +3964,10 @@ __kernel void Concat_UpdateWeightsMomentum(__global float*matrix_w, ///<[in,out]
       int   inputs1, ///< Number of inputs
       int   inputs2, ///< Number of inputs
       float learning_rates, ///< Learning rates
-      float momentum ///< Momentum multiplier
-                                          )
+      float momentum, ///< Momentum multiplier
+      __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    int i=get_global_id(0);
    int j=get_global_id(1);
 
@@ -3890,7 +3976,9 @@ __kernel void Concat_UpdateWeightsMomentum(__global float*matrix_w, ///<[in,out]
 
    int   wi=i*(inputs1+inputs2+1)+j;
    float inp=(j<inputs1?matrix_i1[j]:((j-inputs1)<inputs2?matrix_i2[j-inputs1]:1));
-   float delta=learning_rates*matrix_g[i]*inp+momentum*matrix_dw[wi];
+   float g=matrix_g[i]*inp;
+   ClipL2(g,g)
+   float delta=learning_rates*g+momentum*matrix_dw[wi];
 
    if(!isnan(delta))
      {
@@ -3916,9 +4004,10 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
                                        const int            inputs2, ///< Number of inputs
                                        const float          l, ///< Learning rates
                                        const float          b1, ///< First momentum multiplier
-                                       const float          b2 ///< Second momentum multiplier
-                                      )
+                                       const float          b2, ///< Second momentum multiplier
+                                       __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    const int i=get_global_id(0);
    const int j=get_global_id(1);
 
@@ -3931,6 +4020,7 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
        :((j-inputs1)<inputs2?matrix_i2[j-inputs1]:1));
    float weight=matrix_w[wi];
    float g=matrix_g[i]*inp;
+   ClipL2(g,g)
    float mt=b1*matrix_m[wi]+(1-b1)*g;
    float vt=b2*matrix_v[wi]+(1-b2)*(g*g);
    float delta=
@@ -4277,8 +4367,8 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
       __global int         *windows,__global float*std,const int window_out,
                                          const float          l, ///< Learning rates
       const float          b1, ///< First momentum multiplier
-      const float          b2 ///< Second momentum multiplier
-                                        )
+      const float          b2, ///< Second momentum multiplier
+      __global float *norm_data,int measure)
   {
    const int i=get_global_id(0);
    int       emb=-1;
@@ -4293,7 +4383,7 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
       count+=(window_in+1)*window_out;
      }
    while(count<=i);
-   const int shift_out=emb*window_out;
+   const int shift_out=emb*window_out+(i-shift)/(window_in+1);
    int       shift_in=shift/window_out-emb;
    shift=(i-shift)%(window_in+1);
    float inp=1.0f;
@@ -4304,6 +4394,7 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
 //---
    float weight=weights[i];
    float g=gradient[shift_out]*inp/std[emb];
+   ClipL2(g,g)
    float mt=b1*matrix_m[i]+(1-b1)*g;
    float vt=b2*matrix_v[i]+(1-b2)*(g*g);
    float delta=
@@ -4918,8 +5009,8 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
                             __global float *matrix_m, ///<[in,out] Matrix of first momentum
                             __global float *matrix_v, ///<[in,out] Matrix of seconfd momentum
                             const float    b1, ///< First momentum multiplier
-                            const float    b2 ///< Second momentum multiplier
-                           )
+                            const float    b2, ///< Second momentum multiplier
+                            __global float *norm_data,int measure)
   {
    const int i=get_global_id(0);
    float     m;
@@ -4929,6 +5020,7 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
    v=matrix_v[i];
    weight=target[i];
    float g=gradient[i];
+   ClipL2(g,g)
    m=b1*m+(1-b1)*g;
    v=b2*v+(1-b2)*(g*g);
    float delta=m/(v!=0.0f?sqrt(v):1.0f);
@@ -5399,18 +5491,18 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
                                       const int            lenth, ///< Number of inputs
                                       const float          l, ///< Learning rates
                                       const float          b1, ///< First momentum multiplier
-                                      const float          b2 ///< Second momentum multiplier
-                                     )
+                                      const float          b2, ///< Second momentum multiplier
+                                      __global float *norm_data,int measure)
   {
    const int d_in=get_global_id(0);
    const int dimension_in=get_global_size(0);
    const int d_out=get_global_id(1);
    const int dimension_out=get_global_size(1);
    const int v=get_global_id(2);
-   const int variables=get_global_id(2);
+   const int variables=get_global_size(2);
 
 //---
-   const int weight_shift=(v*dimension_out+d_out)*dimension_in;
+   const int weight_shift=RCtoFlat(d_out,d_in,dimension_out,dimension_in,v);
    const int input_step=variables*(dimension_in-2);
    const int input_shift=v*(dimension_in-2)+d_in;
    const int output_step=variables*dimension_out;
@@ -5449,6 +5541,7 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
      }
 
 //---
+   ClipL2(g,g)
    float mt=b1*matrix_m[weight_shift]+(1-b1)*g;
    float vt=b2*matrix_v[weight_shift]+(1-b2)*(g*g);
    float delta=
@@ -6001,8 +6094,8 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
                                      const float          l,
                                      const float          b1,
                                      const float          b2,
-                                     int                  step
-                                    )
+                                     int                  step,
+                                     int total,__global float *norm_data,int measure)
   {
    const int c=get_global_id(0);
    const int r=get_global_id(1);
@@ -6016,7 +6109,6 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
    const int step_input=step*variables;
    const int start_out=v*window_out+r;
    const int step_out=variables*window_out;
-   const int total=inputs_total/(variables*step);
 
 //---
    float grad=0;
@@ -6024,9 +6116,10 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
 //---
    for(int p=0;p<total;p++)
      {
-      int i=start_input+i*step_input;
-      int o=start_out+i*step_out;
-      grad+=(c==window_in?1:inputs[i])*outputs_gr[0];
+      int i=start_input+p*step_input;
+      int o=start_out+p*step_out;
+      if(c==window_in||i<inputs_total)
+         grad+=(c==window_in?1:inputs[i])*outputs_gr[o];
      }
 
    if(isnan(grad))
@@ -6037,6 +6130,7 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
 
 //---
    float weight=weights[shift_weights];
+   ClipL2(grad,grad)
    float mt=b1*weights_m[shift_weights]+(1-b1)*grad;
    float vt=b2*weights_v[shift_weights]+(1-b2)*(grad*grad);
    float delta=l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
@@ -6540,7 +6634,7 @@ __kernel void CalcHiddenGradientComplexConv(__global const float2*__attribute__(
       default:
          break;
      }
-   matrix_ig[i]=clamp(sum,(float2)(-MAX_GRAD),(float2)MAX_GRAD);
+   matrix_ig[i]=sum;
   }
 //+------------------------------------------------------------------+
 //| UpdateWeightsComplexConvMomentum - Updates the trainable...      |
@@ -6555,8 +6649,8 @@ __kernel void UpdateWeightsComplexConvMomentum(__global float2*__attribute__((al
       float           momentum, ///< Momentum multiplier
       int             window_in, ///< Size of input window
       int             window_out, ///< Size of output window
-      int             step ///< Step size
-                                              )
+      int             step, ///< Step size
+      __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
    const size_t total_w=get_global_size(0);
@@ -6577,7 +6671,8 @@ __kernel void UpdateWeightsComplexConvMomentum(__global float2*__attribute__((al
       grad+=ComplexMul(matrix_g[t*window_out+shift_out],
                        (shift==window_in?(float2)(1,0):matrix_i[inputs*var+shift+t*step]));
      }
-   float2 delta=ComplexMul((float2)(learning_rates,0),clamp(grad,(float2)-MAX_GRAD,(float2)MAX_GRAD))+ComplexMul((float2)(momentum,0),matrix_dw[i+total_w*var]);
+   ClipL2(grad,length(grad))
+   float2 delta=ComplexMul((float2)(learning_rates,0),grad)+ComplexMul((float2)(momentum,0),matrix_dw[i+total_w*var]);
 
    if(!(isnan(delta.x)||isnan(delta.y)||isinf(delta.x)||isinf(delta.y)))
      {
@@ -6600,8 +6695,8 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
       const float           b2, ///< Second momentum multiplier
       int                   window_in, ///< Size of input window
       int                   window_out, ///< Size of output window
-      int                   step ///< Step size
-                                          )
+      int                   step, ///< Step size
+      __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
    const size_t total_w=get_global_size(0);
@@ -6627,7 +6722,7 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
       grad+=IsNaNOrInf2(ComplexMul(matrix_g[t*window_out+shift_out+shift_var_out],
                                    (shift==window_in?(float2)(1,0):matrix_i[shift+t*step+shift_var_in])),(float2)0);
      }
-   grad=clamp(grad,(float2)-MAX_GRAD,(float2)MAX_GRAD);
+   ClipL2(grad,length(grad))
    float2 mt=IsNaNOrInf2(b1*matrix_m[i+total_w*var]+(1-b1)*grad,(float2)0);
    float2 vt=IsNaNOrInf2(b2*matrix_v[i+total_w*var]+(1-b2)*ComplexMul(grad,grad),(float2)(1.0e-6f,0));
    float2 weight=matrix_w[i+total_w*var]+IsNaNOrInf2(l*ComplexDiv(mt,ComplexSqrt(vt)),(float2)0);
@@ -7604,8 +7699,8 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
                                     __global float       *matrix_v, ///<[in,out] Matrix of seconfd momentum
                                     const float          l, ///< Learning rates
                                     const float          b1, ///< First momentum multiplier
-                                    const float          b2 ///< Second momentum multiplier
-                                   )
+                                    const float          b2, ///< Second momentum multiplier
+                                    __global float *norm_data,int measure)
   {
 //--- inputs
    const size_t i=get_local_id(0);
@@ -7617,53 +7712,21 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
 
 //---
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((uint)LOCAL_ARRAY_SIZE,(uint)inputs);
-   const float   inp=(i<inputs?matrix_i[i]:1.0f);
-   int           count=0;
-   do
-     {
-      if(count==(i/ls))
-        {
-         int shift=i%ls;
-         temp[shift]=(count==0?0:temp[shift])+((isnan(inp)||isinf(inp))?0:inp*inp)/inputs;
-        }
-      count++;
-      BarrierLoc
-     }
-   while(count*ls<inputs);
-//--- sum
-   count=(ls+1)/2;
-   do
-     {
-      if(i<count&&(i+count)<ls)
-        {
-         temp[i]+=temp[i+count];
-         temp[i+count]=0;
-        }
-      count=(count+1)/2;
-      BarrierLoc
-     }
-   while(count>1);
-//--- calc v
+   const float inp=(i<inputs?matrix_i[i]:1.0f);
+   float raw=IsNaNOrInf(matrix_g[o]*inp,0.0f);
+   ClipL2(raw,raw)
+//--- Compute the shared second moment from the scaled weight derivatives.
+   float square=i<inputs?raw*raw/inputs:0.0f;
+   float mean=LocalSumRaw(square,0,temp);
+   BarrierLoc
    if(i==0)
      {
-      temp[1]=matrix_g[o];
-
-      if(isnan(temp[1])||isinf(temp[1]))
-         temp[1]=0;
-
-      if(isnan(temp[0])||isinf(temp[0]))
-         temp[0]=1;
-      float v=matrix_v[o];
-
-      if(isnan(v)||isinf(v))
-         v=1;
-      temp[0]=b2*v+(1-b2)*(temp[1]*temp[1])*temp[0];
+      float v=IsNaNOrInf(matrix_v[o],1.0f);
+      temp[0]=b2*v+(1-b2)*mean;
       matrix_v[o]=temp[0];
      }
    BarrierLoc
 
-//---
    const int wi=o*(inputs+1)+i;
    float     weight=matrix_w[wi];
 
@@ -7677,7 +7740,7 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
       m=0;
 
 //--- calc m
-   m=b1*m+(1-b1)*temp[1]*inp;
+   m=b1*m+(1-b1)*raw;
 
    if(isnan(m)||isinf(m))
       m=0;
@@ -7688,7 +7751,7 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
    if(isnan(delta)||isinf(delta))
       delta=0;
 
-   if(delta>0)
+   if(delta!=0.0f)
       matrix_w[wi]=weight+delta;
    matrix_m[wi]=m;
   }
@@ -7705,8 +7768,8 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
                                         const float          l, ///< Learning rates
                                         const float          b1, ///< First momentum multiplier
                                         const float          b2, ///< Second momentum multiplier
-                                        int                  step ///< Step size
-                                       )
+                                        int                  step, ///< Step size
+                                        __global float *norm_data,int measure)
   {
 //--- window in
    const size_t i=get_global_id(0);
@@ -7750,6 +7813,7 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
      }
 
 //--- calc sum grad
+   ClipL2(grad,grad)
    int count;
 
 //---
@@ -8201,7 +8265,7 @@ __kernel void GateElementMulGrad(__global const float*inputs1,
    inputs2_gr[i]=Deactivation(i2_gr,i2,activ2);
 
    if(activ_gate==ActFunc_SIGMOID)
-      gate_gr[i]=clamp(IsNaNOrInf(g_gr*g*(1.0f-g),0),-MAX_GRAD,MAX_GRAD);
+      gate_gr[i]=IsNaNOrInf(g_gr*g*(1.0f-g),0);
    else
       gate_gr[i]=Deactivation(g_gr,g,activ_gate);
   }
@@ -10192,7 +10256,7 @@ __kernel void PLRMultiAgentsGradient(__global float*inputs_gr,
       grad+=IsNaNOrInf(grad_intercept/dist,0);
       grad+=IsNaNOrInf((dist*(i-prev_in)-sum_x)*grad_slope,0);
      }
-   grad=clamp(IsNaNOrInf(grad/agents,0),-MAX_GRAD,MAX_GRAD);
+   grad=IsNaNOrInf(grad/agents,0);
 
 //--- save result
    inputs_gr[shift_in]=grad;
@@ -10366,17 +10430,18 @@ __kernel void UpdateWeightsMHConvAdam(__global float*matrix_w, ///<[in,out] Weig
                                       const int            window_in, ///< Size of input window
                                       const int            window_out, ///< Size of output window
                                       const int            step, ///< Step size
-                                      const int            heads
-                                     )
+                                      const int            heads,
+                                      int total,__global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
 
 //---
    const int window_in_h=(window_in+heads-1)/heads;
    const int v=i/((window_in_h+1)*window_out);
-   const int shift=i%window_out;
-   const int shift_out=i/(window_in_h+1)-v;
-   const int total=(inputs-window_in+step-1)/step;
+   const int shift=i%(window_in_h+1);
+   const int shift_out=(i/(window_in_h+1))%window_out;
+   const int window_out_h=(window_out+heads-1)/heads;
+   const int column=(shift_out/window_out_h)*window_in_h+shift;
 
 //---
    const int shift_var_in=v*inputs;
@@ -10388,11 +10453,12 @@ __kernel void UpdateWeightsMHConvAdam(__global float*matrix_w, ///<[in,out] Weig
 //---
    for(int t=0;t<total;t++)
      {
-      if(shift!=window_in_h&&(shift+t*window_in)>=inputs)
+      if(shift!=window_in_h&&(column>=window_in||column+t*step>=inputs))
          break;
       grad+=IsNaNOrInf(matrix_g[t*window_out+shift_out+shift_var_out]*
-                         (shift==window_in_h?1:matrix_i[shift+t*step+shift_var_in]),0);
+                         (shift==window_in_h?1:matrix_i[column+t*step+shift_var_in]),0);
      }
+   ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
    float weight=matrix_w[i]+l*mt/sqrt(vt);
@@ -11396,8 +11462,8 @@ __kernel void UpdateWeightsMultWinConvAdam(__global float*matrix_w,
                                            const int            outputs,
                                            const float          l,
                                            const float          b1,
-                                           const float          b2
-                                          )
+                                           const float          b2,
+                                           __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0); // weight shift
    const size_t v=get_local_id(1); // variable
@@ -11484,8 +11550,10 @@ __kernel void UpdateWeightsMultWinConvAdam(__global float*matrix_w,
    grad=LocalSum(grad,1,temp);
 
 //---
+   if(measure&&v!=0) norm_data[2+GradientIndex()]=0.0f;
    if(v==0)
      {
+      ClipL2(grad,grad)
       float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
       float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
       float weight=matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0);
@@ -12204,8 +12272,8 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
                                                const int            outputs,
                                                const float          l,
                                                const float          b1,
-                                               const float          b2
-                                              )
+                                               const float          b2,
+                                               __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0); // weight shift
    const size_t v=get_local_id(1); // variable
@@ -12213,7 +12281,6 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
 
 //---
    __local float temp[LOCAL_ARRAY_SIZE];
-   const uint    ls=min((uint)variables,(uint)LOCAL_ARRAY_SIZE);
 
 //---
    int step_out=window_out*windows_total;
@@ -12232,6 +12299,7 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
         {
          window=win;
          number_w=w;
+         break;
         }
       else
          shift_before+=(win+1)*window_out;
@@ -12271,32 +12339,12 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
          grad+=IsNaNOrInf(matrix_og[shift_out_var+shift_out+out*step_out],0);
      }
 
-//--- sum
-   for(int s=0;s<(int)variables;s+=ls)
-     {
-      if(v>=s&&v<(s+ls))
-         temp[v%ls]=(s==0?0:temp[v%ls])+grad;
-      BarrierLoc
-     }
-
-//---
-   uint count=ls;
-   do
-     {
-      count=(count+1)/2;
-
-      if(v<count&&(v+count)<ls)
-        {
-         temp[v]+=temp[v+count];
-         temp[v+count]=0;
-        }
-      BarrierLoc
-     }
-   while(count>1);
-//---
+//--- Sum the variable contributions once for each shared weight.
+   grad=LocalSum(grad,1,temp);
+   if(measure&&v!=0) norm_data[2+GradientIndex()]=0.0f;
    if(v==0)
      {
-      grad=temp[0];
+      ClipL2(grad,grad)
       float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
       float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
       float weight=matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0);
@@ -12457,8 +12505,8 @@ __kernel void UpdateWeightsMaskMultWinConvAdam(__global float*matrix_w,
                                                const int            outputs,
                                                const float          l,
                                                const float          b1,
-                                               const float          b2
-                                              )
+                                               const float          b2,
+                                               __global float *norm_data,int measure)
   {
    const size_t id_in=get_global_id(0); // input shift
    const size_t id_out=get_global_id(1); // filter shift
@@ -12486,7 +12534,7 @@ __kernel void UpdateWeightsMaskMultWinConvAdam(__global float*matrix_w,
      {
       const int shift_in_loc=shift_in+u*step_in;
 
-      if(shift_in<inputs)
+      if(!bias&&shift_in_loc>=inputs)
          continue;
       float m=IsNaNOrInf(masks[shift_mask_var+u*windows_total+w_id],0);
 
@@ -12495,6 +12543,7 @@ __kernel void UpdateWeightsMaskMultWinConvAdam(__global float*matrix_w,
       float inp=(bias?1:IsNaNOrInf(matrix_i[shift_in_var+shift_in_loc],0));
       grad+=IsNaNOrInf(inp*m*matrix_og[shift_out_var+u*window_out+id_out],0);
      }
+   ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[shift_weight]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[shift_weight]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
    float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/sqrt(vt),0);
@@ -12674,9 +12723,10 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
                                          const int            outputs,
                                          const float          l,
                                          const float          b1,
-                                         const float          b2
-                                        )
+                                         const float          b2,
+                                         __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    const size_t id_in=get_global_id(0); // input shift
    const size_t id_out=get_global_id(1); // filter shift
    const size_t id_v=get_global_id(2); // variable
@@ -12715,7 +12765,7 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
      {
       const int shift_in_loc=id_in+u*step;
 
-      if(shift_in_loc>=(inputs/variables))
+      if(!bias&&shift_in_loc>=(inputs/variables))
          continue;
       float inp=(bias?1:IsNaNOrInf(matrix_i[shift_in_var+shift_in_loc],0));
       grad+=IsNaNOrInf(inp*matrix_og[shift_out_var+u*window_out+id_out],0);
@@ -12723,12 +12773,13 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
      {
       const int shift_in_loc=id_in+inputs/variables-window;
 
-      if(shift_in_loc<(inputs/variables))
+      if(bias||shift_in_loc<(inputs/variables))
         {
          float inp=(bias?1:IsNaNOrInf(matrix_i[shift_in_var+shift_in_loc],0));
          grad+=IsNaNOrInf(inp*matrix_og[shift_out_var+(units-1)*window_out+id_out],0);
         }
      }
+   ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[shift_weight]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[shift_weight]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
    float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/sqrt(vt),0);
@@ -18022,7 +18073,7 @@ __kernel void RAGTokenGateGrad(__global const float*tokens,
                            IsNaNOrInf(tokens[offset+d],0.0f);
      }
    const float gradient=(token_gradient+activity_gradient)*(-scale*g*(1.0f-g));
-   threshold_gradient[0]=clamp(IsNaNOrInf(gradient,0.0f),-MAX_GRAD,MAX_GRAD);
+   threshold_gradient[0]=IsNaNOrInf(gradient,0.0f);
   }
 //+------------------------------------------------------------------+
 //| RAGNearestPairIndex - Generic bounded-memory nearest-pair...     |
@@ -25133,8 +25184,10 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
                                             __global const float *gradient,__global const float*input,
                                             __global const float *momentum1,__global const float*momentum2,
                                             __global float       *flags,uint tokens,uint input_width,
-                                            uint                 output_width,float learning_rate,float beta1,float beta2)
+                                            uint                 output_width,float learning_rate,float beta1,float beta2,
+                                            __global float *norm_data,int measure)
   {
+   if(measure) norm_data[2+GradientIndex()]=0.0f;
    const size_t index=get_global_id(0);
    const size_t stride=(size_t)input_width+1;
 
@@ -25154,6 +25207,12 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
       const size_t o=index/stride;
       const size_t i=index%stride;
 
+      if(measure)
+        {
+         if(frame_mode==2||frame_mode==3)
+            norm_data[2+GradientIndex()]=gradient[index];
+         return;
+        }
       if(frame_mode==1)
         {
          float frame_sum=0.0f;
@@ -25186,7 +25245,8 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
 
          if(frame_status==0)
            {
-            const float g=clamp(sum,-MAX_GRAD,MAX_GRAD);
+            float g=sum;
+            ScaleL2(g)
             const float g2=g*g;
             const float mt=beta1*old_m+(1.0f-beta1)*g;
             const float vt=beta2*old_v+(1.0f-beta2)*g2;
@@ -25222,6 +25282,11 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
                                  i==input_width?1.0f:input[(size_t)t*input_width+i],&sum))
          status=DPCC_STATUS_NUMERIC;
 
+   if(measure)
+     {
+      norm_data[2+GradientIndex()]=sum;
+      return;
+     }
    const float old_w=weights[index];
    const float old_m=momentum1[index];
    const float old_v=momentum2[index];
@@ -25231,7 +25296,8 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
 
    if(status==0)
      {
-      const float g=clamp(sum,-MAX_GRAD,MAX_GRAD);
+      float g=sum;
+      ScaleL2(g)
       const float mt=beta1*old_m+(1.0f-beta1)*g;
       const float vt=beta2*old_v+(1.0f-beta2)*(g*g);
       const float numerator=learning_rate*mt;

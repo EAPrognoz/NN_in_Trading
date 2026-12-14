@@ -2790,28 +2790,6 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    if(!lane)
       result[group]=invalid>0?-1:sd>1e-7f*peak;
   }
-//| AETradeLinear - Propagate linear derivatives before joint clipping |
-//+------------------------------------------------------------------+
-__kernel void AETradeLinear(__global const float *weights,__global const float *gradient,
-                            __global float *result,int outputs)
-  {
-   int i=get_global_id(0),inputs=get_global_size(0),lane=get_local_id(1);
-   __local float tree[LOCAL_ARRAY_SIZE];
-   float sum=0.0f;
-   for(int k=4*lane;k<outputs;k+=4*get_local_size(1))
-     {
-      float4 w=0.0f,g=0.0f;
-      for(int j=0;j<4&&k+j<outputs;j++)
-        {
-         w[j]=weights[RCtoFlat(k+j,i,outputs,inputs+1,0)];
-         g[j]=gradient[k+j];
-        }
-      sum+=dot(w,g);
-     }
-   sum=LocalSumRaw(sum,1,tree);
-   if(!lane)
-      result[i]=sum;
-  }
 //+------------------------------------------------------------------+
 //| AETradeNorm - Clip one complete PPO update, including biases     |
 //+------------------------------------------------------------------+

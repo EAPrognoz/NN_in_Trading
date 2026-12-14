@@ -52,6 +52,10 @@ bool CSelectiveOpenCL::Require(const int id,const string name)
      {
       ReturnFalseEx(StringFormat("Kernel ID %d already belongs to %s",id,m_required[id]))
      }
+   if((id==def_k_LSTM_UpdateWeightsAdam||GradientArgument(id)>=0)&&!Require(def_k_GradientL2,"GradientL2"))
+     {
+      ReturnFalse
+     }
    m_required[id]=name;
 
    return(true);

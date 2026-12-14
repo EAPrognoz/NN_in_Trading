@@ -248,6 +248,10 @@ bool CAlphaQCMOpenCL::Require(const int id,const string name)
          ReturnFalseEx(StringFormat("Kernel %s already has ID %d",name,other_id))
         }
 
+   if((id==def_k_LSTM_UpdateWeightsAdam||GradientArgument(id)>=0)&&!Require(def_k_GradientL2,"GradientL2"))
+     {
+      ReturnFalse
+     }
    m_required[id]=name;
    m_required_count++;
 
@@ -322,7 +326,6 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       !Require(def_k_AEStability,"AEStability")||
       !Require(def_k_AEReward,"AEReward")||
       !Require(def_k_AEAdmit,"AEAdmit")||
-      !Require(def_k_AETradeLinear,"AETradeLinear")||
       !Require(def_k_AETradeNorm,"AETradeNorm"))
      {
       ReturnFalse

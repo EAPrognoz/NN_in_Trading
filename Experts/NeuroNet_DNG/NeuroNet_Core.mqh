@@ -151,6 +151,13 @@ bool CNeuronBase::Init(uint numOutputs,uint myIndex,ENUM_OPTIMIZATION optimizati
    return(true);
   }
 //+------------------------------------------------------------------+
+//| GradientL2Scale - Limit CPU gradients without amplifying small norms |
+//+------------------------------------------------------------------+
+double GradientL2Scale(const double squares)
+  {
+   return(squares>NN_MAX_GRAD*NN_MAX_GRAD?NN_MAX_GRAD/MathSqrt(squares):1.0);
+  }
+//+------------------------------------------------------------------+
 //| updateInputWeights - Updates the CNeuron trainable weights...    |
 //+------------------------------------------------------------------+
 bool CNeuron::updateInputWeights(CLayer*&prevLayer)
@@ -172,12 +179,13 @@ bool CNeuron::updateInputWeights(CLayer*&prevLayer)
       if(CheckPointer(con)==POINTER_INVALID)
          continue;
 
+      float g=neuron.getOutputVal()*gradient;
       if(optimization==SGD)
-         con.weight+=con.deltaWeight=(gradient!=0?lr*neuron.getOutputVal()*gradient:0)+(con.deltaWeight!=0?alpha*con.deltaWeight:0);
+         con.weight+=con.deltaWeight=(g!=0?lr*g:0)+(con.deltaWeight!=0?alpha*con.deltaWeight:0);
       else
         {
-         con.mt=b1*con.mt+(1-b1)*gradient;
-         con.vt=(float)(b2*con.vt+(1-b2)*MathPow((double)gradient,2.0)+0.00000001);
+         con.mt=b1*con.mt+(1-b1)*g;
+         con.vt=(float)(b2*con.vt+(1-b2)*MathPow((double)g,2.0)+0.00000001);
          con.weight+=con.deltaWeight=(float)(lt*con.mt/sqrt(con.vt));
         }
      }
@@ -399,6 +407,132 @@ bool COpenCLMy::BeginSearchContext(const int device,long &local_bytes,long &glob
    ReturnFalseEx(StringFormat("No compatible OpenCL device for selection %d (error=%d)",device,GetLastError()))
   }
 
+//+------------------------------------------------------------------+
+//| GradientArgument - First argument following the native inputs    |
+//+------------------------------------------------------------------+
+int COpenCLMy::GradientArgument(const int kernel) const
+  {
+   switch(kernel)
+     {
+      case def_k_UpdateWeightsMomentum: return(7);
+      case def_k_UpdateWeightsAdam: return(9);
+      case def_k_UpdateWeightsLS: return(8);
+      case def_k_UpdateWeightsConvMomentum: return(10);
+      case def_k_UpdateWeightsConvAdam: return(12);
+      case def_k_UpdateWeightsConvLS: return(11);
+      case def_k_UpdateBatchOptionsMomentum: return(4);
+      case def_k_UpdateBatchOptionsAdam: return(5);
+      case def_k_UWMultiModels: return(10);
+      case def_k_ConcatUpdWeightsMomentum: return(9);
+      case def_k_ConcatUpdWeightsAdam: return(11);
+      case def_k_EmbeddingUpdateWeightsAdam: return(11);
+      case def_k_RPBUpdateAdam: return(6);
+      case def_k_NODEF_UpdateWeightsAdam: return(20);
+      case def_k_PatchUpdateWeightsAdam: return(11);
+      case def_k_UpdateWeightsComplexConvMomentum: return(10);
+      case def_k_UpdateWeightsComplexConvAdam: return(12);
+      case def_k_UpdateWeightsAdamMini: return(8);
+      case def_k_UpdateWeightsConvAdamMini: return(10);
+      case def_k_UpdateWeightsMHConvAdam: return(14);
+      case def_k_UpdateWeightsMultWinConvAdam: return(13);
+      case def_k_UpdateWeightsMultWinConvAdamWPad: return(14);
+      case def_k_UpdateWeightsMaskMultWinConvAdam: return(12);
+      case def_k_UpdateWeightsAdaptConvAdam: return(11);
+      case def_k_DPCCSharedAffineAdamPreflight: return(12);
+     }
+   return(-1);
+  }
+//+------------------------------------------------------------------+
+//| GradientWorkspace - Reuse one device buffer across optimizers    |
+//+------------------------------------------------------------------+
+bool COpenCLMy::GradientWorkspace(const uint count)
+  {
+   if(m_gradient_lanes==0)
+      m_gradient_lanes=AlphaGenGroupSize(def_k_GradientL2,128,1);
+   if(!m_gradient_lanes)
+     {
+      ReturnFalse
+     }
+   if(count>m_gradient_capacity)
+     {
+      if(m_gradient_buffer!=INVALID_HANDLE&&!BufferFree(m_gradient_buffer))
+        {
+         ReturnFalse
+        }
+      m_gradient_capacity=0;
+      m_gradient_buffer=AddBuffer((count+2)*sizeof(float),CL_MEM_READ_WRITE);
+      if(m_gradient_buffer==INVALID_HANDLE)
+        {
+         ReturnFalse
+        }
+      m_gradient_capacity=count;
+     }
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| ReduceGradient - Read contributions or an existing device tensor |
+//+------------------------------------------------------------------+
+bool COpenCLMy::ReduceGradient(const int source,const uint first,const uint count)
+  {
+   setBufferFor(this,def_k_GradientL2,0,m_gradient_buffer)
+   setArgumentFor(this,def_k_GradientL2,1,count)
+   setBufferFor(this,def_k_GradientL2,2,source)
+   setArgumentFor(this,def_k_GradientL2,3,first)
+   uint start[]={0};
+   uint lanes[]={m_gradient_lanes};
+   kernelExecuteLocFor(this,def_k_GradientL2,start,lanes,lanes)
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| PrepareAdamGradient - Skip reduction for joint PPO gradients     |
+//+------------------------------------------------------------------+
+bool COpenCLMy::PrepareAdamGradient(const int source,const uint count,const bool prepared)
+  {
+   if(!count||(!prepared&&(!GradientWorkspace(1)||!ReduceGradient(source,0,count))))
+     {
+      ReturnFalse
+     }
+   setBufferFor(this,def_k_LSTM_UpdateWeightsAdam,7,(prepared?source:m_gradient_buffer))
+   setArgumentFor(this,def_k_LSTM_UpdateWeightsAdam,8,(int)prepared)
+   return(true);
+  }
+//+------------------------------------------------------------------+
+//| MeasureGradient - Complete reduction before publishing any update |
+//+------------------------------------------------------------------+
+bool COpenCLMy::MeasureGradient(const int kernel,const int argument,const int dimensions,
+                               const uint&offset[],const uint&global[],const uint&local[])
+  {
+   if(dimensions<1||dimensions>3||ArraySize(global)<dimensions)
+     {
+      ReturnFalse
+     }
+   uint count=1;
+   for(int i=0;i<dimensions;i++)
+     {
+      if(!global[i]||global[i]>(UINT_MAX/sizeof(float)-2)/count)
+        {
+         ReturnFalse
+        }
+      count*=global[i];
+     }
+   if(!GradientWorkspace(count))
+     {
+      ReturnFalse
+     }
+   setBufferFor(this,kernel,argument,m_gradient_buffer)
+   setArgumentFor(this,kernel,argument+1,1)
+   if(ArraySize(local)>0?!COpenCL::Execute(kernel,dimensions,offset,global,local):
+      !COpenCL::Execute(kernel,dimensions,offset,global))
+     {
+      ReturnFalse
+     }
+   if(!ReduceGradient(m_gradient_buffer,2,count))
+     {
+      ReturnFalse
+     }
+   setArgumentFor(this,kernel,argument+1,0)
+   return(true);
+  }
 //+------------------------------------------------------------------+
 //| Initialize - Initializes the COpenCLMy layer and allocates its...|
 //+------------------------------------------------------------------+
@@ -6455,6 +6589,12 @@ bool CNeuronConv::updateInputWeights(CLayer*&prevLayer)
    CConnection *con;
    float       lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
 
+   float derivatives[];
+   if(ArrayResize(derivatives,iWindow)!=iWindow)
+     {
+      ReturnFalse
+     }
+   double squares=0.0;
    for(int n=0;n<iWindow&&!IsStopped();n++)
      {
       con=Connections.At(n);
@@ -6476,6 +6616,17 @@ bool CNeuronConv::updateInputWeights(CLayer*&prevLayer)
          delta+=prev.getOutputVal()*out.getGradient();
         }
 
+      derivatives[n]=delta;
+      squares+=(double)delta*delta;
+     }
+
+   double scale=GradientL2Scale(squares);
+   for(int n=0;n<iWindow&&!IsStopped();n++)
+     {
+      con=Connections.At(n);
+      if(!con)
+         continue;
+      float delta=(float)(derivatives[n]*scale);
       if(optimization==SGD)
          con.weight+=con.deltaWeight=(delta!=0?lr*delta:0)+(con.deltaWeight!=0?alpha*con.deltaWeight:0);
       else
@@ -14848,6 +14999,57 @@ bool CNet::backProp(CArrayFloat*targetVals,CBufferFloat*SecondInput=NULL,CBuffer
       CLayer *layer=layers.At(layerNum);
       CLayer *prevLayer=layers.At(layerNum-1);
       total=layer.Total()-(layer.At(0).Type()==defNeuron?1:0);
+//--- The dense weight gradient is an outer product including the bias input.
+      if(layer.At(0).Type()==defNeuron)
+        {
+         double inputs=0.0,outputs=0.0;
+         bool plain=prevLayer.At(0).Type()==defNeuron;
+         int groups=plain?1:prevLayer.Total();
+         for(int j=0;j<groups;j++)
+           {
+            CLayer *values=prevLayer;
+            if(!plain)
+              {
+               CNeuronProof *source=prevLayer.At(j);
+               if(!source)
+                 {
+                  ReturnFalse
+                 }
+               values=source.getOutputLayer();
+              }
+            if(!values)
+              {
+               ReturnFalse
+              }
+            for(int i=0;i<values.Total();i++)
+              {
+               CNeuronBase *item=values.At(i);
+               if(!item)
+                 {
+                  ReturnFalse
+                 }
+               double x=item.getOutputVal();
+               inputs+=x*x;
+              }
+           }
+         for(int j=0;j<total;j++)
+           {
+            CNeuronBase *item=layer.At(j);
+            if(!item)
+              {
+               ReturnFalse
+              }
+            double g=item.getGradient();
+            outputs+=g*g;
+           }
+         double scale=GradientL2Scale(inputs*outputs);
+         if(scale<1.0)
+            for(int j=0;j<total;j++)
+              {
+               CNeuronBase *item=layer.At(j);
+               item.setGradient((float)(item.getGradient()*scale));
+              }
+        }
       int n_conv=0;
 
       for(int n=0;n<total&&!IsStopped();n++)
@@ -14866,7 +15068,10 @@ bool CNet::backProp(CArrayFloat*targetVals,CBufferFloat*SecondInput=NULL,CBuffer
            {
             case defNeuron:
                temp=prevLayer;
-               neuron.updateInputWeights(temp);
+               if(!neuron.updateInputWeights(temp))
+                 {
+                  ReturnFalse
+                 }
                break;
             case defNeuronConv:
             case defNeuronProof:
@@ -14877,13 +15082,19 @@ bool CNet::backProp(CArrayFloat*targetVals,CBufferFloat*SecondInput=NULL,CBuffer
                   for(n_conv=0;n_conv<prevLayer.Total();n_conv++)
                     {
                      temp=prevLayer.At(n_conv);
-                     neuron.updateInputWeights(temp);
+                     if(!neuron.updateInputWeights(temp))
+                       {
+                        ReturnFalse
+                       }
                     }
                  }
                else
                  {
                   temp=prevLayer.At(n);
-                  neuron.updateInputWeights(temp);
+                  if(!neuron.updateInputWeights(temp))
+                    {
+                     ReturnFalse
+                    }
                  }
                break;
             default:
@@ -26295,6 +26506,7 @@ bool CNet::OpenCLInit(void)
    CreateKernel(def_k_FeedForward,"FeedForward")
    CreateKernel(def_k_CalcOutputGradient,"CalcOutputGradient")
    CreateKernel(def_k_CalcHiddenGradient,"CalcHiddenGradient")
+   CreateKernel(def_k_GradientL2,"GradientL2")
    CreateKernel(def_k_UpdateWeightsMomentum,"UpdateWeightsMomentum")
    CreateKernel(def_k_UpdateWeightsAdam,"UpdateWeightsAdam")
    CreateKernel(def_k_UpdateWeightsLS,"UpdateWeightsLS")
@@ -27336,6 +27548,7 @@ bool CNeuronPatching::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_l,lr)
    setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_b1,b1)
    setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_step,(int)iStep)
+   setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_count,(int)iCount)
    setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_b2,b2)
 
 //---

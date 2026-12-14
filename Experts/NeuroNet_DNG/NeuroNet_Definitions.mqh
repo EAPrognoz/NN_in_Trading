@@ -8,6 +8,8 @@
 #ifndef NEURONET_DEFINITIONS_MQH
 #define NEURONET_DEFINITIONS_MQH
 #define NN_SEARCH_AUTO (-10001)
+#define def_k_GradientL2 438
+#define NN_MAX_GRAD 0.01
 #ifdef NN_ALPHAEVAL
 #define AE_OUTPUT_LAYER 2
 input string TokenIDs=""; // Ordered stable IDs after BOS, PAD and STOP
@@ -102,12 +104,14 @@ uint rnd_t=0;
                                     PrintFormat("Error of create kernel %s: %d line %d", #name, GetLastError(), __LINE__); \
                                     ReturnFalse; }
 
-#define setBuffer(kernel, id, buffer)  if(!OpenCL.SetArgumentBuffer(kernel, id, buffer)) { \
-                                          printf("Error of set parameter kernel %s: %d; line %d", OpenCL.GetKernelName(kernel), GetLastError(), __LINE__); \
+#define setBufferFor(context,kernel, id, buffer)  if(!context.SetArgumentBuffer(kernel, id, buffer)) { \
+                                          printf("Error of set parameter kernel %s: %d; line %d", context.GetKernelName(kernel), GetLastError(), __LINE__); \
                                           ReturnFalse; }
-#define setArgument(kernel, id, value) if(!OpenCL.SetArgument(kernel, id, value)) { \
-                                          printf("Error of set parameter kernel %s: %d; line %d", OpenCL.GetKernelName(kernel), GetLastError(), __LINE__); \
+#define setBuffer(kernel, id, buffer) setBufferFor(OpenCL,kernel, id, buffer)
+#define setArgumentFor(context,kernel, id, value) if(!context.SetArgument(kernel, id, value)) { \
+                                          printf("Error of set parameter kernel %s: %d; line %d", context.GetKernelName(kernel), GetLastError(), __LINE__); \
                                           ReturnFalse; }
+#define setArgument(kernel, id, value) setArgumentFor(OpenCL,kernel, id, value)
 #define kernelExecute(kernel,offset,global)  if(!OpenCL.Execute(kernel, global.Size(), offset, global)) { \
                                                 string error; \
                                                 CLGetInfoString(OpenCL.GetContext(), CL_ERROR_DESCRIPTION, error); \
@@ -116,10 +120,10 @@ uint rnd_t=0;
                                                 for(uint i=1;i<global.Size();i++) s_global=StringFormat("%s, %d",s_global, global[i]); \
                                                 printf("%s}",s_global); \
                                                 ReturnFalse; }
-#define kernelExecuteLoc(kernel,offset,global,local)  if(!OpenCL.Execute(kernel, global.Size(), offset, global, local)) { \
+#define kernelExecuteLocFor(context,kernel,offset,global,local)  if(!context.Execute(kernel, global.Size(), offset, global, local)) { \
                                                          string error; \
-                                                         CLGetInfoString(OpenCL.GetContext(), CL_ERROR_DESCRIPTION, error); \
-                                                         printf("Error of execution kernel %s %s:\n %s", __FUNCTION__, OpenCL.GetKernelName(kernel), error); \
+                                                         CLGetInfoString(context.GetContext(), CL_ERROR_DESCRIPTION, error); \
+                                                         printf("Error of execution kernel %s %s:\n %s", __FUNCTION__, context.GetKernelName(kernel), error); \
                                                          string  s_global=StringFormat("global = {%d",global[0]); \
                                                          for(uint i=1;i<global.Size();i++) s_global=StringFormat("%s, %d",s_global, global[i]); \
                                                          printf("%s}",s_global); \
@@ -127,6 +131,7 @@ uint rnd_t=0;
                                                          for(uint i=1;i<local.Size();i++) s_local=StringFormat("%s, %d",s_local, local[i]); \
                                                          printf("%s}",s_local); \
                                                          ReturnFalse; }
+#define kernelExecuteLoc(kernel,offset,global,local) kernelExecuteLocFor(OpenCL,kernel,offset,global,local)
 
 #define ReturnFalse  { printf("Error at %s line %d", __FUNCTION__, __LINE__); \
                                                          return(false); }
@@ -1727,6 +1732,7 @@ union uaLongChar
 #define def_k_ptuwa_b1                 7
 #define def_k_ptuwa_b2                 8
 #define def_k_ptuwa_step               9
+#define def_k_ptuwa_count              10
 //---
 #define def_k_MatMult                  88
 #define def_k_mm_matr1                 0
@@ -2167,6 +2173,7 @@ union uaLongChar
 #define  def_k_chgc_heads                       10
 //---
 #define  def_k_UpdateWeightsMHConvAdam          157
+#define  def_k_uwmhca_count                     13
 #define  def_k_uwca_heads                       12
 //---
 #define def_k_MoreLessEqual                     158

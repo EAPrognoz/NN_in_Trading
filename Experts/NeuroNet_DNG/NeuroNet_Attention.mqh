@@ -30486,6 +30486,7 @@ bool CNeuronMHConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    float lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
    ResetLastError();
    const int kernel=def_k_UpdateWeightsMHConvAdam;
+   setArgument(kernel,def_k_uwmhca_count,(int)(Output.Total()/(iWindowOut*iVariables)))
    setBuffer(kernel,def_k_uwca_matrix_w,WeightsConv.GetIndex())
    setBuffer(kernel,def_k_uwca_matrix_g,getGradientIndex())
    setBuffer(kernel,def_k_uwca_matrix_i,NeuronOCL.getOutputIndex())

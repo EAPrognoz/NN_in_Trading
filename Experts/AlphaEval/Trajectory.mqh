@@ -7,7 +7,6 @@
 #property tester_indicator "Examples\\ATR.ex5"
 #define NN_ALPHAEVAL
 input bool AlphaEvalTrace=false; // Log search gates and policy outputs
-input bool TradeGradientNorm=false; // Limit the joint trading PPO gradient L2 norm to MAX_GRAD
 #define NN_ALPHAQCM
 #define AQCM_ADVISOR
 #include "../NeuroNet_DNG/NeuroNet.mqh"

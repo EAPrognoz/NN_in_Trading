@@ -155,7 +155,7 @@ bool CNeuronAlphaGenDenseOCL::Check(CNeuronAlphaGenEvaluatorOCL*evaluator)
 //+------------------------------------------------------------------+
 //| Apply - Apply native Adam after successful example preflight.    |
 //+------------------------------------------------------------------+
-bool CNeuronAlphaGenDenseOCL::Apply(void)
+bool CNeuronAlphaGenDenseOCL::Apply(const bool prepared)
   {
    if(m_iRows<1)
      {
@@ -171,6 +171,10 @@ bool CNeuronAlphaGenDenseOCL::Apply(void)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint global_work_offset[]={0,0};
    uint global_work_size[]={(uint)(Neurons()+1),(uint)m_iRows};
+   if(!OpenCL.PrepareAdamGradient(m_cWeightGradient.GetIndex(),m_cWeightGradient.Total(),prepared))
+     {
+      ReturnFalse
+     }
    kernelExecute(def_k_LSTM_UpdateWeightsAdam,global_work_offset,global_work_size)
    t++;
 
@@ -852,33 +856,6 @@ bool CNeuronAlphaGenTradingPolicyOCL::Forward(CBufferFloat*signal,const int leng
    return(Encode(signal,length,anchor)&&Heads(account,mode));
   }
 //+------------------------------------------------------------------+
-//| TradeLinear - Leave the hidden derivatives unclipped in L2 mode  |
-//+------------------------------------------------------------------+
-bool CNeuronAlphaGenTradingPolicyOCL::TradeLinear(CNeuronAlphaGenDenseOCL*source,CNeuronAlphaGenDenseOCL*next)
-  {
-#ifdef NN_ALPHAEVAL
-   if(TradeGradientNorm)
-     {
-      const int kernel=def_k_AETradeLinear;
-      uint lanes=(uint)MathMin((next.Neurons()+3)/4,OpenCL.GetMaxLocalSize(1));
-      if(!lanes)
-        {
-         ReturnFalse
-        }
-      setBuffer(kernel,0,source.getWeightsIndex())
-      setBuffer(kernel,1,next.getGradientIndex())
-      setBuffer(kernel,2,source.getGradientIndex())
-      setArgument(kernel,3,next.Neurons())
-      uint offset[]={0,0};
-      uint global[]={(uint)source.Neurons(),lanes};
-      uint local[]={1,lanes};
-      kernelExecuteLoc(kernel,offset,global,local)
-      return(true);
-     }
-#endif
-   return(source.CalcHiddenGradients(next));
-  }
-//+------------------------------------------------------------------+
 #ifdef NN_ALPHAEVAL
 //| ClipTradeGradient - Scale all preflighted gradients before Adam  |
 //+------------------------------------------------------------------+
@@ -917,9 +894,9 @@ bool CNeuronAlphaGenTradingPolicyOCL::Backward(CNeuronAlphaGenEvaluatorOCL*evalu
   {
    m_bReady=false;
 
-   if(!evaluator||m_iMode!=2||!TradeLinear(GetPointer(m_cHidden2),GetPointer(m_cHead))||
-      !ReLU(GetPointer(m_cHidden2),1)||!TradeLinear(GetPointer(m_cHidden1),GetPointer(m_cHidden2))||
-      !ReLU(GetPointer(m_cHidden1),1)||!TradeLinear(GetPointer(m_cInput),GetPointer(m_cHidden1))||
+   if(!evaluator||m_iMode!=2||!m_cHidden2.CalcHiddenGradients(GetPointer(m_cHead))||
+      !ReLU(GetPointer(m_cHidden2),1)||!m_cHidden1.CalcHiddenGradients(GetPointer(m_cHidden2))||
+      !ReLU(GetPointer(m_cHidden1),1)||!m_cInput.CalcHiddenGradients(GetPointer(m_cHidden1))||
       !m_cInput.Outer(GetPointer(m_cHidden1))||!m_cHidden1.Outer(GetPointer(m_cHidden2))||
       !m_cHidden2.Outer(GetPointer(m_cHead))||
       !SequenceMap(m_cInput.getGradient(),m_cRecurrent.SequenceGradient(),m_iLength,TradeHidden(),3,
@@ -964,7 +941,7 @@ bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
    m_bReady=false;
 
 #ifdef NN_ALPHAEVAL
-   if(TradeGradientNorm&&!ClipTradeGradient())
+   if(!ClipTradeGradient())
      {
       ReturnFalse
      }
@@ -981,8 +958,12 @@ bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
          PrintFormat("AlphaEval PPO advantage=%.8g log_ratio=%.8g grad_buy=%.8g grad_sell=%.8g bias_buy=%.8g bias_sell=%.8g",
                      m_cMetadata.At(4),m_cMetadata.At(0)-m_cMetadata.At(3),gradient[0],gradient[3],buy[0],sell[0]);
      }
+   const bool prepared=true;
+#else
+   const bool prepared=false;
 #endif
-   return(m_cRecurrent.Apply()&&m_cInput.Apply()&&m_cHidden1.Apply()&&m_cHidden2.Apply());
+   return(m_cRecurrent.Apply(prepared)&&m_cInput.Apply(prepared)&&
+          m_cHidden1.Apply(prepared)&&m_cHidden2.Apply(prepared));
   }
 //+------------------------------------------------------------------+
 //| Anchor - expose the incoming recurrent anchor.                   |

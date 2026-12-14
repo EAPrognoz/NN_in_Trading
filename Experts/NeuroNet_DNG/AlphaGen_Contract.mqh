@@ -158,7 +158,6 @@
 #define def_k_AGContextMetadata 420
 #define AE_K 100
 #define AG_KERNEL_COUNT 440
-#define def_k_AETradeLinear 438
 #define def_k_AETradeNorm 439
 #define def_k_AEColumns 431
 #define def_k_AEGram 432

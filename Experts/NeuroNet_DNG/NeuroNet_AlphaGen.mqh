@@ -602,7 +602,7 @@ bool CNeuronAlphaGenLSTMOCL::Backward(CBufferFloat*source,CBufferFloat*input_gra
 //+------------------------------------------------------------------+
 //| Apply - Apply Adam to recurrent weights                          |
 //+------------------------------------------------------------------+
-bool CNeuronAlphaGenLSTMOCL::Apply(void)
+bool CNeuronAlphaGenLSTMOCL::Apply(const bool prepared)
   {
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_weights,m_cWeightsLSTM.GetIndex())
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_weights_gradient,m_iWeightsGradient)
@@ -614,6 +614,10 @@ bool CNeuronAlphaGenLSTMOCL::Apply(void)
    uint offset[]={0,0};
    uint global[]={(uint)(m_iInputs+Neurons()+1),Neurons()*4};
 
+   if(!OpenCL.PrepareAdamGradient(m_iWeightsGradient,m_cWeightsLSTM.Total(),prepared))
+     {
+      ReturnFalse
+     }
    kernelExecute(def_k_LSTM_UpdateWeightsAdam,offset,global)
    t++;
 
