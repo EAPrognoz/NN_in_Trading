@@ -37,26 +37,27 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
          !Allocate(m_score,46)||!Allocate(m_before,m_iBankSize)||
          !Allocate(m_scratch,(2*AE_K+17)*2*EvaluationWindow*(m_iTokens+1))||
          !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,3*AE_K+1)||
-         !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,AE_K*EvaluationWindow)||
+         !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,AE_K*(EvaluationWindow/2))||
          !Allocate(m_noise,16*AE_CHANNELS*EvaluationWindow))
         {
          ReturnFalseEx("RESOURCE_UNSUPPORTED: AlphaEval workspace")
         }
      }
-   uint offset[]={0};
-   uint global[]={256};
-   uint local[]={64};
+   uint offset[]={0,0};
+   uint global[]={64,4};
+   uint local[]={64,1};
    int head=(AEHead+AE_WIDTH+AE_CAPACITY-EvaluationWindow)%AE_CAPACITY;
    int kernel=def_k_AEWindowRead;
 //--- Pin the normalized market, means, variances and raw observations in
 //--- one chronological read. Lazy SHIFT never reads the moving history.
-   uint shape_market[]={(uint)m_eval_market.Total()};
+   uint origin[]={0,0,0};
+   uint shape_market[]={(uint)EvaluationWindow,(uint)AE_CHANNELS,(uint)(m_eval_market.Total()/(EvaluationWindow*AE_CHANNELS))};
    setBuffer(kernel,0,AEHistory.GetIndex())
    setBuffer(kernel,1,m_eval_market.GetIndex())
    setArgument(kernel,2,(int)EvaluationWindow)
    setArgument(kernel,3,head)
    setArgument(kernel,4,(int)AE_CAPACITY)
-   kernelExecute(kernel,offset,shape_market)
+   kernelExecute(kernel,origin,shape_market)
    kernel=def_k_AEAdmit;
    setBuffer(kernel,0,m_eval_market.GetIndex())
    setBuffer(kernel,1,m_score.GetIndex())
@@ -138,9 +139,11 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
      }
    int k0=m_before_count;
    int k1=(int)count[0];
-   uint offset[]={0};
-   uint global[]={(uint)(64*k0)};
-   uint local[]={64};
+   uint offset[]={0,0};
+   uint global[]={64,(uint)k0};
+   uint local[]={64,1};
+   uint origin[]={0,0,0};
+   uint group[]={64,1,1};
    int kernel=def_k_AEColumns;
    setBuffer(kernel,0,m_eval_market.GetIndex())
    setBuffer(kernel,1,m_eval_config.GetIndex())
@@ -155,33 +158,32 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
       kernelExecuteLoc(kernel,offset,global,local)
      }
    setArgument(kernel,7,k0)
-   global[0]=64*(k1+1);
+   global[1]=k1+1;
    kernelExecuteLoc(kernel,offset,global,local)
    if(k0+k1>0)
      {
       kernel=def_k_AEGram;
-      global[0]=64*(k0*(k0+1)+k1*(k1+1));
+      uint gram[]={64,(uint)(k0+k1),(uint)(MathMax(k0,k1)+1)};
       setBuffer(kernel,0,m_columns.GetIndex())
       setBuffer(kernel,1,m_gram.GetIndex())
       setArgument(kernel,2,k0)
       setArgument(kernel,3,k1)
-      kernelExecuteLoc(kernel,offset,global,local)
+      kernelExecuteLoc(kernel,origin,gram,group)
      }
    kernel=def_k_AEFit;
-   global[0]=192;
+   global[1]=3;
    setBuffer(kernel,0,m_columns.GetIndex())
    setBuffer(kernel,1,m_flags.GetIndex())
    setBuffer(kernel,2,m_gram.GetIndex())
-   setBuffer(kernel,3,m_solve.GetIndex())
-   setBuffer(kernel,4,m_score.GetIndex())
-   setArgument(kernel,5,k0)
-   setArgument(kernel,6,k1)
-   setArgument(kernel,7,(int)RewardMode)
+   setBuffer(kernel,3,m_score.GetIndex())
+   setArgument(kernel,4,k0)
+   setArgument(kernel,5,k1)
+   setArgument(kernel,6,(int)RewardMode)
    kernelExecuteLoc(kernel,offset,global,local)
    if(RewardMode==D_S||RewardMode==D_full)
      {
       kernel=def_k_AEStability;
-      global[0]=1024;
+      uint scenarios[]={64,8,2};
       setBuffer(kernel,0,m_noise.GetIndex())
       setBuffer(kernel,1,m_eval_config.GetIndex())
       setBuffer(kernel,2,m_cBanks.GetIndex())
@@ -194,10 +196,10 @@ bool CAlphaGenPool::Reward(CBufferFloat *market,CBufferFloat *sink,int address)
       setBuffer(kernel,9,m_eval_time.GetIndex())
       setArgument(kernel,10,AEKey)
       setArgument(kernel,11,(float)(5*_Point))
-      kernelExecuteLoc(kernel,offset,global,local)
+      kernelExecuteLoc(kernel,origin,scenarios,group)
      }
    kernel=def_k_AEReward;
-   global[0]=64;
+   global[1]=1;
    setBuffer(kernel,0,m_columns.GetIndex())
    setBuffer(kernel,1,m_flags.GetIndex())
    setBuffer(kernel,2,m_solve.GetIndex())

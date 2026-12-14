@@ -834,7 +834,7 @@ inline void AGPoolCopyGroup(__global const float*source,__global float*destinati
   {
    for(int i=get_local_id(0);i<count;i+=get_local_size(0))
       destination[i]=source[i];
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 //+------------------------------------------------------------------+
 //| AGPoolStandardizeGroup - Normalize rows with parallel terms...   |
@@ -852,7 +852,7 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
       statistics[AG_STAT_STATUS]=AG_SKIP;
       statistics[AG_STAT_VALID]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(count<1)
       return;
@@ -872,7 +872,7 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
      {
       if(lane==0)
          statistics[AG_STAT_STATUS]=validity[offset+first_bad]!=AG_OK?validity[offset+first_bad]:AG_INVALID;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    a=AGPoolReduce(a,reduce,1);
@@ -940,7 +940,7 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
       statistics[AG_STAT_STATUS]=AG_OK;
       statistics[AG_STAT_VALID]=(float)count;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //--- ring-only parallel sum variant; ridge normalization retains its addition order.
@@ -960,7 +960,7 @@ inline void AGPoolStandardizeRingGroup(__global const float*input,
       statistics[AG_STAT_STATUS]=AG_SKIP;
       statistics[AG_STAT_VALID]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(count<1)
       return;
@@ -980,7 +980,7 @@ inline void AGPoolStandardizeRingGroup(__global const float*input,
      {
       if(lane==0)
          statistics[AG_STAT_STATUS]=AG_INVALID;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    a=AGPoolReduce(a,reduce,1);
@@ -1029,7 +1029,7 @@ inline void AGPoolStandardizeRingGroup(__global const float*input,
       statistics[AG_STAT_STATUS]=AG_OK;
       statistics[AG_STAT_VALID]=(float)count;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //--- the small triangular dependencies stay on the leader after parallel Gram/RHS construction.
@@ -1099,7 +1099,7 @@ inline void AGPoolRidgeGroup(__global const float*z,__global const float*target,
       metrics[1]=0.0f;
       metrics[2]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(count<1||columns<1)
       return;
@@ -1132,11 +1132,11 @@ inline void AGPoolRidgeGroup(__global const float*z,__global const float*target,
          scratch[cell]=r+(i==j?cfg[AG_CFG_RIDGE]:0.0f);
         }
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(lane==0)
       shared[0]=AGPoolSolveGroupLeader(scratch,rhs,weights,columns);
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
 
    if(shared[0]!=AG_OK)
       return;
@@ -1175,7 +1175,7 @@ inline void AGPoolRidgeGroup(__global const float*z,__global const float*target,
       metrics[1]=ic;
       metrics[2]=variance>cfg[AG_CFG_EPS_VAR]?1.0f:0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 //+------------------------------------------------------------------+
 //| AGPoolFitGroup - Fit the pool cooperatively, reusing cached...   |
@@ -1220,7 +1220,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       target[i]=0.0f;
       tv[i]=AG_SKIP;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    float invalid=0.0f;
 
    for(int i=offset+lane;i<w-h;i+=lanes)
@@ -1240,7 +1240,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       tv[i]=isfinite(target[i])?AG_OK:AG_TECHNICAL;
      }
    invalid=AGPoolReduce(invalid,reduce,1);
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(invalid>0.0f)
       return(AG_TECHNICAL);
@@ -1253,7 +1253,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
      {
       if(lane==0)
          metric[0]=AG_OK;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       return(AG_OK);
      }
@@ -1291,18 +1291,18 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
             raw[i]=values[i];
             status[i]=values[w+i];
            }
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
         }
       else
         {
          AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,valid,raw,status,1,shared);
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
         }
       AGPoolStandardizeGroup(raw,status,offset,n,cfg,z+j*n,record+5+t,reduce);
 
       //--- snapshot the branch result before a rejected transaction restores bank records.
       int column_status=(int)record[10+t];
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(column_status!=AG_OK)
          return(column_status);
@@ -1321,7 +1321,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       raw[i]=a;
       status[i]=AG_OK;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    AGPoolStandardizeGroup(raw,status,0,n,cfg,target,yst,reduce);
    float ic=0.0f;
 
@@ -1335,7 +1335,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       metric[1]=ic;
       metric[2]=yst[5]==AG_OK?1.0f:0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(!isfinite(ic))
       return(AG_TECHNICAL);
@@ -1345,7 +1345,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
 
    if(lane==0)
       bank[9]=1.0f;
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    return(AG_OK);
   }
@@ -1379,13 +1379,13 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
       control[AG_POOL_PUBLISHED]=0.0f;
       control[AG_POOL_SIGNAL_READY]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(length<2||length>t)
      {
       if(lane==0)
          control[0]=AG_TECHNICAL;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    AGPoolCopyGroup(prepared,scratch,size);
@@ -1397,7 +1397,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
 
       if(lane==0)
          control[0]=baseline==AG_INVALID?AG_TECHNICAL:baseline;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    float baseline_ic=work[mi+1];
@@ -1419,7 +1419,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
             shared[1]=1;
         }
      }
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
 
    if(shared[1])
      {
@@ -1431,7 +1431,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
          control[1]=baseline_ic;
          control[2]=1.0f;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    __global float *candidate=scratch+10+count*stride;
@@ -1445,7 +1445,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
 
    for(int k=lane;k<t;k+=lanes)
       candidate[5+k]=k<length?tokens[k*token_stride]:AG_PAD;
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    int result=AGPoolFitGroup(market,cfg,scratch,work,candidates,batch,evaluated,reduce,shared);
 
    if(result!=AG_OK)
@@ -1462,7 +1462,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
             control[2]=1.0f;
            }
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
 
@@ -1495,7 +1495,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
             control[1]=baseline_ic;
             control[2]=1.0f;
            }
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          return;
         }
 
@@ -1505,7 +1505,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
 
       if(lane==0)
          scratch[0]=(float)count;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       result=AGPoolFitGroup(market,cfg,scratch,work,candidates,batch,evaluated,reduce,shared);
 
       if(result!=AG_OK)
@@ -1514,14 +1514,14 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
 
          if(lane==0)
             control[0]=AG_TECHNICAL;
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          return;
         }
      }
 
    if(lane==0)
       shared[0]=AGPoolIncrement(scratch+1);
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
 
    if(!shared[0])
      {
@@ -1529,7 +1529,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
 
       if(lane==0)
          control[0]=AG_TECHNICAL;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       return;
      }
    AGPoolCopyGroup(scratch,prepared,size);
@@ -1541,7 +1541,7 @@ inline void AGPoolCandidateGroup(__global const float*market,__global const floa
       control[1]=work[mi+1];
       control[2]=1.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //--- commit in candidate order because a candidate is rewarded against the pool
@@ -1690,7 +1690,7 @@ __kernel void AGPoolTransaction(__global const float*market,__global const float
          control[4]=0.0f;
          pinned[9]=0.0f;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(prepared[0]<1.0f||prepared[9]!=1.0f)
          return;
@@ -1728,7 +1728,7 @@ __kernel void AGPoolTransaction(__global const float*market,__global const float
       control[3]=0.0f;
       control[4]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(mode==2)
      {
@@ -1743,7 +1743,7 @@ __kernel void AGPoolTransaction(__global const float*market,__global const float
          if(!shared[0])
             control[0]=AG_TECHNICAL;
         }
-      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+      BarrierAll
 
       if(!shared[0])
          return;
@@ -1867,7 +1867,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
       control[0]=AG_SKIP;
       control[4]=0.0f;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
 
    if(bank[0]<1.0f||bank[9]!=1.0f)
       return;
@@ -1931,25 +1931,25 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
             ring[1]=(float)((pos+1)%nw);
             ring[0]=fmin((float)nw,ring[0]+1.0f);
            }
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          int full=ring[0]>=(float)nw;
 
          //--- snapshot before any lane advances to the next row's write.
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
 
          if(!full)
             continue;
 
 
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          AGPoolStandardizeRingGroup(ring+11,0,nw,cfg,ring+3,reduce);
 
          if(lane==0)
             ring[10]=ring[8];
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
         }
       int ready=ring[0]>=(float)nw&&ring[10]==AG_OK;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(!ready)
         {
@@ -1963,7 +1963,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
             if(mode==2)
                ring[2]=0.0f;
            }
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          continue;
         }
       float g=AGPoolAffine(score,ring+3);
@@ -1974,7 +1974,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
 
       g=clamp(g,-clip,clip)/clip;
       int count=(int)ring[2];
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(count>=nc)
         {
@@ -1986,11 +1986,11 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
 
             if(i<nc-1)
                shifted[lane]=ring[11+nw+i+1];
-            barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+            BarrierAll
 
             if(i<nc-1)
                ring[11+nw+i]=shifted[lane];
-            barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
+            BarrierAll
            }
          count=nc-1;
         }
@@ -2001,7 +2001,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
          ring[11+nw+count]=g;
          ring[2]=(float)(count+1);
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       AGPoolCopyGroup(ring+11+nw,context,count+1);
 
       if(lane==0)
@@ -2009,7 +2009,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
          control[0]=AG_OK;
          control[4]=(mode==2&&count+1<nc)?0.0f:1.0f;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
      }
   }
 
@@ -2067,7 +2067,7 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
                         __global float *scratch,__global float *x,__global float *meta,int first)
   {
    int lane=get_local_id(0);
-   int column=first+get_group_id(0);
+   int column=first+get_group_id(1);
    int w=(int)cfg[AG_CFG_W];
    int t=(int)cfg[AG_CFG_MAX_TOKENS];
    int stride=AGPoolStride(cfg);
@@ -2114,7 +2114,7 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
             if(!lane)
                meta[AE_K+rank]=meta[src];
             for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
-               x[(AE_K+rank)*w+i]=x[src*w+i];
+               x[RCtoFlat(rank,i,AE_K,w,1)]=x[RCtoFlat(src,i,AE_K,w,0)];
             return;
            }
         }
@@ -2123,10 +2123,10 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
    else
       for(int i=lane;i<w-1;i+=64)
         {
-         raw[i]=market[3*w+i+1]-market[3*w+i];
+         raw[i]=market[RCtoFlat(3,i+1,AE_CHANNELS,w,0)]-market[RCtoFlat(3,i,AE_CHANNELS,w,0)];
          status[i]=isfinite(raw[i])?AG_OK:AG_TECHNICAL;
         }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    int slot=target?2*AE_K:is_new*AE_K+rank;
    int bad=0;
    float scale=0;
@@ -2160,7 +2160,7 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
    if(lane==0)
       meta[slot==2*AE_K?3*AE_K:slot]=issues>AE_EVAL?-2:issues>0?-1:sd>1e-7f;
    for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
-      x[slot*w+i]=target&&i>AE_GAP?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
+      x[RCtoFlat(slot,i,2*AE_K+1,w,0)]=target&&i>AE_GAP?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
   }
 //+------------------------------------------------------------------+
 //| AECorrelation - Signed Pearson or exact midrank correlation      |
@@ -2235,36 +2235,41 @@ inline int AEHeld(__global const float *meta,int count)
 //+------------------------------------------------------------------+
 __kernel void AEGram(__global const float *x,__global float *gram,int k0,int k1)
   {
-   int id=get_group_id(0);
-   int side=id>=k0*(k0+1);
-   id-=side*k0*(k0+1);
+   int row=get_group_id(1);
+   int side=row>=k0;
    int k=side?k1:k0;
-   int i=id/(k+1);
-   int j=id%(k+1);
-   if(j<i)
+   int i=row-side*k0;
+   int j=get_group_id(2);
+   if(j<i||j>k)
       return;
    __local float tree[64];
-   int a=(side*AE_K+i)*AE_EVAL;
-   int b=(j==k?2*AE_K:side*AE_K+j)*AE_EVAL;
+   int a=RCtoFlat(i,0,AE_K,AE_EVAL,side);
+   int b=RCtoFlat(j==k?0:j,0,AE_K,AE_EVAL,j==k?2:side);
    float sum=0;
    for(int t=AE_FIRST+get_local_id(0);t<AE_GAP;t+=64)
       sum+=x[a+t]*x[b+t];
    float dot=LocalSumRaw(sum,0,tree)/AE_FIT+(i==j?0.001f:0.0f);
    if(!get_local_id(0))
      {
-      int base=side*AE_K*(AE_K+1);
-      gram[base+i*(AE_K+1)+j]=dot;
+      gram[RCtoFlat(i,j,AE_K,AE_K+1,side)]=dot;
       if(j<k)
-         gram[base+j*(AE_K+1)+i]=dot;
+         gram[RCtoFlat(j,i,AE_K,AE_K+1,side)]=dot;
      }
+  }
+//+------------------------------------------------------------------+
+//| AELower - Row offset in the packed Cholesky factor               |
+//+------------------------------------------------------------------+
+inline int AELower(int row)
+  {
+   return(row*(row+1)/2);
   }
 //+------------------------------------------------------------------+
 //| AEFit - Cholesky solve on FIT and frozen three-block scoring     |
 //+------------------------------------------------------------------+
 __kernel void AEFit(__global const float *x,__global const float *meta,__global const float *gram,
-                    __global float *workspace,__global float *score,int k0,int k1,int mode)
+                    __global float *score,int k0,int k1,int mode)
   {
-   int role=get_group_id(0);
+   int role=get_group_id(1);
    int lane=get_local_id(0);
    int held=AEHeld(meta,k1);
    if(role==2&&held<0)
@@ -2278,8 +2283,9 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    __local float delta[AE_K];
    __local float a[AE_BLOCK];
    __local float b[AE_BLOCK];
-   __global float *mat=workspace+role*AE_K*AE_K;
-   __global const float *g=gram+side*AE_K*(AE_K+1);
+   //--- Packed lower triangle, private to the current fit.
+   __local float mat[AE_K*(AE_K+1)/2];
+   __global const float *g=gram+RCtoFlat(0,0,AE_K,AE_K+1,side);
    int bad=0;
    for(int i=lane;i<n;i+=64)
      {
@@ -2300,30 +2306,31 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
       int j=id%n;
       int row=i+(skip>=0&&i>=skip);
       int col=j+(skip>=0&&j>=skip);
-      mat[id]=g[row*(AE_K+1)+col];
+      if(i>=j)
+         mat[AELower(i)+j]=g[RCtoFlat(row,col,AE_K,AE_K+1,0)];
       if(!j)
         {
          weights[i]=0;
-         delta[i]=g[row*(AE_K+1)+k];
+         delta[i]=g[RCtoFlat(row,k,AE_K,AE_K+1,0)];
         }
      }
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierLoc
    for(int p=0;p<n;p++)
      {
-      float diag=sqrt(mat[p*n+p]);
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      float diag=sqrt(mat[AELower(p)+p]);
+      BarrierLoc
       for(int i=p+lane;i<n;i+=64)
-         mat[i*n+p]=i==p?diag:mat[i*n+p]/diag;
-      barrier(CLK_GLOBAL_MEM_FENCE);
+         mat[AELower(i)+p]=i==p?diag:mat[AELower(i)+p]/diag;
+      BarrierLoc
       int rem=n-p-1;
       for(int id=lane;id<rem*rem;id+=64)
         {
          int i=p+1+id/rem;
          int j=p+1+id%rem;
          if(i>=j)
-            mat[i*n+j]-=mat[i*n+p]*mat[j*n+p];
+            mat[AELower(i)+j]-=mat[AELower(i)+p]*mat[AELower(j)+p];
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierLoc
      }
 //--- Refine against the original Gram matrix, reusing the Cholesky factor.
    float rr=0;
@@ -2335,12 +2342,12 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
            {
             int i=pass?n-1-p:p;
             if(!lane)
-               delta[i]/=mat[i*n+i];
+               delta[i]/=mat[AELower(i)+i];
             BarrierLoc
             for(int j=p+1+lane;j<n;j+=64)
               {
                int r=pass?n-1-j:j;
-               delta[r]-=delta[i]*(pass?mat[i*n+r]:mat[r*n+i]);
+               delta[r]-=delta[i]*(pass?mat[AELower(i)+r]:mat[AELower(r)+i]);
               }
             BarrierLoc
            }
@@ -2351,7 +2358,7 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
       float norm=0;
       for(int i=lane;i<n;i+=64)
         {
-         int row=(i+(skip>=0&&i>=skip))*(AE_K+1);
+         int row=RCtoFlat(i+(skip>=0&&i>=skip),0,AE_K,AE_K+1,0);
          float dot=-g[row+k];
          float carry=0;
          for(int j=0;j<n;j++)
@@ -2381,9 +2388,9 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
          float sum=0;
          float carry=0;
          for(int j=0;j<n;j++)
-            AEAccumulate(weights[j]*x[(side*AE_K+j+(skip>=0&&j>=skip))*AE_EVAL+t],&sum,&carry);
+            AEAccumulate(weights[j]*x[RCtoFlat(j+(skip>=0&&j>=skip),t,AE_K,AE_EVAL,side)],&sum,&carry);
          a[row]=sum;
-         b[row]=x[2*AE_K*AE_EVAL+t];
+         b[row]=x[RCtoFlat(0,t,AE_K,AE_EVAL,2)];
         }
       BarrierLoc
       float ic=AECorrelation(a,b,0,tree);
@@ -2460,17 +2467,17 @@ inline void AEShift(__global const float *history,__global const float *time,
      }
    for(int c=0;c<AE_CHANNELS;c++)
      {
-      int slot=c*AE_EVAL+i;
+      int slot=RCtoFlat(c,i,AE_CHANNELS,AE_EVAL,0);
       int span=AE_CHANNELS*AE_EVAL;
       float raw=history[3*span+slot]+delta;
       if(c==5||c==6)
         {
          int left=c==5?3:1;
          int right=c==5?0:2;
-         raw=(history[3*span+left*AE_EVAL+i]+delta)-(history[3*span+right*AE_EVAL+i]+delta);
+         raw=(history[RCtoFlat(left,i,AE_CHANNELS,AE_EVAL,3)]+delta)-(history[RCtoFlat(right,i,AE_CHANNELS,AE_EVAL,3)]+delta);
         }
       float value=c==4?history[slot]:(raw>0||c>=5)?(raw-history[span+slot])/sqrt(history[2*span+slot]):NAN;
-      scenarios[(rep*AE_CHANNELS+c)*AE_EVAL+i]=value;
+      scenarios[RCtoFlat(c,i,AE_CHANNELS,AE_EVAL,rep)]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -2481,19 +2488,21 @@ __kernel void AEStability(__global float *noise,__global const float *cfg,
                           __global const float *meta,__global float *score,int k0,int k1,
                           __global const float *history,__global const float *time,ulong key,float sigma)
   {
-   int rep=get_group_id(0);
+   int rep=RCtoFlat(get_group_id(2),get_group_id(1),2,8,0);
    int lane=get_local_id(0);
    int held=AEHeld(meta,k1);
    if(held<0||score[1]<=max(score[0],score[2])||meta[AE_K+held]<0)
       return;
 //--- Each group owns one replicate. Publish it once per admitted anchor.
-   int cached=score[30+rep]!=0;
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   __local int cached;
+   if(!lane)
+      cached=score[30+rep]!=0;
+   BarrierLoc
    if(!cached)
      {
       for(int i=lane;i<AE_EVAL;i+=64)
          AEShift(history,time,noise,key,sigma,i,rep);
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       if(!lane)
          score[30+rep]=1;
      }
@@ -2509,9 +2518,9 @@ __kernel void AEStability(__global float *noise,__global const float *cfg,
    __local float b[AE_BLOCK];
    __local float tree[64];
    __local int syntax;
-   __global const float *market=noise+rep*AE_EVAL*AE_CHANNELS;
+   __global const float *market=noise+RCtoFlat(0,0,AE_CHANNELS,AE_EVAL,rep);
    AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,stack+AE_EVAL*t,raw,status,1,&syntax);
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    int bad=0;
    for(int i=lane;i<AE_CHANNELS*AE_EVAL;i+=64)
       bad+=!isfinite(market[i]);
@@ -2569,12 +2578,14 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
    __local float tree[64];
    __local int pivot;
    __local int basis[AE_K];
-   __global const float *z=x+AE_K*AE_EVAL+AE_FIRST;
+   __local float column[AE_FIT];
+   __local float projection[AE_K*64];
+   __global const float *z=x+RCtoFlat(0,AE_FIRST,AE_K,AE_EVAL,1);
    if(pos>0&&(mode==5||mode==7))
      {
       for(int i=lane;i<k1*AE_FIT;i+=64)
-         qr[i]=z[(i/AE_FIT)*AE_EVAL+i%AE_FIT]/sqrt((float)AE_FIT);
-      barrier(CLK_GLOBAL_MEM_FENCE);
+         qr[i]=z[RCtoFlat(i/AE_FIT,i%AE_FIT,AE_K,AE_EVAL,0)]/sqrt((float)AE_FIT);
+      BarrierGlob
       int rank=0;
       for(int p=0;p<k1-1;p++)
         {
@@ -2583,7 +2594,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
             int used=i==held;
             for(int j=0;j<rank;j++)
                used|=basis[j]==i;
-            norms[i]=used?0:AEDot(qr+i*AE_FIT,qr+i*AE_FIT);
+            norms[i]=used?0:AEDot(qr+RCtoFlat(i,0,AE_K,AE_FIT,0),qr+RCtoFlat(i,0,AE_K,AE_FIT,0));
            }
          BarrierLoc
          if(!lane)
@@ -2602,36 +2613,40 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(pivot<0)
             break;
          int col=pivot;
-         __global float *q=qr+col*AE_FIT;
+         for(int i=lane;i<AE_FIT;i+=64)
+            column[i]=qr[RCtoFlat(col,i,AE_K,AE_FIT,0)];
          // Reorthogonalize against the entire basis before normalizing a small pivot.
          for(int j=0;j<rank;j++)
            {
-            __global float *previous=qr+basis[j]*AE_FIT;
+            __global float *previous=qr+RCtoFlat(basis[j],0,AE_K,AE_FIT,0);
             float value=0;
             for(int i=lane;i<AE_FIT;i+=64)
-               value+=q[i]*previous[i];
+               value+=column[i]*previous[i];
             float proj=LocalSumRaw(value,0,tree);
             for(int i=lane;i<AE_FIT;i+=64)
-               q[i]-=proj*previous[i];
-            barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
+               column[i]-=proj*previous[i];
+            BarrierLoc
            }
          float length2=0;
          for(int i=lane;i<AE_FIT;i+=64)
-            length2+=q[i]*q[i];
+            length2+=column[i]*column[i];
          float length=sqrt(LocalSumRaw(length2,0,tree));
          if(length<=1e-5f)
            {
             for(int i=lane;i<AE_FIT;i+=64)
-               q[i]=0;
-            barrier(CLK_GLOBAL_MEM_FENCE);
+               qr[RCtoFlat(col,i,AE_K,AE_FIT,0)]=0;
+            BarrierAll
             continue;
            }
          if(!lane)
             basis[rank]=col;
          rank++;
          for(int i=lane;i<AE_FIT;i+=64)
-            q[i]/=length;
-         barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
+           {
+            column[i]/=length;
+            qr[RCtoFlat(col,i,AE_K,AE_FIT,0)]=column[i];
+           }
+         BarrierLoc
          for(int j=lane;j<k1;j+=64)
            {
             int used=0;
@@ -2639,17 +2654,20 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
                used|=basis[r]==j;
             if(used)
                continue;
-            __global float *v=qr+j*AE_FIT;
-            float dot=AEDot(v,q);
+            __global float *v=qr+RCtoFlat(j,0,AE_K,AE_FIT,0);
+            float dot=0;
+            float carry=0;
             for(int i=0;i<AE_FIT;i++)
-               v[i]-=dot*q[i];
+               AEAccumulate(v[i]*column[i],&dot,&carry);
+            for(int i=0;i<AE_FIT;i++)
+               v[i]-=dot*column[i];
            }
-         barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
+         BarrierAll
         }
       float error=0;
       for(int i=lane;i<rank*rank;i+=64)
         {
-         float dot=AEDot(qr+basis[i/rank]*AE_FIT,qr+basis[i%rank]*AE_FIT);
+         float dot=AEDot(qr+RCtoFlat(basis[i/rank],0,AE_K,AE_FIT,0),qr+RCtoFlat(basis[i%rank],0,AE_K,AE_FIT,0));
          error+=fabs(dot-(i/rank==i%rank))>1e-4f;
         }
       float residual=0;
@@ -2659,41 +2677,46 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(j==held||meta[AE_K+j]<=0)
             continue;
          count++;
-         __global float *v=qr+(AE_K+j)*AE_FIT;
-         for(int i=0;i<AE_FIT;i++)
-            v[i]=z[j*AE_EVAL+i]/sqrt((float)AE_FIT);
+         // Each lane owns its projections and streams the residual in registers.
          for(int r=0;r<rank;r++)
+            projection[RCtoFlat(r,lane,AE_K,64,0)]=AEDot(z+RCtoFlat(j,0,AE_K,AE_EVAL,0),qr+RCtoFlat(basis[r],0,AE_K,AE_FIT,0))/sqrt((float)AE_FIT);
+         float value=0;
+         float carry=0;
+         for(int i=0;i<AE_FIT;i++)
            {
-            __global float *q=qr+basis[r]*AE_FIT;
-            float dot=AEDot(z+j*AE_EVAL,q)/sqrt((float)AE_FIT);
-            for(int i=0;i<AE_FIT;i++)
-               v[i]-=dot*q[i];
+            float v=z[RCtoFlat(j,i,AE_K,AE_EVAL,0)]/sqrt((float)AE_FIT);
+            for(int r=0;r<rank;r++)
+               v-=projection[RCtoFlat(r,lane,AE_K,64,0)]*qr[RCtoFlat(basis[r],i,AE_K,AE_FIT,0)];
+            AEAccumulate(v*v,&value,&carry);
            }
-         residual+=AEDot(v,v);
+         residual+=value;
         }
       float bad=LocalSumRaw(error,0,tree);
       BarrierLoc
       float rr=LocalSumRaw(residual,0,tree);
       BarrierLoc
       float size=LocalSumRaw(count,0,tree);
-      __global float *factor=qr+held*AE_FIT;
+      __local float *factor=column;
       for(int j=lane;j<AE_FIT;j+=64)
-         factor[j]=z[held*AE_EVAL+j]/sqrt((float)AE_FIT);
-      barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
+         factor[j]=z[RCtoFlat(held,j,AE_K,AE_EVAL,0)]/sqrt((float)AE_FIT);
+      BarrierLoc
       for(int j=0;j<rank;j++)
         {
-         __global float *q=qr+basis[j]*AE_FIT;
+         __global float *q=qr+RCtoFlat(basis[j],0,AE_K,AE_FIT,0);
          float value=0;
          for(int i=lane;i<AE_FIT;i+=64)
-            value+=z[held*AE_EVAL+i]*q[i]/sqrt((float)AE_FIT);
+            value+=z[RCtoFlat(held,i,AE_K,AE_EVAL,0)]*q[i]/sqrt((float)AE_FIT);
          float proj=LocalSumRaw(value,0,tree);
          for(int i=lane;i<AE_FIT;i+=64)
             factor[i]-=proj*q[i];
          if(j+1<rank)
             BarrierLoc
         }
-      barrier(CLK_GLOBAL_MEM_FENCE|CLK_LOCAL_MEM_FENCE);
-      u=AEDot(factor,factor);
+      BarrierLoc
+      u=0;
+      float carry=0;
+      for(int i=0;i<AE_FIT;i++)
+         AEAccumulate(factor[i]*factor[i],&u,&carry);
       if(!lane)
         {
          score[23]=bad;
@@ -2734,7 +2757,7 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
   {
    __local float tree[64];
    int lane=get_local_id(0);
-   int group=get_group_id(0);
+   int group=get_group_id(1);
    if(group==0&&lane<16)
       result[30+lane]=0;
    int begin=group?AE_SCORE+AE_BLOCK*(group-1):AE_FIRST;
@@ -2744,7 +2767,7 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    int bad=0;
    for(int i=lane;i<n;i+=64)
      {
-      int pos=3*AE_EVAL+begin+i;
+      int pos=RCtoFlat(3,begin+i,AE_CHANNELS,AE_EVAL,0);
       float y=market[pos+1]-market[pos];
       peak=max(peak,fabs(y));
       sum+=y;
@@ -2759,7 +2782,7 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
    sum=0;
    for(int i=lane;i<n;i+=64)
      {
-      int pos=3*AE_EVAL+begin+i;
+      int pos=RCtoFlat(3,begin+i,AE_CHANNELS,AE_EVAL,0);
       float d=(market[pos+1]-market[pos])-mean;
       sum+=d*d;
      }

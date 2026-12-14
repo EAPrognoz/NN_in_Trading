@@ -21901,14 +21901,15 @@ bool CNeuronAlphaEvalNormOCL::Normalize(CBufferFloat *source,CBufferFloat *outpu
    setArgument(kernel,13,masked)
    kernelExecute(kernel,offset,work)
    kernel=def_k_AEWindowRead;
-   work[0]=AE_CHANNELS*width;
+   uint origin[]={0,0,0};
+   uint window[]={(uint)width,(uint)AE_CHANNELS,1};
    setBuffer(kernel,0,m_history.GetIndex())
    setBuffer(kernel,1,output.GetIndex())
    setArgument(kernel,2,(int)width)
    int read_head=staging?m_head:(m_head+AE_CAPACITY-m_lag)%AE_CAPACITY;
    setArgument(kernel,3,read_head)
    setArgument(kernel,4,(int)AE_CAPACITY)
-   kernelExecute(kernel,offset,work)
+   kernelExecute(kernel,origin,window)
    AEHistory=GetPointer(m_history);
    AEHead=m_head;
    int observed=width-m_train;

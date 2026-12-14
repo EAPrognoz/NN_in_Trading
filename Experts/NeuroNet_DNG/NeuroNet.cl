@@ -47,6 +47,8 @@
 #define SRM_PARAMETER_EPS     1.0e-6f
 //---
 #define BarrierLoc      barrier(CLK_LOCAL_MEM_FENCE);
+#define BarrierGlob     barrier(CLK_GLOBAL_MEM_FENCE);
+#define BarrierAll      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
 //+------------------------------------------------------------------+
 //| IsNaNOrInf - Sanitizes the input, replacing NaN or infinite...   |
 //+------------------------------------------------------------------+
@@ -2010,7 +2012,10 @@ __kernel void AEWindowRead(__global float *history,__global float *output,
                            int width,int head,int capacity)
   {
    int i=get_global_id(0);
-   output[i]=history[(i/width)*capacity+(head+i%width)%capacity];
+   int channel=get_global_id(1);
+   int plane=get_global_id(2);
+   int channels=get_global_size(1);
+   output[RCtoFlat(channel,i,channels,width,plane)]=history[RCtoFlat(channel,(head+i)%capacity,channels,capacity,plane)];
   }
 //+------------------------------------------------------------------+
 //| BatchFeedForward - Implement BatchFeedForward                    |
@@ -25204,9 +25209,7 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
       flags[index]=(float)frame_status;
       return;
      }
-   const uint mode=0;
-   int        status=tokens==0||input_width==0||mode>3?
-                DPCC_STATUS_INVALID:0;
+   int status=tokens==0||input_width==0?DPCC_STATUS_INVALID:0;
 
    if(!isfinite(learning_rate)||learning_rate<=0.0f)
       status=DPCC_STATUS_NUMERIC;
@@ -25214,80 +25217,31 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
    const size_t i=index%stride;
    float        sum=0.0f;
 
-   if(mode==0||mode==1)
-     {
-      for(uint t=0;t<tokens&&status==0;t++)
-         if(!DPCCOperatorProductSum(gradient[(size_t)t*output_width+o],
-                                    i==input_width?1.0f:input[(size_t)t*input_width+i],&sum))
-            status=DPCC_STATUS_NUMERIC;
-
-      if(mode==0)
-        {
-         const float old_w=weights[index];
-         const float old_m=momentum1[index];
-         const float old_v=momentum2[index];
-
-         if(!isfinite(old_w)||!isfinite(old_m)||!isfinite(old_v)||old_v<0.0f)
-            status=DPCC_STATUS_NUMERIC;
-
-         if(status==0)
-           {
-            const float g=clamp(sum,-MAX_GRAD,MAX_GRAD);
-            const float mt=beta1*old_m+(1.0f-beta1)*g;
-            const float vt=beta2*old_v+(1.0f-beta2)*(g*g);
-            const float numerator=learning_rate*mt;
-            const float denominator=sqrt(vt);
-            const float delta=vt==0.0f?0.0f:numerator/denominator;
-            const float next_w=old_w+delta;
-
-            if(!isfinite(mt)||!isfinite(vt)||vt<0.0f||!isfinite(numerator)||
-               !isfinite(denominator)||!isfinite(delta)||!isfinite(next_w))
-               status=DPCC_STATUS_NUMERIC;
-           }
-        }
-      else if(status==0)
-        {
-         const float old_sum=momentum1[index];
-         const float next_sum=old_sum+sum;
-
-         if(!isfinite(old_sum)||!isfinite(next_sum))
-            status=DPCC_STATUS_NUMERIC;
-         else
-            ((__global float*)momentum1)[index]=next_sum;
-        }
-     }
-   else
-     {
-      sum=gradient[index];
-      const float old_w=weights[index];
-      const float old_m=momentum1[index];
-      const float old_v=momentum2[index];
-
-      if(tokens!=1||!isfinite(sum)||!isfinite(old_w)||!isfinite(old_m)||
-         !isfinite(old_v)||old_v<0.0f)
+   for(uint t=0;t<tokens&&status==0;t++)
+      if(!DPCCOperatorProductSum(gradient[(size_t)t*output_width+o],
+                                 i==input_width?1.0f:input[(size_t)t*input_width+i],&sum))
          status=DPCC_STATUS_NUMERIC;
 
-      if(status==0)
-        {
-         const float g=clamp(sum,-MAX_GRAD,MAX_GRAD);
-         const float g2=g*g;
-         const float mt=beta1*old_m+(1.0f-beta1)*g;
-         const float vt=beta2*old_v+(1.0f-beta2)*g2;
-         const float numerator=learning_rate*mt;
-         const float denominator=sqrt(vt);
-         const float delta=vt==0.0f?0.0f:numerator/denominator;
-         const float next_w=old_w+delta;
+   const float old_w=weights[index];
+   const float old_m=momentum1[index];
+   const float old_v=momentum2[index];
 
-         if(!isfinite(g2)||!isfinite(mt)||!isfinite(vt)||vt<0.0f||
-            !isfinite(numerator)||!isfinite(denominator)||!isfinite(delta)||!isfinite(next_w))
-            status=DPCC_STATUS_NUMERIC;
-         else if(mode==3)
-           {
-            ((__global float*)weights)[index]=next_w;
-            ((__global float*)momentum1)[index]=mt;
-            ((__global float*)momentum2)[index]=vt;
-           }
-        }
+   if(!isfinite(old_w)||!isfinite(old_m)||!isfinite(old_v)||old_v<0.0f)
+      status=DPCC_STATUS_NUMERIC;
+
+   if(status==0)
+     {
+      const float g=clamp(sum,-MAX_GRAD,MAX_GRAD);
+      const float mt=beta1*old_m+(1.0f-beta1)*g;
+      const float vt=beta2*old_v+(1.0f-beta2)*(g*g);
+      const float numerator=learning_rate*mt;
+      const float denominator=sqrt(vt);
+      const float delta=vt==0.0f?0.0f:numerator/denominator;
+      const float next_w=old_w+delta;
+
+      if(!isfinite(mt)||!isfinite(vt)||vt<0.0f||!isfinite(numerator)||
+         !isfinite(denominator)||!isfinite(delta)||!isfinite(next_w))
+         status=DPCC_STATUS_NUMERIC;
      }
    flags[index]=(float)status;
   }
