@@ -231,9 +231,14 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
       ReturnFalse
      }
 
-   if(!QCMReadStatus(-1))
+   const bool success=QCMReadStatus(-1);
+   bool trace_skip=false;
+#ifdef NN_ALPHAEVAL
+   trace_skip=AlphaEvalTrace&&success&&(mode==0||mode==2)&&m_cControl.At(AG_POOL_STATUS)==AG_SKIP;
+#endif
+   if(!success||trace_skip)
      {
-      if((mode==0||mode==2)&&(m_iQCMStatus==AG_TECHNICAL||m_iQCMStatus==AQCM_NUMERIC_ERROR))
+      if(trace_skip||((mode==0||mode==2)&&(m_iQCMStatus==AG_TECHNICAL||m_iQCMStatus==AQCM_NUMERIC_ERROR)))
         {
          float diagnostic[4];
          if(OpenCL.BufferRead(m_cWork.GetIndex(),diagnostic,0,0,4))
@@ -266,10 +271,10 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
                   factor="readback_failed";
               }
             const string stage_name=stage==1?"target_return":stage==2?"prepared_factor":stage==3?"ridge":"unknown";
-            PrintFormat("AlphaQCM refresh failure stage=%s bar_index=%d factor_id=%s column=%d raw_status=%d window=%d tokens=%s",
-                        stage_name,bar,factor,column,raw_status,m_iWindow,tokens);
+            PrintFormat("AlphaQCM refresh %s stage=%s bar_index=%d factor_id=%s column=%d raw_status=%d window=%d tokens=%s",
+                        trace_skip?"AG_SKIP":"failure",stage_name,bar,factor,column,raw_status,m_iWindow,tokens);
 
-            if(bar>=0)
+            if(!success&&bar>=0)
               {
                float snapshot[];
                const int count=AE_CHANNELS*m_iWindow;
@@ -290,7 +295,10 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
            }
         }
 
-      ReturnFalse
+      if(!success)
+        {
+         ReturnFalse
+        }
      }
    if(!m_cQCMFit.BufferRead())
      {

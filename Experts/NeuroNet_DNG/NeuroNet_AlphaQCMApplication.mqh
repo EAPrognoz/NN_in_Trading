@@ -2588,11 +2588,18 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      }
    decisions++;
 #ifdef ALPHAGEN_DECISION_TRACE
-   if(ArraySize(action)==AG_OUTPUT_SIZE)
+   const bool trace_action=true;
+#else
+#ifdef NN_ALPHAEVAL
+   const bool trace_action=AlphaEvalTrace;
+#else
+   const bool trace_action=false;
+#endif
+#endif
+   if(trace_action&&ArraySize(action)==AG_OUTPUT_SIZE)
       PrintFormat("AlphaQCM action [%.9f %.9f %.9f %.9f %.9f %.9f] volume=%.8f invalid=%d sl=%.8f tp=%.8f",
                   action[0],action[1],action[2],action[3],action[4],action[5],
                   target.volume,(int)target.invalid,target.sl,target.tp);
-#endif
    if(training)
      {
       start_equity=last_equity=money.equity;

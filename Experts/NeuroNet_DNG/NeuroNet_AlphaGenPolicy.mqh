@@ -820,6 +820,27 @@ bool CNeuronAlphaGenTradingPolicyOCL::Heads(CBufferFloat*account,const int mode)
       ReturnFalse
      }
 
+#ifdef NN_ALPHAEVAL
+   if(AlphaEvalTrace&&mode!=2)
+     {
+      float head[AG_ACTIONS*2+1];
+      float signal[1];
+      float state[1];
+      float hidden[];
+      if(ArrayResize(hidden,MLP())==MLP()&&
+         OpenCL.BufferRead(m_cHead.getOutput().GetIndex(),head,0,0,ArraySize(head))&&
+         OpenCL.BufferRead(m_cSignal.GetIndex(),signal,(m_iLength-1)*sizeof(float),0,1)&&
+         OpenCL.BufferRead(m_cInput.getOutput().GetIndex(),state,0,0,1)&&
+         OpenCL.BufferRead(m_cHidden2.getOutput().GetIndex(),hidden,0,0,MLP()))
+        {
+         int active=0;
+         for(int i=0;i<MLP();i++)
+            active+=(int)(hidden[i]>0);
+         PrintFormat("AlphaEval policy mode=%d signal=%.8g state=%.8g dense=%d buy=%.8g sell=%.8g xi_buy=%.8g xi_sell=%.8g",
+                     mode,signal[0],state[0],active,head[0],head[3],head[AG_ACTIONS],head[AG_ACTIONS+3]);
+        }
+     }
+#endif
    return(Distribution(GetPointer(m_cHead),GetPointer(m_cNoise),false,mode));
   }
 //+------------------------------------------------------------------+

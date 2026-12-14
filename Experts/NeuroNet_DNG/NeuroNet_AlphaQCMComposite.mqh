@@ -697,6 +697,11 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
       return(Broken(m_cPool.QCMStatus()));
    int stride=1+(int)m_fConfig[AG_CFG_MAX_TOKENS]*(4+AG_VOCABULARY);
    float size[1];
+#ifdef NN_ALPHAEVAL
+   int skipped=0;
+   int invalid=0;
+   int changed=0;
+#endif
    for(int row=0;row<count;row++)
      {
       ulong before=m_preparedRevision;
@@ -709,6 +714,14 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
       int outcome=(int)m_cPool.Control().At(AG_POOL_STATUS);
       if(outcome==AG_TECHNICAL)
          return(Broken(AG_TECHNICAL));
+#ifdef NN_ALPHAEVAL
+      if(AlphaEvalTrace)
+        {
+         skipped+=(int)(outcome==AG_SKIP);
+         invalid+=(int)(outcome==AG_INVALID);
+         changed+=(int)m_cPool.QCMChanged();
+        }
+#endif
       if(m_cPool.QCMChanged())
         {
          m_preparedRevision++;
@@ -734,6 +747,10 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
       m_searchAttempts++;
 #endif
      }
+#ifdef NN_ALPHAEVAL
+   if(AlphaEvalTrace)
+      PrintFormat("AlphaEval search boundary=%I64u count=%d AG_SKIP=%d AG_INVALID=%d changed=%d",boundary,count,skipped,invalid,changed);
+#endif
 
    if(!m_boundedLearner&&!Learn())
      {
@@ -965,6 +982,8 @@ bool CNeuronAlphaEvalQCMOCL::Search(CBufferFloat *market,const ulong boundary,co
         }
       if(!ready)
         {
+         if(AlphaEvalTrace)
+            PrintFormat("AlphaEval NOT_READY boundary=%I64u available=%d",boundary,AEAvailable);
          m_iStatus=AG_OK;
          return(true);
         }

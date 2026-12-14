@@ -6,6 +6,7 @@
 #define ALPHAEVAL_TRAJECTORY_MQH
 #property tester_indicator "Examples\\ATR.ex5"
 #define NN_ALPHAEVAL
+input bool AlphaEvalTrace=false; // Log search gates and policy outputs
 #define NN_ALPHAQCM
 #define AQCM_ADVISOR
 #include "../NeuroNet_DNG/NeuroNet.mqh"
