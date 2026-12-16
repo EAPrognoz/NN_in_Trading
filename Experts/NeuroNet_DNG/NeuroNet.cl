@@ -662,6 +662,8 @@ __kernel void GradientL2(__global float *data,uint count,__global const float *s
    if(!get_local_id(0))
       vstore2(limits,0,data);
   }
+//--- Clamp only the divisor. Keep the accumulated second moment intact.
+#define AdamDenominator(v) sqrt(fmax((v),FLT_MIN))
 //--- Pass one publishes one contribution per work item. Pass two
 //--- scales the derivative before modifying either optimizer moment.
 #define ScaleL2(g) if(norm_data[0]>norm_data[1]) { (g)=((g)/norm_data[0])*norm_data[1]; }
@@ -742,7 +744,7 @@ __kernel void UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weights ma
    float mt=IsNaNOrInf(b1*m+(1-b1)*g,0);
    float vt=IsNaNOrInf(b2*v+(1-b2)*(g*g),0);
    float delta=
-      IsNaNOrInf(l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight)),0);
+      IsNaNOrInf(l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight)),0);
 
    if(fabs(delta)>0)
       matrix_w[wi]=IsNaNOrInf(matrix_w[wi]+delta,0);
@@ -1159,7 +1161,7 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
    ClipL2(grad,grad)
    float mt=IsNaNOrInf(b1*matrix_m[i]+(1-b1)*grad,0);
    float vt=IsNaNOrInf(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0f);
-   float weight=IsNaNOrInf(matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0),0);
+   float weight=IsNaNOrInf(matrix_w[i]+IsNaNOrInf(l*mt/AdamDenominator(vt),0),0);
    matrix_w[i]=weight;
    matrix_m[i]=mt;
    matrix_v[i]=vt;
@@ -2242,7 +2244,7 @@ __kernel void UpdateBatchOptionsAdam(__global float*options, ///<[in,out] Option
                (1-b2)*(grad2*grad2);
    vt.s0=IsNaNOrInf(vt.s0,1);
    vt.s1=IsNaNOrInf(vt.s1,1);
-   float2 delta=l*mt/sqrt(vt);
+   float2 delta=l*mt/AdamDenominator(vt);
    delta.s0=IsNaNOrInf(delta.s0,0);
    delta.s1=IsNaNOrInf(delta.s1,0);
    float2 weight=delta-
@@ -2632,7 +2634,7 @@ __kernel void LSTM_UpdateWeightsAdam(__global float*weights, ///<[in,out] Weight
    float      mt=b1*IsNaNOrInf(matrix_m[wi],0)+(1-b1)*g;
    float      vt=b2*IsNaNOrInf(matrix_v[wi],1)+(1-b2)*(g*g);
    float      weight=IsNaNOrInf(weights[wi],0);
-   float      delta=l*(mt/(sqrt(vt)+1.0e-37f)-
+   float      delta=l*(mt/AdamDenominator(vt)-
                       (l1*sign(weight)+l2*weight/total));
    weights[wi]=IsNaNOrInf(weight+delta,0);
    matrix_m[wi]=mt;
@@ -3759,7 +3761,7 @@ __kernel void UpdateWeightsAdamMultiModels(
    float4 mt=b1*m+(1-b1)*g;
    float4 vt=b2*v+(1-b2)*(g*g);
    float4 delta=
-      l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
+      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
 
    switch(min(inputs-j*4,3))
      {
@@ -4024,7 +4026,7 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
    float mt=b1*matrix_m[wi]+(1-b1)*g;
    float vt=b2*matrix_v[wi]+(1-b2)*(g*g);
    float delta=
-      l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
+      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       matrix_w[wi]=matrix_w[wi]+delta;
@@ -4063,7 +4065,7 @@ __kernel void SoftUpdateAdam(__global float*target,__global const float*source,
    float g=source[i]-weight;
    m=b1*m+(1-b1)*g;
    v=b2*v+(1-b2)*(g*g);
-   float delta=(1-tau)*m/(v!=0.0f?sqrt(v):1.0f);
+   float delta=(1-tau)*m/AdamDenominator(v);
 
    if(fabs(delta)>0)
       target[i]=weight+delta;
@@ -4398,7 +4400,7 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
    float mt=b1*matrix_m[i]+(1-b1)*g;
    float vt=b2*matrix_v[i]+(1-b2)*(g*g);
    float delta=
-      l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
+      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       weights[i]=weights[i]+delta;
@@ -5023,7 +5025,7 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
    ClipL2(g,g)
    m=b1*m+(1-b1)*g;
    v=b2*v+(1-b2)*(g*g);
-   float delta=m/(v!=0.0f?sqrt(v):1.0f);
+   float delta=m/AdamDenominator(v);
    target[i]=weight+delta;
    matrix_m[i]=m;
    matrix_v[i]=v;
@@ -5545,7 +5547,7 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
    float mt=b1*matrix_m[weight_shift]+(1-b1)*g;
    float vt=b2*matrix_v[weight_shift]+(1-b2)*(g*g);
    float delta=
-      l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
+      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       matrix_w[weight_shift]=
@@ -6133,7 +6135,7 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
    ClipL2(grad,grad)
    float mt=b1*weights_m[shift_weights]+(1-b1)*grad;
    float vt=b2*weights_v[shift_weights]+(1-b2)*(grad*grad);
-   float delta=l*(mt/(sqrt(vt)+1.0e-37f)-(l1*sign(weight)+l2*weight));
+   float delta=l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       weights[shift_weights]=weight+delta;
@@ -6725,7 +6727,11 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
    ClipL2(grad,length(grad))
    float2 mt=IsNaNOrInf2(b1*matrix_m[i+total_w*var]+(1-b1)*grad,(float2)0);
    float2 vt=IsNaNOrInf2(b2*matrix_v[i+total_w*var]+(1-b2)*ComplexMul(grad,grad),(float2)(1.0e-6f,0));
-   float2 weight=matrix_w[i+total_w*var]+IsNaNOrInf2(l*ComplexDiv(mt,ComplexSqrt(vt)),(float2)0);
+//--- Bound the modulus of the complex moment without changing its phase.
+   float phase=0.5f*atan2(vt.y,vt.x);
+   float2 rotation=(float2)(cos(phase),-sin(phase));
+   float2 correction=ComplexMul(mt,rotation)/AdamDenominator(hypot(vt.x,vt.y));
+   float2 weight=matrix_w[i+total_w*var]+IsNaNOrInf2(l*correction,(float2)0);
    matrix_w[i+total_w*var]=weight;
    matrix_m[i+total_w*var]=mt;
    matrix_v[i+total_w*var]=vt;
@@ -7746,7 +7752,7 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
       m=0;
 
 //---
-   float delta=l*(m/(sqrt(temp[0])+1.0e-37f)-(l1*sign(weight)+l2*weight));
+   float delta=l*(m/AdamDenominator(temp[0])-(l1*sign(weight)+l2*weight));
 
    if(isnan(delta)||isinf(delta))
       delta=0;
@@ -7867,7 +7873,7 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
 
    if(isnan(mt)||isinf(mt))
       mt=0;
-   float weight=matrix_w[shift_w]+l*mt/sqrt(temp[0]);
+   float weight=matrix_w[shift_w]+l*mt/AdamDenominator(temp[0]);
 
    if(!(isnan(weight)||isinf(weight)))
       matrix_w[shift_w]=weight;
@@ -10461,7 +10467,7 @@ __kernel void UpdateWeightsMHConvAdam(__global float*matrix_w, ///<[in,out] Weig
    ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
-   float weight=matrix_w[i]+l*mt/sqrt(vt);
+   float weight=matrix_w[i]+l*mt/AdamDenominator(vt);
    matrix_w[i]=weight;
    matrix_m[i]=mt;
    matrix_v[i]=vt;
@@ -11556,7 +11562,7 @@ __kernel void UpdateWeightsMultWinConvAdam(__global float*matrix_w,
       ClipL2(grad,grad)
       float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
       float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
-      float weight=matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0);
+      float weight=matrix_w[i]+IsNaNOrInf(l*mt/AdamDenominator(vt),0);
       matrix_w[i]=weight;
       matrix_m[i]=mt;
       matrix_v[i]=vt;
@@ -12347,7 +12353,7 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
       ClipL2(grad,grad)
       float mt=IsNaNOrInf(clamp(b1*matrix_m[i]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
       float vt=IsNaNOrInf(clamp(b2*matrix_v[i]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
-      float weight=matrix_w[i]+IsNaNOrInf(l*mt/sqrt(vt),0);
+      float weight=matrix_w[i]+IsNaNOrInf(l*mt/AdamDenominator(vt),0);
       matrix_w[i]=weight;
       matrix_m[i]=mt;
       matrix_v[i]=vt;
@@ -12546,7 +12552,7 @@ __kernel void UpdateWeightsMaskMultWinConvAdam(__global float*matrix_w,
    ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[shift_weight]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[shift_weight]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
-   float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/sqrt(vt),0);
+   float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/AdamDenominator(vt),0);
    matrix_w[shift_weight]=weight;
    matrix_m[shift_weight]=mt;
    matrix_v[shift_weight]=vt;
@@ -12782,7 +12788,7 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
    ClipL2(grad,grad)
    float mt=IsNaNOrInf(clamp(b1*matrix_m[shift_weight]+(1-b1)*grad,-1.0e5f,1.0e5f),0);
    float vt=IsNaNOrInf(clamp(b2*matrix_v[shift_weight]+(1-b2)*(grad*grad),1.0e-6f,1.0e6f),1.0e-6f);
-   float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/sqrt(vt),0);
+   float weight=matrix_w[shift_weight]+IsNaNOrInf(l*mt/AdamDenominator(vt),0);
    matrix_w[shift_weight]=weight;
    matrix_m[shift_weight]=mt;
    matrix_v[shift_weight]=vt;
@@ -25251,8 +25257,8 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
             const float mt=beta1*old_m+(1.0f-beta1)*g;
             const float vt=beta2*old_v+(1.0f-beta2)*g2;
             const float numerator=learning_rate*mt;
-            const float denominator=sqrt(vt);
-            const float delta=vt==0.0f?0.0f:numerator/denominator;
+            const float denominator=AdamDenominator(vt);
+            const float delta=numerator/denominator;
             const float next_w=old_w+delta;
 
             if(!isfinite(g2)||!isfinite(mt)||!isfinite(vt)||vt<0.0f||
@@ -25301,8 +25307,8 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
       const float mt=beta1*old_m+(1.0f-beta1)*g;
       const float vt=beta2*old_v+(1.0f-beta2)*(g*g);
       const float numerator=learning_rate*mt;
-      const float denominator=sqrt(vt);
-      const float delta=vt==0.0f?0.0f:numerator/denominator;
+      const float denominator=AdamDenominator(vt);
+      const float delta=numerator/denominator;
       const float next_w=old_w+delta;
 
       if(!isfinite(mt)||!isfinite(vt)||vt<0.0f||!isfinite(numerator)||

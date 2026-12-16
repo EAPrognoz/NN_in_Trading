@@ -271,7 +271,7 @@ __kernel void AQCParameterCheck(__global const float *w,__global const float *g,
      {
       float grad=limits.x>limits.y?(g[k]/limits.x)*limits.y:g[k];
       float mt=beta1*m[k]+(1-beta1)*grad,vt=beta2*v[k]+(1-beta2)*(grad*grad);
-      float delta=learning*(mt/(sqrt(vt)+1.e-37f)-(l1*sign(w[k])+l2*w[k]/D));
+      float delta=learning*(mt/AdamDenominator(vt)-(l1*sign(w[k])+l2*w[k]/D));
       bad|=!isfinite(w[k])||!isfinite(g[k])||!isfinite(m[k])||!isfinite(v[k])||v[k]<0||
            !isfinite(mt)||!isfinite(vt)||vt<0||!isfinite(delta)||!isfinite(w[k]+delta);
      }

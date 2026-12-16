@@ -668,7 +668,7 @@ bool CNeuronLSTM::updateInputWeights(CLayer*gate,CArrayFloat*input_data)
            {
             con.mt=b1*con.mt+(1-b1)*g;
             con.vt=(float)(b2*con.vt+(1-b2)*pow(g,2)+0.00000001);
-            con.weight+=con.deltaWeight=(float)(lt*con.mt/sqrt(con.vt));
+            con.weight+=con.deltaWeight=(float)(lt*con.mt/MathSqrt(MathMax(con.vt,FLT_MIN)));
             t++;
            }
         }
