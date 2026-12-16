@@ -683,9 +683,9 @@ __kernel void AGRidge(__global const float*z,__global const float*target,
    metrics[2]=variance>cfg[AG_CFG_EPS_VAR]?1.0f:0.0f;
   }
 //+------------------------------------------------------------------+
-//| AGGAE - Duration-aware GAE, with immutable value targets across  |
+//| AGGAE - Compute advantages and fixed value targets               |
 //+------------------------------------------------------------------+
-__kernel void AGGAE(__global float*rollout,const int count,
+__kernel void AGGAE(__global float *rollout,const int count,
                     __global const float *cfg,const int token_policy)
   {
    if(get_global_id(0)!=0||count<1)
@@ -702,9 +702,14 @@ __kernel void AGGAE(__global float*rollout,const int count,
            }
          return;
         }
+
+//--- Compute duration-aware returns in reverse order.
    float gamma=cfg[token_policy?AG_CFG_TOKEN_GAMMA:AG_CFG_TRADE_GAMMA];
    float carry=0.0f;
    float mean=0.0f;
+#ifdef AE_NORMALIZED
+   float mean_square=0.0f;
+#endif
 
    for(int i=count-1;i>=0;i--)
      {
@@ -715,14 +720,42 @@ __kernel void AGGAE(__global float*rollout,const int count,
          carry=0.0f;
          continue;
         }
+
       float discount=pow(gamma,r[AG_GAE_DELTA]);
       float delta=r[AG_GAE_REWARD]+discount*r[AG_GAE_BOOTSTRAP]*r[AG_GAE_NEXT]-r[AG_GAE_VALUE];
 
       carry=delta+discount*cfg[AG_CFG_LAMBDA]*r[AG_GAE_CONTINUE]*carry;
       r[AG_GAE_ADVANTAGE]=carry;
       r[AG_GAE_RETURN]=carry+r[AG_GAE_VALUE];
+
+#ifdef AE_NORMALIZED
+      if(!token_policy)
+         mean_square+=carry*carry/(float)count;
+      else
+         mean+=carry/(float)count;
+#else
       mean+=carry/(float)count;
+#endif
      }
+
+#ifdef AE_NORMALIZED
+//--- Preserve the sign of trading advantages, including single-row rollouts.
+   if(!token_policy)
+     {
+      const float scale=1.0f/sqrt(mean_square+cfg[AG_CFG_EPS_VAR]);
+
+      for(int i=0;i<count;i++)
+        {
+         __global float *r=rollout+i*AG_GAE_FIELDS;
+
+         r[AG_GAE_ACTOR]=r[AG_GAE_ADVANTAGE]*scale;
+        }
+
+      return;
+     }
+#endif
+
+//--- Keep centered normalization for the remaining policies.
    float variance=0.0f;
 
    for(int i=0;i<count;i++)
@@ -735,6 +768,7 @@ __kernel void AGGAE(__global float*rollout,const int count,
    for(int i=0;i<count;i++)
      {
       __global float *r=rollout+i*AG_GAE_FIELDS;
+
       r[AG_GAE_ACTOR]=count<2||variance<=cfg[AG_CFG_EPS_VAR]?r[AG_GAE_ADVANTAGE]:
                       (r[AG_GAE_ADVANTAGE]-mean)/(sqrt(variance)+sqrt(cfg[AG_CFG_EPS_VAR]));
      }

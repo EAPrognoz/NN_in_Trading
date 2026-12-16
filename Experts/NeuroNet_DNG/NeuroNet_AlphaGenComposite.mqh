@@ -1206,6 +1206,28 @@ bool CNeuronAlphaGenOCL::BeginTraining(const int kind)
       ReturnFalse
      }
 
+#ifdef NN_ALPHAEVAL
+//--- Inspect only the completed trading rollout before the first PPO pass.
+   if(AlphaEvalTrace&&kind==2)
+     {
+      float rows[];
+      int   total=count*AG_GAE_FIELDS;
+
+      //--- Optional readback must not interrupt training if tracing fails.
+      if(ArrayResize(rows,total)==total&&OpenCL.BufferRead(gae.GetIndex(),rows,0,0,total))
+        {
+         for(int i=0;i<count;i++)
+           {
+            int j=i*AG_GAE_FIELDS;
+
+            PrintFormat("AlphaEval GAE row=%d count=%d reward=%.9g value=%.9g next=%.9g bootstrap=%d continue=%d raw=%.9g actor=%.9g",
+                        i,count,rows[j+AG_GAE_REWARD],rows[j+AG_GAE_VALUE],rows[j+AG_GAE_NEXT],
+                        (int)rows[j+AG_GAE_BOOTSTRAP],(int)rows[j+AG_GAE_CONTINUE],rows[j+AG_GAE_ADVANTAGE],rows[j+AG_GAE_ACTOR]);
+           }
+        }
+     }
+#endif
+
    m_iTrainingKind=kind;
    m_iExample=0;
    m_iPass=0;

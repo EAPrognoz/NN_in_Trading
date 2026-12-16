@@ -1850,6 +1850,13 @@ bool CAlphaQCMApplication::Feedback(bool terminal,bool ready,bool ruin,datetime 
          Fault("financial interval ledger allocation failed");
          ReturnFalse
         }
+
+#ifdef NN_ALPHAEVAL
+      if(AlphaEvalTrace&&invalid)
+         PrintFormat("AlphaEval rejected feedback decision=%I64u terminal=%d ready=%d delta=%d reward=%.9g penalty=%.9g generation=%I64u",
+                     decision_id,(int)terminal,(int)ready,delta,context[AG_CTX_REWARD],AG_INVALID_PENALTY,qcm.ActiveGeneration());
+#endif
+
       policy_cash+=money.equity-start_equity;
       reported_equity=money.equity;
       confirmed_boundary=boundary;
@@ -1905,6 +1912,16 @@ bool CAlphaQCMApplication::AdvanceProtectiveFlat()
      }
    if(money.pending||MathAbs(ledger_volume-money.volume)>AG_LOT_EPSILON)
       return(true);
+
+#ifdef NN_ALPHAEVAL
+//--- A confirmed policy rejection is not an episode boundary.
+   if(training&&open_decision&&invalid&&qcm.Status()!=AG_INVALID)
+     {
+      protective_flat_pending=false;
+      return(true);
+     }
+#endif
+
    if(training&&open_decision)
      {
       RealMoneySample(true);
@@ -1947,7 +1964,7 @@ bool CAlphaQCMApplication::AdvanceProtectiveFlat()
 //+------------------------------------------------------------------+
 //--- Stage closed OHLCV only. The pool owns the device copy for both
 //--- independent Active rewarm and preparation of a candidate publication.
-bool CAlphaQCMApplication::StageHistory(MqlRates &bars[],int end,bool &valid)
+bool CAlphaQCMApplication::StageHistory(CAlphaMarket &source,MqlRates &bars[],int end,bool &valid)
   {
    valid=false;
    if(end<warmup_bars)
@@ -1961,18 +1978,11 @@ bool CAlphaQCMApplication::StageHistory(MqlRates &bars[],int end,bool &valid)
      {
       ReturnFalse
      }
-   for(int i=0;i<warmup_bars;i++)
+   if(!source.Valid(end,warmup_bars,true))
+      return(true);
+   if(!source.Slice(history_values,end,warmup_bars))
      {
-      MqlRates bar=bars[end-warmup_bars+i];
-      if(!MathIsValidNumber(bar.open+bar.high+bar.low+bar.close)||bar.open<=0||
-         bar.high<bar.low||bar.close<=0||bar.spread<0||bar.tick_volume<0||
-         (i>0&&bar.time<=bars[end-warmup_bars+i-1].time))
-         return(true);
-      history_values[i]=(float)bar.open;
-      history_values[warmup_bars+i]=(float)bar.high;
-      history_values[2*warmup_bars+i]=(float)bar.low;
-      history_values[3*warmup_bars+i]=(float)bar.close;
-      history_values[4*warmup_bars+i]=(float)bar.tick_volume;
+      ReturnFalse
      }
    valid=true;
 #ifdef NN_ALPHAEVAL
@@ -2002,7 +2012,8 @@ bool CAlphaQCMApplication::AdvancePoolWarmup()
    if(!pool_warmup_staged)
      {
       bool valid=false;
-      if(!StageHistory(pool_warmup_rates,end,valid))
+      CAlphaMarket pinned;
+      if(!pinned.Prepare(pool_warmup_rates,end,false)||!StageHistory(pinned,pool_warmup_rates,end,valid))
         {
          ReturnFalse
         }
@@ -2016,7 +2027,7 @@ bool CAlphaQCMApplication::AdvancePoolWarmup()
 
          return(true);
         }
-      if(!Pack(pool_warmup_rates,end,pool_warmup_boundary,false)||
+      if(!Pack(pinned,pool_warmup_rates,end,pool_warmup_boundary,false)||
          !Forward(AG_PREPARE,AG_FLAG_WARMUP|AG_FLAG_RESET_WORK,pool_warmup_boundary))
         {
          ReturnFalse
@@ -2141,8 +2152,12 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      }
 
 //--- Locate the market history needed to resume or warm up the pool.
+   if(!market.Prepare(bars,end,simulated))
+     {
+      ReturnFalse
+     }
 #ifdef NN_ALPHAEVAL
-   if(!AEPrime(model,bars,end,warmup_bars,training))
+   if(!AEPrime(model,market,bars,end,warmup_bars,training))
      {
       ReturnFalse
      }
@@ -2152,7 +2167,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
       return(SkipBoundary(boundary));
      }
 #endif
-   if(!Pack(bars,end,boundary,true))
+   if(!Pack(market,bars,end,boundary,true))
      {
       return(SkipBoundary(boundary));
      }
@@ -2192,7 +2207,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    if(reset&&qcm.ActiveCount()>0)
      {
       bool valid=false;
-      if(!StageHistory(bars,end,valid))
+      if(!StageHistory(market,bars,end,valid))
         {
          ReturnFalse
         }
@@ -2235,7 +2250,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            {
             continue;
            }
-         if(!Pack(bars,i+1,at,latest))
+         if(!Pack(market,bars,i+1,at,latest))
            {
             return(SkipBoundary(boundary));
            }
@@ -2410,7 +2425,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         }
       if(!preparation_done&&(!publication_only||publication_checked_boundary!=boundary))
         {
-         if(!Pack(bars,end,boundary,true))
+         if(!Pack(market,bars,end,boundary,true))
             return(SkipBoundary(boundary));
          int flags=publication_only?AQCM_FLAG_PUBLICATION_ONLY:0;
          if(!Forward(AG_PREPARE,flags,boundary))
@@ -2515,7 +2530,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      {
       money.Commit();
      }
-   if(!Pack(bars,end,boundary,true))
+   if(!Pack(market,bars,end,boundary,true))
      {
       return(SkipBoundary(boundary));
      }
@@ -2666,6 +2681,13 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            }
         }
      }
+
+#ifdef NN_ALPHAEVAL
+//--- Keep a rejected action open for the next observation and its value.
+   if(AlphaEvalTrace&&training&&open_decision&&invalid)
+      PrintFormat("AlphaEval rejection decision=%I64u boundary=%I64d volume=%.8f equity=%.2f",
+                  decision_id,(long)boundary,target.volume,money.equity);
+#else
    if(simulated&&training&&target.invalid&&!money.pending&&!money.reconciling&&money.volume==0)
      {
       interval_reward+=(money.equity-last_equity)/money.reference;
@@ -2675,6 +2697,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
          ReturnFalse
         }
      }
+#endif
+
    ulong elapsed=GetMicrosecondCount()-begin;
    total_us+=elapsed;
    max_us=MathMax(max_us,elapsed);
@@ -3173,7 +3197,14 @@ void CAlphaQCMApplication::Tick()
       else
         {
          ulong owner=request_decision;
-         if(!ExecuteTarget(remaining,quote.bid,quote.ask,quote.time,owner))
+         bool  executed=ExecuteTarget(remaining,quote.bid,quote.ask,quote.time,owner);
+
+#ifdef NN_ALPHAEVAL
+         if(training&&open_decision&&remaining.invalid)
+            invalid=true;
+#endif
+
+         if(!executed)
            {
             if(!AdvanceProtectiveFlat())
                Fault("partial fill protective reconciliation failed");

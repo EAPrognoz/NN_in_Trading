@@ -129,7 +129,7 @@ bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width,bo
 //+------------------------------------------------------------------+
 //| AEPrime - Seed all market rows needed by the first publication   |
 //+------------------------------------------------------------------+
-bool AEPrime(CNet &model,const MqlRates &bars[],int end,int count,bool training)
+bool AEPrime(CNet &model,CAlphaMarket &source,const MqlRates &bars[],int end,int count,bool training)
   {
    CNeuronAlphaEvalNormOCL *norm=model.Layer(1);
    if(!norm||end<AE_WIDTH||end>ArraySize(bars))
@@ -140,24 +140,18 @@ bool AEPrime(CNet &model,const MqlRates &bars[],int end,int count,bool training)
       return(true);
    count=MathMin(end,count);
    float values[];
-   int size=(AE_CHANNELS+(AEPhysical==8?1:0))*count;
-   if(ArrayResize(values,size)!=size)
+   int rows=AE_CHANNELS+(AEPhysical==8?1:0);
+   if(!source.Prime(end,count)||count>INT_MAX/rows)
      {
       ReturnFalse
      }
-   ArrayInitialize(values,0.0f);
-   for(int i=0;i<count;i++)
+   int size=rows*count;
+   if(ArrayResize(values,size)!=size||!source.Slice(values,end,count))
      {
-      MqlRates bar=bars[end-count+i];
-      if(bar.time<=0||(i>0&&bar.time<=bars[end-count+i-1].time)||bar.open<=0||bar.close<=0||
-         bar.high<bar.low||bar.tick_volume<0||!MathIsValidNumber((float)(bar.open+bar.high+bar.low+bar.close)))
-         return(false);
-      values[i]=(float)bar.open;
-      values[count+i]=(float)bar.high;
-      values[2*count+i]=(float)bar.low;
-      values[3*count+i]=(float)bar.close;
-      values[4*count+i]=(float)bar.tick_volume;
+      ReturnFalse
      }
+   if(rows>5)
+      ArrayFill(values,5*count,size-5*count,0.0f);
    CBufferFloat history;
    if(!AEIndicatorWindow(values,bars,end,count,true)||!history.AssignArray(values)||!history.BufferCreate(model.GetOpenCL()))
      {

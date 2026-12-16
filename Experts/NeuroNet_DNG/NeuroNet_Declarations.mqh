@@ -28852,6 +28852,7 @@ struct SAlphaQCMRequestOwner
    ulong             decision;
   };
 
+#include "NeuroNet_AlphaMarket.mqh"
 //+------------------------------------------------------------------+
 //| CAlphaQCMApplicationBase - Drive the model and finalize results  |
 //+------------------------------------------------------------------+
@@ -28929,6 +28930,7 @@ public:
    int               delta;
    float             input_values[];
    float             context[];
+   CAlphaMarket      market;
    MqlRates          history[];
    MqlRates          pool_warmup_rates[];
    int               cursor;
@@ -28962,7 +28964,7 @@ public:
    virtual bool      Config(float &c[]);
    void              ResetFinance();
    double            Deposit();
-   bool              Pack(MqlRates &bars[],int end,datetime boundary,bool account);
+   bool              Pack(CAlphaMarket &source,MqlRates &bars[],int end,datetime boundary,bool account);
    void              RealMoneySample(bool terminal=false);
    void              MoneySample();
    virtual bool      ReconcileDeals(datetime now);
@@ -29014,7 +29016,7 @@ public:
    bool              Train(bool drain=false);
    bool              Feedback(bool terminal,bool ready,bool ruin,datetime boundary);
    bool              AdvanceProtectiveFlat();
-   bool              StageHistory(MqlRates &bars[],int end,bool &valid);
+   bool              StageHistory(CAlphaMarket &source,MqlRates &bars[],int end,bool &valid);
    bool              AdvancePoolWarmup();
    void              ClearPoolWarmup();
    bool              SkipBoundary(const datetime boundary);

@@ -18,16 +18,21 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
      {
       ReturnFalse
      }
-   matrix design(points,4),q(points,4),r=matrix::Zeros(4,4);
+   matrix design(points,4);
+   matrix r=matrix::Zeros(4,4);
+
    for(int k=0;k<points;k++)
      {
-      int error=0;
+      int    error=0;
       double z=MathQuantileNormal((k+0.5)/points,0.0,1.0,error);
       if(error||!MathIsValidNumber(z))
         {
          ReturnFalse
         }
-      design[k][0]=1; design[k][1]=z; design[k][2]=z*z-1; design[k][3]=z*(z*z-3);
+      design[k][0]=1;
+      design[k][1]=z;
+      design[k][2]=z*z-1;
+      design[k][3]=z*(z*z-3);
      }
 
 //--- Reject an ill-conditioned quantile design before orthogonalizing it.
@@ -38,7 +43,9 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
      {
       ReturnFalse
      }
-   double top=singular.Max(),bottom=singular.Min();
+   double top=singular.Max();
+   double bottom=singular.Min();
+
    if(!MathIsValidNumber(top)||!MathIsValidNumber(bottom)||bottom<=points*DBL_EPSILON*top||
       top/bottom>1.0e6)
      {
@@ -46,35 +53,53 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
      }
 
 //--- Compute the QR factors with two orthogonalization passes.
-   q=design;
+   matrix q=design;
+
    for(int j=0;j<4;j++)
      {
+      vector column=q.Col(j);
+
       for(int pass=0;pass<2;pass++)
          for(int i=0;i<j;i++)
            {
-            double dot=0;
-            for(int k=0;k<points;k++) dot+=q[k][i]*q[k][j];
+            vector basis=q.Col(i);
+            double dot=column.Dot(basis);
+
             r[i][j]+=dot;
-            for(int k=0;k<points;k++) q[k][j]-=dot*q[k][i];
+            column-=basis*dot;
            }
-      double norm=0;
-      for(int k=0;k<points;k++) norm+=q[k][j]*q[k][j];
-      norm=MathSqrt(norm);
+
+      double norm=MathSqrt(column.Dot(column));
       if(!(norm>0)||!MathIsValidNumber(norm))
         {
          ReturnFalse
         }
       r[j][j]=norm;
-      for(int k=0;k<points;k++) q[k][j]/=norm;
+      column/=norm;
+      if(!q.Col(column,j))
+        {
+         ReturnFalse
+        }
      }
 
 //--- Solve the transposed triangular system for the linear basis coefficient.
-   double dual[4];
+   vector target=vector::Zeros(4);
+   vector dual=vector::Zeros(4);
+
+   target[1]=1.0;
    for(int j=0;j<4;j++)
      {
-      double rhs=(j==1?1.0:0.0);
-      for(int i=0;i<j;i++) rhs-=r[i][j]*dual[i];
+      double rhs=target[j];
+
+      for(int i=0;i<j;i++)
+         rhs-=r[i][j]*dual[i];
       dual[j]=rhs/r[j][j];
+     }
+
+   vector weights=q.MatMul(dual);
+   if(weights.Size()!=(ulong)points)
+     {
+      ReturnFalse
      }
    if(!projection.BufferInit(points,0))
      {
@@ -83,23 +108,30 @@ bool AlphaQCMProjection(CBufferFloat &projection,COpenCLMy *context,const int po
      }
 
 //--- Store the weights and verify their moments at float precision.
-   double check[4]={0,0,0,0};
    for(int k=0;k<points;k++)
      {
-      double weight=0;
-      for(int j=0;j<4;j++) weight+=q[k][j]*dual[j];
-      float stored=(float)weight;
+      float stored=(float)weights[k];
+
       if(!MathIsValidNumber(stored)||!projection.Update(k,stored))
         {
          ReturnFalse
         }
-      for(int j=0;j<4;j++) check[j]+=(double)stored*(double)(float)design[k][j];
+      weights[k]=(double)stored;
+      for(int j=0;j<4;j++)
+         design[k][j]=(double)(float)design[k][j];
+     }
+
+   vector check=design.Transpose().MatMul(weights);
+   if(check.Size()!=target.Size())
+     {
+      ReturnFalse
      }
    for(int j=0;j<4;j++)
-      if(!MathIsValidNumber(check[j])||MathAbs(check[j]-(j==1?1.0:0.0))>1e-5)
+      if(!MathIsValidNumber(check[j])||MathAbs(check[j]-target[j])>1e-5)
         {
          ReturnFalse
         }
+
    if(!projection.BufferCreate(context))
      {
       status=AQCM_RESOURCE_UNSUPPORTED;

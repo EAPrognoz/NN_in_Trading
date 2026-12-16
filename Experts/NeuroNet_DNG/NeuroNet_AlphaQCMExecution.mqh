@@ -1140,33 +1140,19 @@ double CAlphaQCMApplicationBase::Deposit()
 //+------------------------------------------------------------------+
 //| Pack - pack only closed OHLCV bars and the current Account13.    |
 //+------------------------------------------------------------------+
-bool CAlphaQCMApplicationBase::Pack(MqlRates &bars[],int end,datetime boundary,bool account)
+bool CAlphaQCMApplicationBase::Pack(CAlphaMarket &source,MqlRates &bars[],int end,datetime boundary,bool account)
   {
    ulong begin=GetMicrosecondCount();
-   if(end<window||end>ArraySize(bars))
+   if(end>ArraySize(bars)||!source.Valid(end,window,true)||
+      !source.Slice(input_values,end,window)||!source.Context(context,end,window))
      {
       ReturnFalse
      }
-   for(int i=0;i<window;i++)
-     {
-      MqlRates bar=bars[end-window+i];
-      if(!MathIsValidNumber(bar.open+bar.high+bar.low+bar.close)||bar.open<=0||bar.high<bar.low||
-         bar.close<=0||bar.spread<0||bar.tick_volume<0||
-         (i>0&&bar.time<=bars[end-window+i-1].time))
-        {
-         ReturnFalse
-        }
-      input_values[i]=(float)bar.open;
-      input_values[window+i]=(float)bar.high;
-      input_values[2*window+i]=(float)bar.low;
-      input_values[3*window+i]=(float)bar.close;
-      input_values[4*window+i]=(float)bar.tick_volume;
-      AlphaQCMInteger(context,AG_CTX_SIZE+i*AG_CONTEXT_METADATA,(ulong)bar.time);
-      context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
-     }
 #ifdef NN_ALPHAEVAL
    if(!AEIndicatorWindow(input_values,bars,end,window))
-      return(false);
+     {
+      ReturnFalse
+     }
    ae_account=account;
 #endif
    float    a[];
@@ -1175,9 +1161,12 @@ bool CAlphaQCMApplicationBase::Pack(MqlRates &bars[],int end,datetime boundary,b
      {
       ReturnFalse
      }
-   for(int i=0;i<AG_ACCOUNT_SIZE;i++)
+   int offset=AG_CHANNELS*window;
+   if(!account)
+      ArrayFill(input_values,offset,AG_ACCOUNT_SIZE,0.0f);
+   else if(ArrayCopy(input_values,a,offset,0,AG_ACCOUNT_SIZE)!=AG_ACCOUNT_SIZE)
      {
-      input_values[AG_CHANNELS*window+i]=account?a[i]:0.0f;
+      ReturnFalse
      }
    ulong elapsed=GetMicrosecondCount()-begin;
    prep_us+=elapsed;

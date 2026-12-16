@@ -66,10 +66,7 @@
 #define AG_POSITION_SCALE 10000.0
 #define AG_INVALID_TOKEN_REWARD -1.0
 #define AG_TIMER_MS 100
-#define AG_CONTEXT_METADATA 5
-#define AG_LIMB_BITS 16
-#define AG_LIMB_MASK 65535
-#define AG_TIME_LIMBS 4
+#include "../NeuroNet_DNG/NeuroNet_AlphaMarket.mqh"
 #define AG_PROTECTION_MULTIPLIER 2.0
 #define AG_CONST_NEGATIVE_ONE -1.0
 #define AG_CONST_NEGATIVE_HALF -0.5
@@ -1000,6 +997,7 @@ public:
    double            trade_gamma;
    int               delta;
    float             input_values[],context[];
+   CAlphaMarket      market;
    MqlRates          history[],pool_warmup_rates[];
    int               cursor;
    int               epoch;
@@ -1143,7 +1141,7 @@ public:
    //+------------------------------------------------------------------+
    //| Pack - pack only closed OHLCV bars and the current Account13.    |
    //+------------------------------------------------------------------+
-   bool              Pack(MqlRates &bars[],int end,datetime boundary,bool account);
+   bool              Pack(CAlphaMarket &source,MqlRates &bars[],int end,datetime boundary,bool account);
    //+------------------------------------------------------------------+
    //| Append confirmed virtual equity at its actual bar duration.      |
    //+------------------------------------------------------------------+
@@ -1839,42 +1837,33 @@ bool CAlphaGenApplication::Train(bool drain)
 //+------------------------------------------------------------------+
 //| Pack - pack only closed OHLCV bars and the current Account13.    |
 //+------------------------------------------------------------------+
-bool CAlphaGenApplication::Pack(MqlRates &bars[],int end,datetime boundary,bool account)
+bool CAlphaGenApplication::Pack(CAlphaMarket &source,MqlRates &bars[],int end,datetime boundary,bool account)
   {
    ulong begin=GetMicrosecondCount();
-   if(end<window||end>ArraySize(bars))
+   if(end>ArraySize(bars)||!source.Valid(end,window,false)||
+      !source.Slice(input_values,end,window)||!source.Context(context,end,window))
      {
-      return(false);
-     }
-   for(int i=0;i<window;i++)
-     {
-      MqlRates bar=bars[end-window+i];
-      if(!MathIsValidNumber(bar.open+bar.high+bar.low+bar.close)||bar.open<=0||bar.high<bar.low||bar.close<=0||bar.spread<0)
-        {
-         return(false);
-        }
-      input_values[i]=(float)bar.open;
-      input_values[window+i]=(float)bar.high;
-      input_values[2*window+i]=(float)bar.low;
-      input_values[3*window+i]=(float)bar.close;
-      input_values[4*window+i]=(float)bar.tick_volume;
-      AlphaGenInteger(context,AG_CTX_SIZE+i*AG_CONTEXT_METADATA,(ulong)bar.time);
-      context[AG_CTX_SIZE+i*AG_CONTEXT_METADATA+AG_TIME_LIMBS]=(float)bar.spread;
+      ReturnFalse
      }
 #ifdef NN_ALPHAEVAL
    if(!AEIndicatorWindow(input_values,bars,end,window))
-      return(false);
+     {
+      ReturnFalse
+     }
    ae_account=account;
 #endif
    float    a[];
    datetime account_time=simulated?boundary:(snapshot_msc>0?(datetime)(snapshot_msc/1000):TimeCurrent());
    if(account&&!money.Account(account_time,a))
      {
-      return(false);
+      ReturnFalse
      }
-   for(int i=0;i<AG_ACCOUNT_SIZE;i++)
+   int offset=AG_CHANNELS*window;
+   if(!account)
+      ArrayFill(input_values,offset,AG_ACCOUNT_SIZE,0.0f);
+   else if(ArrayCopy(input_values,a,offset,0,AG_ACCOUNT_SIZE)!=AG_ACCOUNT_SIZE)
      {
-      input_values[AG_CHANNELS*window+i]=account?a[i]:0.0f;
+      ReturnFalse
      }
    ulong elapsed=GetMicrosecondCount()-begin;
    prep_us+=elapsed;
@@ -1983,19 +1972,12 @@ bool CAlphaGenApplication::AdvancePoolWarmup()
      {
       ReturnFalse
      }
-   for(int i=0;i<warmup_bars;i++)
+   CAlphaMarket pinned;
+   if(!pinned.Prepare(pool_warmup_rates,end,false)||!pinned.Valid(end,warmup_bars,false)||
+      !pinned.Slice(warmup_history,end,warmup_bars))
      {
-      MqlRates bar=pool_warmup_rates[end-warmup_bars+i];
-      if(!MathIsValidNumber(bar.open+bar.high+bar.low+bar.close)||bar.open<=0||bar.high<bar.low||bar.close<=0||bar.spread<0)
-        {
-         Fault("invalid pinned history bar");
-         ReturnFalse
-        }
-      warmup_history[i]=(float)bar.open;
-      warmup_history[warmup_bars+i]=(float)bar.high;
-      warmup_history[2*warmup_bars+i]=(float)bar.low;
-      warmup_history[3*warmup_bars+i]=(float)bar.close;
-      warmup_history[4*warmup_bars+i]=(float)bar.tick_volume;
+      Fault("invalid pinned history bar");
+      ReturnFalse
      }
    int flags=AG_FLAG_WARMUP|AG_FLAG_RESET_WORK|AG_FLAG_END;
 #ifdef NN_ALPHAEVAL
@@ -2008,7 +1990,7 @@ bool CAlphaGenApplication::AdvancePoolWarmup()
 #ifdef NN_ALPHAEVAL
       !((CNeuronAlphaEvalNormOCL*)model.Layer(1)).Stage(agent.PoolHistory(),pool_warmup_rates,end,warmup_bars,training)||
 #endif
-      !Pack(pool_warmup_rates,end,pool_warmup_boundary,false)||
+      !Pack(pinned,pool_warmup_rates,end,pool_warmup_boundary,false)||
       !Forward(AG_PREPARE,flags,pool_warmup_boundary))
      {
       ReturnFalse
@@ -2054,8 +2036,12 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 
       return(true);
      }
+   if(!market.Prepare(bars,end,simulated))
+     {
+      ReturnFalse
+     }
 #ifdef NN_ALPHAEVAL
-   if(!AEPrime(model,bars,end,warmup_bars,training))
+   if(!AEPrime(model,market,bars,end,warmup_bars,training))
      {
       ReturnFalse
      }
@@ -2066,7 +2052,7 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
       return(true);
      }
 #endif
-   if(!Pack(bars,end,boundary,true))
+   if(!Pack(market,bars,end,boundary,true))
      {
       return(true);
      }
@@ -2106,7 +2092,7 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
            {
             continue;
            }
-         if(!Pack(bars,i+1,at,latest))
+         if(!Pack(market,bars,i+1,at,latest))
            {
             return(true);
            }
@@ -2220,7 +2206,7 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         }
       if(!preparation_done)
         {
-         if(!Pack(bars,end,boundary,true)||!Forward(AG_PREPARE,0,boundary))
+         if(!Pack(market,bars,end,boundary,true)||!Forward(AG_PREPARE,0,boundary))
            {
             ReturnFalse
            }
@@ -2256,7 +2242,7 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
      {
       money.Commit();
      }
-   if(!Pack(bars,end,boundary,true))
+   if(!Pack(market,bars,end,boundary,true))
      {
       return(true);
      }
@@ -2349,6 +2335,8 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
          ReturnFalse
         }
      }
+
+#ifndef NN_ALPHAEVAL
    if(target.invalid&&!money.pending&&!money.reconciling&&money.volume==0)
      {
       interval_reward+=(money.equity-last_equity)/money.reference;
@@ -2358,6 +2346,8 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
          ReturnFalse
         }
      }
+#endif
+
    ulong elapsed=GetMicrosecondCount()-begin;
    total_us+=elapsed;
    max_us=MathMax(max_us,elapsed);
@@ -2847,7 +2837,14 @@ void CAlphaGenApplication::Tick()
         }
       else
         {
-         if(!ExecuteTarget(remaining,quote.bid,quote.ask,quote.time))
+         bool executed=ExecuteTarget(remaining,quote.bid,quote.ask,quote.time);
+
+#ifdef NN_ALPHAEVAL
+         if(training&&open_decision&&remaining.invalid)
+            invalid=true;
+#endif
+
+         if(!executed)
            {
             SAlphaGenTarget flat;
             ZeroMemory(flat);
@@ -2856,6 +2853,8 @@ void CAlphaGenApplication::Tick()
            }
         }
      }
+
+#ifndef NN_ALPHAEVAL
    if(training&&invalid&&open_decision&&money.volume==0&&!money.pending&&!money.reconciling)
      {
       RealMoneySample(true);
@@ -2865,6 +2864,8 @@ void CAlphaGenApplication::Tick()
          return;
         }
      }
+#endif
+
    if(!TerminalInfoInteger(TERMINAL_CONNECTED)&&!MQLInfoInteger(MQL_TESTER))
      {
       return;
