@@ -36,7 +36,7 @@ bool AQCNetRange(COpenCLMy *OpenCL,const int kernel,const int columns,const int 
      }
    uint offset[]={0,0},global[]={(uint)columns,(uint)rows};
    kernelExecute(kernel,offset,global)
-   return(OpenCL.WaitAlphaGenKernel(kernel));
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -51,7 +51,7 @@ bool AQCNetGroups(COpenCLMy *OpenCL,const int kernel,const int groups)
      }
    uint offset[]={0},local[]={lanes},global[]={(uint)groups*lanes};
    kernelExecuteLoc(kernel,offset,global,local)
-   return(OpenCL.WaitAlphaGenKernel(kernel));
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -67,7 +67,7 @@ bool AQCNetDots(COpenCLMy *OpenCL,const int kernel,const int features,const int 
    uint columns=lanes/(lanes<4?lanes:4);
    uint offset[]={0,0},local[]={lanes,1},global[]={((uint)features+columns-1)/columns*lanes,(uint)rows};
    kernelExecuteLoc(kernel,offset,global,local)
-   return(OpenCL.WaitAlphaGenKernel(kernel));
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -203,10 +203,6 @@ bool CNeuronAlphaQCMEncoderOCL::InitializeWeights(const ulong seed,const uint st
       setArgument(kernel,4,scale)
       uint offset[]={0},global[]={(uint)(v.rows*v.width)};
       kernelExecute(kernel,offset,global)
-      if(!OpenCL.WaitAlphaGenKernel(kernel))
-        {
-         ReturnFalse
-        }
       ordinal+=global[0];
      }
    m_revision=1;
@@ -618,10 +614,6 @@ bool CNeuronAlphaQCMEncoderOCL::BeginUpdate(void)
       setBuffer(k,0,v.gradient)
       uint offset[]={0},global[]={(uint)(v.width*v.rows)};
       kernelExecute(k,offset,global)
-      if(!OpenCL.WaitAlphaGenKernel(k))
-        {
-         ReturnFalse
-        }
      }
    return(true);
   }
@@ -798,13 +790,8 @@ bool CNeuronAlphaQCMEncoderOCL::Apply(void)
       ReturnFalse
      }
    m_gradient_ready=false;
-   const int kernel=def_k_LSTM_UpdateWeightsAdam;
-   if(!m_embedding.Apply()||!OpenCL.WaitAlphaGenKernel(kernel)||
-      !m_first.Apply()||!OpenCL.WaitAlphaGenKernel(kernel)||
-      !m_second.Apply()||!OpenCL.WaitAlphaGenKernel(kernel)||
-      (m_iqn&&(!m_tau.Apply()||!OpenCL.WaitAlphaGenKernel(kernel)))||
-      !m_hidden.Apply()||!OpenCL.WaitAlphaGenKernel(kernel)||
-      !m_head.Apply()||!OpenCL.WaitAlphaGenKernel(kernel))
+   if(!m_embedding.Apply()||!m_first.Apply()||!m_second.Apply()||
+      (m_iqn&&!m_tau.Apply())||!m_hidden.Apply()||!m_head.Apply())
      {
       ReturnFalse
      }
@@ -843,10 +830,6 @@ bool CNeuronAlphaQCMEncoderOCL::WeightsUpdate(CNeuronBaseOCL *source,float fract
       setArgument(k,4,count)
       uint offset[]={0},global[]={(uint)count};
       kernelExecute(k,offset,global)
-      if(!OpenCL.WaitAlphaGenKernel(k))
-        {
-         ReturnFalse
-        }
      }
    m_revision=net.m_revision; m_forward_ready=false; m_gradient_ready=false; m_bound=false;
    return(true);

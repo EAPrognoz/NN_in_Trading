@@ -420,14 +420,13 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 #endif
    ulong eval_started=GetMicrosecondCount();
 
-   if(!OpenCL.Execute(def_k_AGPoolEvaluateBatch,1,eval_offset,eval_global,eval_local)||
-      !OpenCL.WaitAlphaGenKernel(def_k_AGPoolEvaluateBatch))
+   if(!OpenCL.Execute(def_k_AGPoolEvaluateBatch,1,eval_offset,eval_global,eval_local))
      {
       ReturnFalse
      }
 
    if(first_row==0)
-      PrintFormat("AlphaGen parallel formula evaluation: groups=%d lanes=%d us=%I64u",count,lanes,GetMicrosecondCount()-eval_started);
+      PrintFormat("AlphaGen parallel formula evaluation: groups=%d lanes=%d enqueue_us=%I64u",count,lanes,GetMicrosecondCount()-eval_started);
 
 //--- Commit each candidate in order to the same pool state.
    int capacity=samples.Total();
@@ -473,13 +472,12 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
       bool  queued=OpenCL.Execute(def_k_AGPoolCommitBatch,1,offset,global,local);
       int   enqueue_error=GetLastError();
       ulong enqueue_us=GetMicrosecondCount()-started;
-      bool  complete=queued&&OpenCL.WaitAlphaGenKernel(def_k_AGPoolCommitBatch);
 
-      if(first_row==0||!complete)
-         PrintFormat("AlphaGen pool commit END candidate=%d/%d queued=%d enqueue_error=%d enqueue_us=%I64u complete=%d total_us=%I64u",
-                     candidate+1,count,(int)queued,enqueue_error,enqueue_us,(int)complete,GetMicrosecondCount()-started);
+      if(first_row==0||!queued)
+         PrintFormat("AlphaGen pool commit enqueue candidate=%d/%d queued=%d enqueue_error=%d enqueue_us=%I64u",
+                     candidate+1,count,(int)queued,enqueue_error,enqueue_us);
 
-      if(!complete)
+      if(!queued)
         {
          ReturnFalse
         }
@@ -637,11 +635,6 @@ bool CAlphaGenPool::SignalStep(CBufferFloat*market,const int mode,const bool fir
 
    kernelExecuteLoc(def_k_AGPoolSignal,global_work_offset,global_work_size,local_work_size)
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
-   if(!OpenCL.WaitAlphaGenKernel(def_k_AGPoolSignal))
-     {
-      PrintFormat("AlphaGen pool signal failed: mode=%d first=%d start=%d window=%d",mode,(int)first,start,m_iWindow);
-      ReturnFalse
-     }
 #endif
    return(true);
   }

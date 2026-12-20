@@ -26473,17 +26473,15 @@ bool CNet::OpenCLInit(void)
                 opencl.SetArgument(def_k_AGCopySlice,def_ag_AGCopySlice_count,1)&&
                 opencl.Execute(def_k_AGCopySlice,1,offset,global);
     int  enqueue_error=GetLastError();
-    bool complete=queued&&opencl.WaitAlphaGenKernel(def_k_AGCopySlice);
     ResetLastError();
     bool read=queued&&opencl.BufferRead(destination,probe_output,0,0,1);
     int  read_error=GetLastError();
-    int  status=queued?(int)opencl.ExecutionStatus(def_k_AGCopySlice):-1;
-    PrintFormat("AlphaGen OpenCL probe before model: queued=%d enqueue_error=%d complete=%d status=%d read=%d read_error=%d marker=%.0f expected=13579",
-                (int)queued,enqueue_error,(int)complete,status,(int)read,read_error,probe_output[0]);
+    PrintFormat("AlphaGen OpenCL probe before model: queued=%d enqueue_error=%d read=%d read_error=%d marker=%.0f expected=13579",
+                (int)queued,enqueue_error,(int)read,read_error,probe_output[0]);
 
     if(source>=0)opencl.BufferFree(source);
     if(destination>=0)opencl.BufferFree(destination);
-    if(!complete||!read||probe_output[0]!=13579.0f)
+    if(!read||probe_output[0]!=13579.0f)
       {
        ReturnFalse
       }

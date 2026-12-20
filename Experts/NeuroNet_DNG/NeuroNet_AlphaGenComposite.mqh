@@ -439,16 +439,14 @@ void CNeuronAlphaGenOCL::ProbeSearchQueue(const string stage,const float marker)
                Scalar(GetPointer(m_cBatchSummary),0,-1.0f)&&
                Slice(GetPointer(m_cBatchWorkspace),0,GetPointer(m_cBatchSummary),0,1);
    int  enqueue_error=GetLastError();
-   bool complete=queued&&OpenCL.WaitAlphaGenKernel(def_k_AGCopySlice);
 
    ResetLastError();
    float result[1]={-1.0f};
    bool  read=queued&&OpenCL.BufferRead(m_cBatchSummary.GetIndex(),result,0,0,1);
    int   read_error=GetLastError();
-   int   status=queued?(int)OpenCL.ExecutionStatus(def_k_AGCopySlice):-1;
 
-   PrintFormat("AlphaGen OpenCL probe %s: queued=%d enqueue_error=%d complete=%d status=%d read=%d read_error=%d marker=%.0f expected=%.0f",
-               stage,(int)queued,enqueue_error,(int)complete,status,(int)read,read_error,result[0],marker);
+   PrintFormat("AlphaGen OpenCL probe %s: queued=%d enqueue_error=%d read=%d read_error=%d marker=%.0f expected=%.0f",
+               stage,(int)queued,enqueue_error,(int)read,read_error,result[0],marker);
 #endif
   }
 //+------------------------------------------------------------------+
@@ -496,9 +494,6 @@ bool CNeuronAlphaGenOCL::SearchBatch(CNeuronBaseOCL*source)
       bool read=m_cBatchCandidates.BufferRead();
       int  read_error=GetLastError();
 
-      ResetLastError();
-      int execution=(int)OpenCL.ExecutionStatus(def_k_AGSearchGenerate);
-      int execution_error=GetLastError();
       int stride=1+(int)m_fConfig[AG_CFG_MAX_TOKENS]*(4+AG_VOCABULARY);
 
       string lengths="";
@@ -511,8 +506,8 @@ bool CNeuronAlphaGenOCL::SearchBatch(CNeuronBaseOCL*source)
          lengths+=StringFormat(" %.9g",length);
          valid=valid&&length>=2&&length<=(int)m_fConfig[AG_CFG_MAX_TOKENS];
         }
-      PrintFormat("AlphaGen first GPU generation: us=%I64u candidates=%d read=%d read_error=%d execution=%d execution_error=%d lengths:%s",
-                  GetMicrosecondCount()-started,count,(int)read,read_error,execution,execution_error,lengths);
+      PrintFormat("AlphaGen first GPU generation: us=%I64u candidates=%d read=%d read_error=%d lengths:%s",
+                  GetMicrosecondCount()-started,count,(int)read,read_error,lengths);
 
       if(!valid)
         {
@@ -667,14 +662,6 @@ bool CNeuronAlphaGenOCL::SearchStep(CNeuronBaseOCL*source,const ulong boundary)
          ReturnFalse
         }
 
-#ifdef ALPHAGEN_OPENCL_QUEUE_PROBES
-      if(!OpenCL.WaitAlphaGenKernel(def_k_AGCopySlice))
-        {
-         PrintFormat("AlphaGen search market copy failed before mask probe: count=%d source=%d destination=%d",
-                     m_cSearchMarket.Total(),source.getOutputIndex(),m_cSearchMarket.GetIndex());
-         ReturnFalse
-        }
-#endif
      }
 
    if(!m_cEvaluator.Mask(GetPointer(m_cFormula),m_iPrefixLength)||
@@ -683,13 +670,6 @@ bool CNeuronAlphaGenOCL::SearchStep(CNeuronBaseOCL*source,const ulong boundary)
       ReturnFalse
      }
 
-#ifdef ALPHAGEN_OPENCL_QUEUE_PROBES
-   if(!OpenCL.WaitAlphaGenKernel(def_k_AGDistribution))
-     {
-      ReturnFalse
-     }
-
-#endif
 
 //--- the terminal read fences mask, policy and the complete saved token record.
    CBufferFloat *result=m_cEvaluator.NumericResult();
@@ -730,13 +710,6 @@ bool CNeuronAlphaGenOCL::SearchStep(CNeuronBaseOCL*source,const ulong boundary)
    uint record_global[]={1};
 
    kernelExecute(def_k_AGSearchRecord,record_offset,record_global)
-#ifdef ALPHAGEN_OPENCL_QUEUE_PROBES
-   if(!OpenCL.WaitAlphaGenKernel(def_k_AGSearchRecord))
-     {
-      ReturnFalse
-     }
-
-#endif
    if(!result.BufferRead()||result.At(0)!=AG_OK)
      {
       PrintFormat("AlphaGen token record rejected: prefix=%d trial=%d row=%d",m_iPrefixLength,m_iTrials,row);

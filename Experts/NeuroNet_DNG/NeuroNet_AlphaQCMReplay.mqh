@@ -198,7 +198,7 @@ bool CAlphaQCMReplay::Configure(COpenCLMy *context,const int capacity,const int 
   }
 
 //+------------------------------------------------------------------+
-//| Run - Complete dependent dispatches before binding or reuse      |
+//| Run - Enqueue a replay kernel with the requested work size      |
 //+------------------------------------------------------------------+
 bool CAlphaQCMReplay::Run(const int kernel,const uint first,const uint second,const uint local)
   {
@@ -221,12 +221,6 @@ bool CAlphaQCMReplay::Run(const int kernel,const uint first,const uint second,co
          uint local_work[1]={local};
          kernelExecuteLoc(kernel,offset,work,local_work)
         }
-     }
-
-   if(!OpenCL.WaitAlphaGenKernel(kernel))
-     {
-      m_bConsistent=false;
-      return(Fail(AQC_REPLAY_INCONSISTENT,"Replay kernel completion could not be established"));
      }
 
    return(true);

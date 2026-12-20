@@ -20,24 +20,6 @@ bool CAlphaQCMGenerator::Allocate(CBufferFloat &buffer,const long elements)
   }
 
 //+------------------------------------------------------------------+
-//| Complete - Read the generator status                             |
-//+------------------------------------------------------------------+
-bool CAlphaQCMGenerator::Complete(const int kernel)
-  {
-   if(OpenCL.WaitAlphaGenKernel(kernel))
-      return(true);
-   if(OpenCL.ExecutionStatus(kernel)==CL_COMPLETE)
-     {
-      if(!IsStopped())
-         return(true);
-      ReturnFalse
-     }
-   m_unknown=true;
-   m_status=AQCM_UPDATE_INCONSISTENT;
-   ReturnFalseEx("OpenCL dispatch completion unknown; generator is closed")
-  }
-
-//+------------------------------------------------------------------+
 //| Grid - Run grid features and cosine kernels                      |
 //+------------------------------------------------------------------+
 bool CAlphaQCMGenerator::Grid(const int weight)
@@ -51,7 +33,7 @@ bool CAlphaQCMGenerator::Grid(const int weight)
    uint global[]={(uint)m_hidden*m_gridLanes,(uint)m_points};
    uint local[]={m_gridLanes,1};
    kernelExecuteLoc(kernel,offset,global,local)
-   return(Complete(kernel));
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -61,7 +43,7 @@ bool CAlphaQCMGenerator::Configure(COpenCLMy *context,const int candidates,const
                                    const int hidden,const int points,const float epsilon,const float bonus,const int frequencies)
   {
    m_status=AG_TECHNICAL;
-   if(!context||m_capacity!=0||m_unknown||candidates<1||length<2||embed<1||hidden<1||
+   if(!context||m_capacity!=0||candidates<1||length<2||embed<1||hidden<1||
       points<4||frequencies<0||epsilon<0||epsilon>1||bonus<0||!MathIsValidNumber(epsilon)||!MathIsValidNumber(bonus))
      {
       ReturnFalse
@@ -132,10 +114,6 @@ bool CAlphaQCMGenerator::Configure(COpenCLMy *context,const int candidates,const
    uint offset[]={0,0};
    uint global[]={(uint)m_frequencies,(uint)points};
    kernelExecute(kernel,offset,global)
-   if(!Complete(kernel))
-     {
-      ReturnFalse
-     }
    m_capacity=candidates;
    m_status=AG_OK;
    PrintFormat("AlphaQCM generation launch: candidate_chunk=%d token_chunk=%d group=%u grid_group=%u "
@@ -150,10 +128,6 @@ bool CAlphaQCMGenerator::Configure(COpenCLMy *context,const int candidates,const
 bool CAlphaQCMGenerator::Generate(const int config_buffer,const SAQCInferenceView &q,const SAQCInferenceView &iqn,
                                   const ulong seed,const ulong first_candidate,const int count,const bool warmup)
   {
-   if(m_unknown)
-     {
-      ReturnFalse
-     }
    m_status=AG_TECHNICAL;
    if(!OpenCL||m_capacity<1||count<1||count>m_capacity||config_buffer<0||
       (ulong)(count-1)>ULONG_MAX-first_candidate)
@@ -219,10 +193,6 @@ bool CAlphaQCMGenerator::Generate(const int config_buffer,const SAQCInferenceVie
          setArgument(kernel,26,begin)
          setArgument(kernel,27,end)
          kernelExecuteLoc(kernel,offset,global,local)
-         if(!Complete(kernel))
-           {
-            ReturnFalse
-           }
         }
      }
 
@@ -274,24 +244,6 @@ bool CAlphaQCMProfileGenerator::Allocate(CBufferFloat &buffer,const long element
   }
 
 //+------------------------------------------------------------------+
-//| Complete - Confirm a dispatch before reusing its buffers         |
-//+------------------------------------------------------------------+
-bool CAlphaQCMProfileGenerator::Complete(const int kernel)
-  {
-   if(OpenCL.WaitAlphaGenKernel(kernel))
-      return(true);
-   if(OpenCL.ExecutionStatus(kernel)==CL_COMPLETE)
-     {
-      if(!IsStopped())
-         return(true);
-      ReturnFalse
-     }
-   m_unknown=true;
-   m_status=AQCM_UPDATE_INCONSISTENT;
-   ReturnFalseEx("OpenCL dispatch completion unknown; the profile generator is closed")
-  }
-
-//+------------------------------------------------------------------+
 //| Grid - Evaluate the frozen IQN fraction embedding                |
 //+------------------------------------------------------------------+
 bool CAlphaQCMProfileGenerator::Grid(const int weights)
@@ -305,7 +257,7 @@ bool CAlphaQCMProfileGenerator::Grid(const int weights)
    uint global[]={(uint)m_hidden*m_gridLanes,(uint)m_points};
    uint local[]={m_gridLanes,1};
    kernelExecuteLoc(kernel,offset,global,local)
-   return(Complete(kernel));
+   return(true);
   }
 
 //+------------------------------------------------------------------+
@@ -319,7 +271,7 @@ bool CAlphaQCMProfileGenerator::Configure(CAlphaQCMOpenCL *context,const int can
   {
    m_status=AG_TECHNICAL;
    const int actions=ArraySize(arity);
-   if(!context||m_capacity!=0||m_unknown||candidates<1||length<2||length>64||
+   if(!context||m_capacity!=0||candidates<1||length<2||length>64||
       window<1||actions<=AG_OPEN||actions>64||ArraySize(lookback)!=actions||
       embed<2||hidden<1||points<4||frequencies<1||
       !MathIsValidNumber(epsilon)||epsilon<0.0f||epsilon>1.0f||
@@ -409,10 +361,6 @@ bool CAlphaQCMProfileGenerator::Configure(CAlphaQCMOpenCL *context,const int can
    uint offset[]={0,0};
    uint global[]={(uint)frequencies,(uint)points};
    kernelExecute(kernel,offset,global)
-   if(!Complete(kernel))
-     {
-      ReturnFalse
-     }
 
    m_capacity=candidates;
    m_length=length;
@@ -464,10 +412,6 @@ bool CAlphaQCMProfileGenerator::Generate(const SAQCInferenceView &q,const SAQCIn
                                          const bool warmup)
   {
    m_generated=false;
-   if(m_unknown)
-     {
-      ReturnFalse
-     }
    m_status=AG_TECHNICAL;
    if(!OpenCL||count<1||count>m_capacity||(ulong)(count-1)>ULONG_MAX-first_candidate||
       !CompatibleView(q,false)||!CompatibleView(iqn,true))
@@ -530,10 +474,6 @@ bool CAlphaQCMProfileGenerator::Generate(const SAQCInferenceView &q,const SAQCIn
          setArgument(kernel,26,begin)
          setArgument(kernel,27,end)
          kernelExecuteLoc(kernel,offset,global,local)
-         if(!Complete(kernel))
-           {
-            ReturnFalse
-           }
         }
      }
 

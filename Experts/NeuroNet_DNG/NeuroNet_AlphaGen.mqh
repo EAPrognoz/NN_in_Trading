@@ -196,7 +196,7 @@ bool CNeuronAlphaGenEvaluatorOCL::Mask(CBufferFloat*tokens,const int length)
 
 #ifdef ALPHAGEN_OPENCL_QUEUE_PROBES
 
-//--- a device copy fences earlier queue work without touching the formula.
+//--- Read the marker to verify the queued copy without changing the formula.
    setBuffer(def_k_AGCopySlice,def_ag_AGCopySlice_source,m_cConfig.GetIndex())
    setArgument(def_k_AGCopySlice,def_ag_AGCopySlice_source_offset,AG_CFG_MAX_TOKENS)
    setBuffer(def_k_AGCopySlice,def_ag_AGCopySlice_destination,m_cNumeric.GetIndex())
@@ -209,12 +209,6 @@ bool CNeuronAlphaGenEvaluatorOCL::Mask(CBufferFloat*tokens,const int length)
    //+------------------------------------------------------------------+
    kernelExecute(def_k_AGCopySlice,probe_offset,probe_global)
 
-   if(!OpenCL.WaitAlphaGenKernel(def_k_AGCopySlice))
-     {
-      PrintFormat("AlphaGen PRE-MASK queue failed: AGMask not submitted; prefix=%d max=%d token_count=%d token_buffer=%d mask_count=%d work_count=%d",
-                  length,m_iMaxTokens,tokens.Total(),tokens.GetIndex(),m_cMask.Total(),m_cMaskWork.Total());
-      ReturnFalse
-     }
    float marker[1]={-1};
 
    ResetLastError();
@@ -238,14 +232,6 @@ bool CNeuronAlphaGenEvaluatorOCL::Mask(CBufferFloat*tokens,const int length)
    //| kernelExecute - Implement kernelExecute                          |
    //+------------------------------------------------------------------+
    kernelExecute(def_k_AGMask,offset,global)
-#ifdef ALPHAGEN_OPENCL_QUEUE_PROBES
-   if(!OpenCL.WaitAlphaGenKernel(def_k_AGMask))
-     {
-      PrintFormat("AlphaGen MASK failed after successful queue probe: prefix=%d max=%d token_count=%d token_buffer=%d mask_count=%d work_count=%d expected_work=%d",
-                  length,m_iMaxTokens,tokens.Total(),tokens.GetIndex(),m_cMask.Total(),m_cMaskWork.Total(),AG_VOCABULARY*(m_iMaxTokens+1)*3);
-      ReturnFalse
-     }
-#endif
    return(true);
   }
 //+------------------------------------------------------------------+

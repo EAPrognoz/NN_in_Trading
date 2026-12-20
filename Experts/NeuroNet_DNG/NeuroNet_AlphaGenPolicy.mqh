@@ -635,7 +635,7 @@ bool CNeuronAlphaGenSearchPolicyOCL::GenerateBatch(const int count,CBufferFloat*
    uint local[]={lanes};
    kernelExecuteLoc(def_k_AGSearchGenerate,offset,global,local)
 
-   return(OpenCL.WaitAlphaGenKernel(def_k_AGSearchGenerate));
+   return(true);
   }
 //+------------------------------------------------------------------+
 //| ForwardPrefix - Implement ForwardPrefix                          |

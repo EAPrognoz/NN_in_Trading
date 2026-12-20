@@ -104,13 +104,6 @@ bool CAlphaGenPool::QCMRun(const int kernel,const int groups)
    uint offset[]={0},global[]={(uint)groups*lanes},local[]={lanes};
    m_iQCMStatus=AQCM_OPENCL_ERROR;
    kernelExecuteLoc(kernel,offset,global,local)
-   if(!OpenCL.WaitAlphaGenKernel(kernel))
-     {
-      if(OpenCL.ExecutionStatus(kernel)==CL_COMPLETE)
-         return(true);
-      m_bQCMUncertain=true;
-      ReturnFalse
-     }
    return(true);
   }
 

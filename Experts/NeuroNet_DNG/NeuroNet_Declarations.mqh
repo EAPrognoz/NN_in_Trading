@@ -575,8 +575,6 @@ public:
    //--- AlphaGenGroupSize - Implement AlphaGenGroupSize
    uint AlphaGenGroupSize(const int kernel,const uint maximum,const uint minimum);
 
-   //--- WaitAlphaGenKernel - Implement WaitAlphaGenKernel
-   bool WaitAlphaGenKernel(const int kernel);
   };
 
 //+------------------------------------------------------------------+
@@ -609,26 +607,6 @@ uint COpenCLMy::AlphaGenGroupSize(const int kernel,const uint maximum,const uint
       lanes*=2;
 
    return(lanes>=minimum&&lanes<=limit?lanes:0);
-  }
-
-//+------------------------------------------------------------------+
-//| WaitAlphaGenKernel - Wait for kernel completion                  |
-//+------------------------------------------------------------------+
-bool COpenCLMy::WaitAlphaGenKernel(const int kernel)
-  {
-   ulong started=GetTickCount64();
-   int   status=ExecutionStatus(kernel);
-   while(status>CL_COMPLETE&&!IsStopped()&&GetTickCount64()-started<10000)
-     {
-      Sleep(1);
-      status=ExecutionStatus(kernel);
-     }
-
-   if(status==CL_COMPLETE&&!IsStopped())
-      return(true);
-   PrintFormat("AlphaGen OpenCL kernel %s did not complete: status=%d error=%d",
-               GetKernelName(kernel),status,GetLastError());
-   ReturnFalse
   }
 
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
@@ -27951,11 +27929,10 @@ private:
    uint m_gridLanes;
    float m_epsilon;
    float m_bonus;
-   bool m_unknown;
 
 public:
    //--- CAlphaQCMGenerator - Initialize the object state
-   CAlphaQCMGenerator():OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),m_unknown(false) {}
+   CAlphaQCMGenerator():OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL) {}
 
    //--- Results - Return the results
    CBufferFloat      *Results(void) { return(GetPointer(m_packed)); }
@@ -27969,7 +27946,6 @@ public:
 
 private:
    bool Allocate(CBufferFloat &buffer,const long elements);
-   bool Complete(const int kernel);
    bool Grid(const int weight);
   };
 
@@ -28345,12 +28321,11 @@ private:
    float            m_epsilon;
    float            m_bonus;
    float            m_positionScale;
-   bool             m_unknown;
    bool             m_generated;
 
 public:
                      CAlphaQCMProfileGenerator(void):OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),
-                                                     m_unknown(false),m_generated(false) {}
+                                                     m_generated(false) {}
    static bool       Register(CAlphaQCMOpenCL *context);
    bool              Configure(CAlphaQCMOpenCL *context,const int candidates,const int length,const int window,
                                const int &arity[],const int &lookback[],const int embed,const int hidden,
@@ -28363,7 +28338,6 @@ public:
 
 private:
    bool              Allocate(CBufferFloat &buffer,const long elements);
-   bool              Complete(const int kernel);
    bool              Grid(const int weights);
    bool              CompatibleView(const SAQCInferenceView &view,const bool iqn);
   };
