@@ -309,7 +309,12 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    __local int shared;
    int w=cfg[AG_CFG_W],t=cfg[AG_CFG_MAX_TOKENS],cap=(int)cfg[AG_CFG_POOL]+1;
    int n=cfg[AG_CFG_IC_WINDOW],h=cfg[AG_CFG_HORIZON],offset=w-h-n;
-   int size=AGPoolBankSize(cfg),stride=AGPoolStride(cfg),count=banks[0];
+   int size=AGPoolBankSize(cfg),stride=AGPoolStride(cfg);
+   // Recovery reads the frozen Active bank and the already evaluated warmup rows.
+   const bool refit=mode==AQ_POOL_REFIT_ACTIVE;
+   const int span=refit?index:w;
+   __global float *source=banks+(refit?size:0);
+   int count=source[0];
    __global float *scratch=banks+2*size;
    __global float *raw=work+w*t+max(w*t,3*(t+1));
    __global float *valid=raw+w,*normalized=valid+w,*y=normalized+2*w;
@@ -319,8 +324,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    if(lane==0)
      {
       control[0]=AG_SKIP;control[1]=0;control[2]=0;control[3]=0;control[4]=0;
-      control[6]=count;control[7]=banks[size];fit[2]=0;
-      if(mode==2||mode==3)banks[3*size+9]=0;
+      control[6]=banks[0];control[7]=banks[size];fit[2]=0;
+      if(mode==2||mode==3||refit)banks[3*size+9]=0;
      }
 
    BarrierGlob
@@ -337,12 +342,13 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       if(lane==0)control[0]=AG_OK;
       return;
      }
-   AGPoolCopyGroup(banks,scratch,size);
+   AGPoolCopyGroup(source,scratch,size);
    if(mode!=1)
      {
       for(int i=lane;i<n;i+=lanes)
         {
-         float a=market[3*w+offset+i],b=market[3*w+offset+i+h];
+         const int at=3*span+(span-w)+offset+i;
+         float a=market[at],b=market[at+h];
 #ifdef AE_NORMALIZED
          raw[i]=b-a;
          valid[i]=(isfinite(a)&&isfinite(b))?
@@ -364,9 +370,22 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          const int tile=lane/width;
          const bool active=base+tile<count;
          const int column=min(base+tile,count-1);
-         __global const float *x=values+(size_t)column*2*w+offset;
-         const int result=AQNormalize(x,x+w,n,cfg,z+column*n,scratch+10+column*stride+5+t,
-                                      width,active,true,reduce);
+         __global const float *series=values+(size_t)column*2*span;
+         __global const float *x=series+(span-w)+offset;
+         int result=AQNormalize(x,x+span,n,cfg,z+column*n,scratch+10+column*stride+5+t,
+                                width,active,true,reduce);
+         if(refit)
+           {
+            // The fit excludes the last horizon, but the signal must cover it.
+            const int required=(int)cfg[AG_CFG_NORM_WINDOW]+(int)cfg[AG_CFG_CONTEXT]-1;
+            float missing=0;
+            if(active)
+               for(int i=span-required+lane%width;i<span;i+=width)
+                  if(series[span+i]==AG_INVALID)
+                     missing=1;
+            if(AQTileReduce(missing,width,1,reduce)>0&&result==AG_OK)
+               result=AG_INVALID;
+           }
          if(active&&lane%width==0)
            {
             entries[tile]=result;
@@ -378,8 +397,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          if(first<columns)
            {
             status=entries[first];
-            __global const float *failed=values+(size_t)(base+first)*2*w+offset;
-            AQRefreshFailure(work,2,status,base+first,offset,n,failed,failed+w);
+            __global const float *failed=values+(size_t)(base+first)*2*span+(span-w)+offset;
+            AQRefreshFailure(work,2,status,base+first,offset,n,failed,failed+span);
            }
         }
 
@@ -395,8 +414,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
               {
                if(p==column)
                  {
-                  __global const float *failed=values+(size_t)column*2*w+offset;
-                  AQRefreshFailure(work,2,AG_INVALID,column,offset,n,failed,failed+w);
+                  __global const float *failed=values+(size_t)column*2*span+(span-w)+offset;
+                  AQRefreshFailure(work,2,AG_INVALID,column,offset,n,failed,failed+span);
                   if(lane==0)
                      AGPoolCopyValues(record+1,work+4,4);
                  }
@@ -457,6 +476,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
            }
         }
      }
+   if(refit&&status==AG_OK&&(p==0||p==count))
+      status=AG_INVALID;
    if(status==AG_OK&&p>0)
      {
       status=AQRidge(z,y,n,p,-1,cfg,matrix,weights,raw,valid,normalized,stats,metric,reduce);
@@ -503,10 +524,10 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
 
    if(status!=AG_OK)
      {
-      AGPoolCopyGroup(banks,scratch,size);
+      AGPoolCopyGroup(source,scratch,size);
       if(lane==0)
         {
-         control[0]=status;
+         control[0]=refit&&status==AG_SKIP?AG_INVALID:status;
          if(mode==1&&status==AG_INVALID)
            {
             control[1]=cfg[AG_CFG_INVALID_TOKEN_REWARD];
@@ -528,6 +549,23 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       scratch[9]=1;
      }
    BarrierGlob
+   if(refit)
+     {
+      // Stage only. The regular publication transaction advances the generation.
+      if(metric[2]!=1)
+        {
+         if(lane==0)
+            control[0]=AG_INVALID;
+         return;
+        }
+      AGPoolCopyGroup(scratch,banks+3*size,size);
+      const int rs=AGPoolRingSize(cfg);
+      for(int i=lane;i<rs;i+=lanes)
+         rings[rs+i]=0;
+      if(lane==0)
+         control[0]=AG_OK;
+      return;
+     }
    AGPoolCopyGroup(scratch,banks,size);
    if(lane==0)
      {

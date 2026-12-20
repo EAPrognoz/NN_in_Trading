@@ -335,6 +335,7 @@
 #define def_k_AGPoolCopy 416
 #define AG_POOL_KERNEL_COUNT 417
 #define AG_POOL_RESTART 5
+#define AQ_POOL_REFIT_ACTIVE 5
 #define AG_POOL_CONTROL_SIZE 8
 #define AG_POOL_STATUS 0
 #define AG_POOL_REWARD 1

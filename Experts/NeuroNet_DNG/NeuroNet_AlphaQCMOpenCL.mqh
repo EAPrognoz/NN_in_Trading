@@ -309,6 +309,7 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       !Require(def_k_CopyBufferRaw,"CopyBufferRaw")||
       !Require(def_k_FeedForward,"FeedForward")||
       !Require(def_k_MatMult,"MatMult")||
+      !Require(500,"AQCMPoolOrdered")||
       !Require(501,"AQCMPoolScore")||
       !Require(502,"AQCMPoolAdvance")||
       !Require(504,"AQCMPoolHistoryGlobal"))
@@ -339,7 +340,6 @@ bool CAlphaQCMOpenCL::RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZAT
       !Require(def_k_AGReplayPrepare,"AGReplayPrepare")||
       !Require(def_k_CalcHiddenGradient,"CalcHiddenGradient")||
       !Require(def_k_LSTM_UpdateWeightsAdam,"LSTM_UpdateWeightsAdam")||
-      !Require(500,"AQCMPoolOrdered")||
       !Require(503,"AQCMPoolEvaluatePrepared")||
       !Require(530,"AQReplayTreeLeaves")||
       !Require(531,"AQReplayTreeLevel")||

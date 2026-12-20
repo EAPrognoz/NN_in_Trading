@@ -87,7 +87,7 @@ public:
 
    //--- QCMWarmup - Warm up the QCM signal state
    bool QCMWarmup(CBufferFloat *market,const bool first=false){return(QCMSignalStep(market,1,first,0));}
-   bool QCMRewarmActive(CBufferFloat *market,const bool recover_invalid);
+   bool QCMRewarmActive(CBufferFloat *market,const bool allow_refit,bool &staged);
    bool QCMRewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens);
    bool QCMValidateWorkspace(const int candidates);
    bool QCMValidLoadedActive(void) const;

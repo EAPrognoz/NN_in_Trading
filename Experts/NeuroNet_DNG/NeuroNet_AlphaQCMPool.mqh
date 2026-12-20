@@ -81,10 +81,8 @@ bool CAlphaGenPool::QCMEnsure(CBufferFloat &buffer,const long count)
    return(Allocate(buffer,(int)count));
   }
 
-// A single physical portion completes before rebinding any donor kernel.
-// An unknown completion excludes further dispatch and checkpointing.
 //+------------------------------------------------------------------+
-//| QCMRun - Run a pool kernel and wait for completion               |
+//| QCMRun - Enqueue a pool kernel                                   |
 //+------------------------------------------------------------------+
 bool CAlphaGenPool::QCMRun(const int kernel,const int groups)
   {
@@ -293,7 +291,7 @@ bool CAlphaGenPool::QCMOrdered(CBufferFloat *market,CBufferFloat *packed,CBuffer
          ReturnFalse
         }
      }
-   if(!m_cQCMFit.BufferRead())
+   if(mode!=AQ_POOL_REFIT_ACTIVE&&!m_cQCMFit.BufferRead())
      {
       m_bQCMUncertain=true;
       ReturnFalse
@@ -543,20 +541,40 @@ bool CAlphaGenPool::QCMPrepareAppend(CBufferFloat *market,const bool first)
 //+------------------------------------------------------------------+
 //| QCMRewarmActive - Rebuild active signal state for a new stream   |
 //+------------------------------------------------------------------+
-bool CAlphaGenPool::QCMRewarmActive(CBufferFloat *market,const bool recover_invalid)
+bool CAlphaGenPool::QCMRewarmActive(CBufferFloat *market,const bool allow_refit,bool &staged)
   {
-   // A new stream may reuse a timestamp and a device market buffer.
-   m_bQCMBaseline=false;m_iQCMBatch=0;m_uQCMWindow=0;
-   if(m_iHistoryCount>0)
+   staged=false;
+   m_bQCMBaseline=false;
+   m_iQCMBatch=0;
+   m_uQCMWindow=0;
+   int span=m_iHistoryCount>0?m_iHistoryCount:m_iWindow;
+   CBufferFloat *history=m_iHistoryCount>0?GetPointer(m_cHistory):market;
+   m_iHistoryCount=0;
+   if(!QCMSignalStep(history,3,true,span,true))
      {
-      if(!QCMSignalStep(GetPointer(m_cHistory),3,true,m_iHistoryCount,recover_invalid))
-        {
-         ReturnFalse
-        }
-      m_iHistoryCount=0;
-      return(true);
+      ReturnFalse
      }
-   return(QCMSignalStep(market,3,true,0,recover_invalid));
+//--- Prefer the original weights when a contiguous valid suffix suffices.
+   if(!allow_refit||m_cControl.At(AG_POOL_STATUS)!=AG_INVALID||
+      span-m_iLookback<m_iNorm+m_iContext-1)
+      return(true);
+
+   if(!QCMOrdered(history,GetPointer(m_cDummy),GetPointer(m_cHistoryValues),span,AQ_POOL_REFIT_ACTIVE))
+     {
+      ReturnFalse
+     }
+   if(m_cControl.At(AG_POOL_STATUS)!=AG_OK)
+      return(true);
+   if(!QCMSignalStep(history,2,true,span,true))
+     {
+      ReturnFalse
+     }
+   staged=m_cControl.At(AG_POOL_SIGNAL_READY)==1;
+   if(!staged&&!AbortPrepare())
+     {
+      ReturnFalse
+     }
+   return(true);
   }
 
 //+------------------------------------------------------------------+

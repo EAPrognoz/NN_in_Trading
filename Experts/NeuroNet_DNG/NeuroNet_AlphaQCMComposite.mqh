@@ -383,6 +383,7 @@ bool CNeuronAlphaQCMOCL::ObservePool(CNeuronBaseOCL *source,const int flags,cons
       return(true);
      }
 
+   bool staged=false;
    bool warmup=((flags&AG_FLAG_WARMUP)!=0);
    if(warmup)
      {
@@ -391,8 +392,20 @@ bool CNeuronAlphaQCMOCL::ObservePool(CNeuronBaseOCL *source,const int flags,cons
         {
          ReturnFalse
         }
-      if(!(first?m_cPool.QCMRewarmActive(market,m_loadMode==AQCM_INFER):m_cPool.QCMWarmup(market,false)))
+      bool allow_refit=m_iPendingTrade<0&&m_iTradeCount==0&&!HasTraining()&&!m_bPoolWarmup;
+      if(!(first?m_cPool.QCMRewarmActive(market,allow_refit,staged):m_cPool.QCMWarmup(market,false)))
          return(Broken(m_cPool.QCMStatus()));
+      if(staged)
+        {
+         int previous=ActiveCount();
+         if(m_activeGeneration==ULONG_MAX||!m_cPool.Commit()||!PoolControl()||
+            m_cPool.Control().At(AG_POOL_PUBLISHED)!=1)
+            return(Broken(AQCM_UPDATE_INCONSISTENT));
+         m_activeGeneration++;
+         m_bPublicationPermit=false;
+         PrintFormat("AlphaQCM Active refit %d -> %d generation=%I64u boundary=%I64u",
+                     previous,ActiveCount(),m_activeGeneration,boundary);
+        }
      }
    else
       if(boundary!=m_uObserved)
@@ -412,7 +425,7 @@ bool CNeuronAlphaQCMOCL::ObservePool(CNeuronBaseOCL *source,const int flags,cons
      {
       ReturnFalse
      }
-   if(m_cPool.Control().At(AG_POOL_SIGNAL_READY)!=1)
+   if(!staged&&m_cPool.Control().At(AG_POOL_SIGNAL_READY)!=1)
      {
       m_bWorkReady=false;
       m_iStatus=m_cPool.Control().At(AG_POOL_STATUS)==AG_WAIT?AG_WAIT:AG_INVALID;

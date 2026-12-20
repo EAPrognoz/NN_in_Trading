@@ -2278,6 +2278,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 
       if(qcm.Status()==AG_INVALID)
         {
+         if(!reset&&qcm.PoolStatus()==AG_INVALID)
+            rewarm_required=true;
          if(reset)
            {
             const bool retry_invalid=!training&&qcm.PoolStatus()==AG_INVALID;
