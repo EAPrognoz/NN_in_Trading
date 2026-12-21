@@ -2630,6 +2630,10 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    double before_volume=money.volume;
    ulong  before_requests=money.successful_requests;
    bool   executed=ExecuteTarget(target,bid,ask,boundary,decision_id);
+#ifdef ALPHAGEN_CUT_REVERSAL
+   if(training&&open_decision)
+      qcm.RecordTradeSide(money.pending||money.reconciling?0:money.volume);
+#endif
    invalid=target.invalid;
 #ifdef ALPHAGEN_DECISION_TRACE
    PrintFormat("AlphaQCM execution result=%d invalid=%d requested=%.8f actual=%.8f requests=%I64u pending=%d search_updates=%I64u trade_updates=%I64u",
@@ -3213,6 +3217,10 @@ void CAlphaQCMApplication::Tick()
             return;
            }
         }
+#ifdef ALPHAGEN_CUT_REVERSAL
+      if(training&&open_decision&&!money.pending&&!money.reconciling)
+         qcm.RecordTradeSide(money.volume);
+#endif
      }
    datetime current=iTime(_Symbol,TimeFrame,0);
    if(current>0&&current!=sample_boundary)

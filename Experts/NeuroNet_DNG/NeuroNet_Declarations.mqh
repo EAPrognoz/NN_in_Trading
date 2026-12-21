@@ -397,7 +397,7 @@ bool CNeuronBase::Load(int const file_handle)
   {
    activation=(ENUM_ACTIVATION)FileReadInteger(file_handle,INT_VALUE);
    optimization=(ENUM_OPTIMIZATION)FileReadInteger(file_handle,INT_VALUE);
-   t=(ENUM_OPTIMIZATION)FileReadInteger(file_handle,INT_VALUE);
+   t=FileReadInteger(file_handle,INT_VALUE);
 
    return(Connections.Load(file_handle));
   }
@@ -1321,8 +1321,24 @@ protected:
    COpenCLMy *OpenCL;
 
    //--- index of buffer
-   int m_myIndex;
+   int  m_myIndex;
+   uint m_adam_step;
 public:
+   //--- AdamBlockStep - Start each matrix at the restored layer step
+   uint AdamBlockStep(const uint start)
+     {
+      if(!m_adam_step)
+         m_adam_step=start;
+      return(m_adam_step);
+     }
+   //--- AdvanceAdamBlock - Update the layer high-water mark after enqueue
+   void AdvanceAdamBlock(uint &next)
+     {
+      m_adam_step++;
+      if(next<m_adam_step)
+         next=m_adam_step;
+     }
+
    bool LoadInferenceFinite(const int handle,COpenCLMy*receiver);
    /// Constructor
                      CBufferFloat(void);
@@ -1618,6 +1634,7 @@ protected:
 
    //--- count of iterations
    uint t;
+   uint m_adam_start;
 
    //---
    //--- index of neuron in layer
@@ -1705,6 +1722,17 @@ public:
      }
 
    //--- get index of first momentum matrix buffer (Adam)@return Index
+   //--- AdvanceAdamStep - Commit an externally managed parameter update
+   void AdvanceAdamStep(void)
+     {
+      t++;
+     }
+   //--- AdamScale - Use the next serialized update number
+   float AdamScale(void)const
+     {
+      return(AdamCorrection(t));
+     }
+
    //--- getFirstMomentumIndex - Read the first momentum index
    virtual int getFirstMomentumIndex(void)const
      {
@@ -4908,8 +4936,9 @@ protected:
 class CNeuronMultiModel:public CNeuronBaseOCL
   {
 protected:
-   int iModels;
-   int iUpdateModel;
+   int  iModels;
+   int  iUpdateModel;
+   uint m_model_step[];
 public:
    //--- CNeuronMultiModel - Use the default member initialization
                      CNeuronMultiModel(void){};
@@ -27172,6 +27201,10 @@ protected:
    int                             m_iTokenLengths[];
    ulong                           m_uTradeDecisions[];
    float                           m_fTradeRewards[];
+#ifdef ALPHAGEN_CUT_REVERSAL
+   int                             m_iPreviousSide;
+   int                             m_iPendingSide;
+#endif
    int                             m_iPhase;
    int                             m_iStatus;
    int                             m_iPrefixLength;
@@ -27279,6 +27312,15 @@ public:
      {
       return(m_bPoolWarmup);
      }
+
+#ifdef ALPHAGEN_CUT_REVERSAL
+   //--- RecordTradeSide - Keep the filled position for the pending decision
+   void         RecordTradeSide(const double volume)
+     {
+      if(m_iPendingTrade>=0)
+         m_iPendingSide=volume>0?1:(volume<0?-1:0);
+     }
+#endif
 
    //--- DiscardDecision - Discard the pending trade decision
    bool         DiscardDecision(void)
@@ -27615,6 +27657,7 @@ public:
 //+------------------------------------------------------------------+
 struct SAQCMatrix
   {
+   float                  correction;
    int                    weights;
    int                    gradient;
    int                    first;

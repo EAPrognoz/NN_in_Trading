@@ -595,6 +595,7 @@ bool CNeuronAlphaGenLSTMOCL::Apply(const bool prepared)
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_m,m_cFirstMomentumLSTM.GetIndex())
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_v,m_cSecondMomentumLSTM.GetIndex())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_l,lr)
+   setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_correction,AdamScale())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b1,b1)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint offset[]={0,0};

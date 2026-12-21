@@ -2297,6 +2297,10 @@ bool CAlphaGenApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    double before_volume=money.volume;
    ulong  before_requests=money.successful_requests;
    bool   executed=ExecuteTarget(target,bid,ask,boundary);
+#ifdef ALPHAGEN_CUT_REVERSAL
+   if(training&&open_decision)
+      agent.RecordTradeSide(money.pending||money.reconciling?0:money.volume);
+#endif
    invalid=target.invalid;
 #ifdef ALPHAGEN_DECISION_TRACE
    PrintFormat("AlphaGen execution result=%d invalid=%d requested=%.8f actual=%.8f requests=%I64u pending=%d search_updates=%I64u trade_updates=%I64u",
@@ -2852,6 +2856,10 @@ void CAlphaGenApplication::Tick()
             money.reconciling=false;
            }
         }
+#ifdef ALPHAGEN_CUT_REVERSAL
+      if(training&&open_decision&&!money.pending&&!money.reconciling)
+         agent.RecordTradeSide(money.volume);
+#endif
      }
 
 #ifndef NN_ALPHAEVAL

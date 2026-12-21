@@ -84,6 +84,17 @@ int AEHead=0;
 #define  b1                0.9f
 /** Second momentum multiplier of Adam optimization*/
 #define  b2                0.999f
+//+------------------------------------------------------------------+
+//| AdamCorrection - Scale only the adaptive part of an Adam step     |
+//+------------------------------------------------------------------+
+float AdamCorrection(const uint step)
+  {
+   if(step>=20000)
+      return(1.0f);
+   const double age=(double)MathMax(step,1);
+   return((float)(MathSqrt(1.0-MathPow((double)b2,age))/(1.0-MathPow((double)b1,age))));
+  }
+
 //--- pseudo-random sequence generator
 #define  xor128            rnd_t=(rnd_x^(rnd_x<<11)); \
                            rnd_x=rnd_y; \
@@ -1192,6 +1203,16 @@ union uaLongChar
 #define def_k_lstmuw_weights_gradient     1
 #define def_k_lstmuw_matrix_m             2
 #define def_k_lstmuw_matrix_v             3
+#define def_k_uwa_correction                11
+#define def_k_wuam_correction               10
+#define def_k_uwmulti_correction            12
+#define def_k_cuwa_correction               13
+#define def_k_euw_correction                13
+#define def_k_uwdoprif_correction           22
+#define def_k_ptuwa_correction              13
+#define def_k_rpbw_correction               8
+#define def_k_sua_correction                7
+#define def_k_lstmuw_correction           9
 #define def_k_lstmuw_l                    4
 #define def_k_lstmuw_b1                   5
 #define def_k_lstmuw_b2                   6

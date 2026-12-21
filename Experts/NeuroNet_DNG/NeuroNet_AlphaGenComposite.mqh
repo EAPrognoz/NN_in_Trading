@@ -26,6 +26,10 @@ CNeuronAlphaGenOCL::CNeuronAlphaGenOCL(void)
    m_iBatchGenerated=0;
    m_iBatchProcessed=0;
    m_iPendingTrade=-1;
+#ifdef ALPHAGEN_CUT_REVERSAL
+   m_iPreviousSide=0;
+   m_iPendingSide=0;
+#endif
    m_uBoundary=0;
    m_uObserved=0;
    m_uActionBoundary=0;
@@ -1063,6 +1067,18 @@ bool CNeuronAlphaGenOCL::Flush(void)
          ReturnFalse
         }
 
+#ifdef ALPHAGEN_CUT_REVERSAL
+//--- Both exposures are known only now. Preserve the previous bootstrap and value.
+   if(ALPHAGEN_CUT_REVERSAL&&row>0&&m_iPreviousSide*m_iPendingSide<0)
+     {
+      if(!Scalar(GetPointer(m_cTradeGAE),(row-1)*AG_GAE_FIELDS+AG_GAE_CONTINUE,0))
+        {
+         ReturnFalse
+        }
+     }
+   m_iPreviousSide=m_iPendingSide;
+   m_iPendingSide=0;
+#endif
    m_fTradeRewards[row]=reward;
    m_uEvent=event;
    m_iPendingTrade=-1;
@@ -1396,17 +1412,24 @@ bool CNeuronAlphaGenOCL::updateInputWeights(CNeuronBaseOCL*source)
       ReturnFalse
      }
 
+   bool updated=m_bGradientReady;
+   bool ok=true;
+#ifdef NN_ALPHAEVAL
+   if(m_iTrainingKind==2)
+      ok=m_cTrading.Accumulate(m_iExample==0,m_iExample+1==m_iTradeCount,m_bGradientReady,updated);
+   else
+#endif
    if(m_bGradientReady)
+      ok=m_iTrainingKind==1?m_cSearch.Apply():m_cTrading.Apply();
+
+   if(!ok)
      {
-      bool ok=m_iTrainingKind==1?m_cSearch.Apply():m_cTrading.Apply();
-
-      if(!ok)
-        {
-         m_bCorrupted=true;
-         m_iStatus=AG_CORRUPTED;
-         ReturnFalse
-        }
-
+      m_bCorrupted=true;
+      m_iStatus=AG_CORRUPTED;
+      ReturnFalse
+     }
+   if(updated)
+     {
       if(m_iTrainingKind==1)
          m_uTokenUpdates++;
       else

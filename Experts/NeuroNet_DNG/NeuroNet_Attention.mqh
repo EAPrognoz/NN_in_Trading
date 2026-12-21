@@ -2931,7 +2931,7 @@ bool CNeuronMLMHAttentionOCL::ConvolutuionUpdateWeights(CBufferFloat*weights,
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_i,inputs.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_m,momentum1.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_v,momentum2.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamCorrection(momentum1.AdamBlockStep(m_adam_start));
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_inputs,inputs.Total())
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_l,lt)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_b1,b1)
@@ -2941,7 +2941,7 @@ bool CNeuronMLMHAttentionOCL::ConvolutuionUpdateWeights(CBufferFloat*weights,
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_step,(int)step)
          ResetLastError();
          kernelExecute(def_k_UpdateWeightsConvAdam,global_work_offset,global_work_size)
-         t++;
+         momentum1.AdvanceAdamBlock(t);
          break;
       case ADAM_MINI:
 
@@ -2975,7 +2975,7 @@ bool CNeuronMLMHAttentionOCL::ConvolutuionUpdateWeights(CBufferFloat*weights,
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_i,inputs.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_m,momentum1.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_v,momentum2.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamCorrection(momentum1.AdamBlockStep(m_adam_start));
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_inputs,inputs.Total())
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_l,lt)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b1,b1)
@@ -2983,7 +2983,7 @@ bool CNeuronMLMHAttentionOCL::ConvolutuionUpdateWeights(CBufferFloat*weights,
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_step,(int)step)
          ResetLastError();
          kernelExecuteLoc(def_k_UpdateWeightsConvAdamMini,global_work_offset_am,global_work_size_am,local_work_size_am)
-         t++;
+         momentum1.AdvanceAdamBlock(t);
          break;
 
       //---
@@ -3298,7 +3298,9 @@ bool CNeuronMLMHAttentionOCL::ConvolutuionUpdateWeights(CBufferFloat*weights,
       setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+      setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamCorrection(momentum1.AdamBlockStep(m_adam_start)))
       kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+      momentum1.AdvanceAdamBlock(t);
      }
    else
      {
@@ -6120,11 +6122,12 @@ bool CNeuronXCiTOCL::BatchNormUpdateWeights(CBufferFloat*options,CBufferFloat*ou
      {
       setBuffer(def_k_UpdateBatchOptionsAdam,def_k_buoa_options,options.GetIndex())
       setBuffer(def_k_UpdateBatchOptionsAdam,def_k_buoa_matrix_g,out_g.GetIndex())
-      setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_l,lr)
+      setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_l,lr*AdamCorrection(options.AdamBlockStep(m_adam_start)))
       setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_b1,b1)
       setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_b2,b2)
       ResetLastError();
       kernelExecute(def_k_UpdateBatchOptionsAdam,global_work_offset,global_work_size)
+      options.AdvanceAdamBlock(t);
 #ifdef  _DEBUG
       if(!options.BufferRead())
         {
@@ -7052,7 +7055,9 @@ bool CNeuronDOTOCL::updateRelativePositionsBias(void)
    setArgument(def_k_RPBUpdateAdam,def_k_rpbw_b1,b1)
    setArgument(def_k_RPBUpdateAdam,def_k_rpbw_b2,b2)
    ResetLastError();
+   setArgument(def_k_RPBUpdateAdam,def_k_rpbw_correction,cRelativePositionsBias.AdamScale())
    kernelExecute(def_k_RPBUpdateAdam,global_work_offset,global_work_size)
+   cRelativePositionsBias.AdvanceAdamStep();
 #ifdef  _DEBUG
    if(!cRelativePositionsBias.getOutput().BufferRead())
      {
@@ -10847,6 +10852,7 @@ bool CNeuronNODEOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_l,lr)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_b1,b1)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_b2,b2)
+   setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_correction,AdamScale())
    kernelExecute(def_k_NODEF_UpdateWeightsAdam,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!((CBufferFloat*)cWeights.At(0)).BufferRead())
@@ -10875,7 +10881,9 @@ bool CNeuronNODEOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_l,lr)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_b1,b1)
    setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_b2,b2)
+   setArgument(def_k_NODEF_UpdateWeightsAdam,def_k_uwdoprif_correction,AdamScale())
    kernelExecute(def_k_NODEF_UpdateWeightsAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!((CBufferFloat*)cWeights.At(3)).BufferRead())
      {
@@ -12965,7 +12973,7 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
       setBuffer(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_matrix_i,inputs.GetIndex())
       setBuffer(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_matrix_m,momentum1.GetIndex())
       setBuffer(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_matrix_v,momentum2.GetIndex())
-      float lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+      float lt=lr*AdamCorrection(momentum1.AdamBlockStep(m_adam_start));
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_inputs,int(inputs.Total()/2))
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_l,lt)
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_b1,b1)
@@ -12975,13 +12983,13 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_step,(int)step)
       ResetLastError();
       kernelExecute(def_k_UpdateWeightsComplexConvAdam,global_work_offset,global_work_size)
+      momentum1.AdvanceAdamBlock(t);
 #ifdef  _DEBUG
       if(!weights.BufferRead())
         {
          ReturnFalse
         }
 #endif
-      t++;
      }
 
 //---
@@ -30483,7 +30491,7 @@ bool CNeuronMHConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
 
    uint  global_work_offset[1]={0};
    uint  global_work_size[1]={WeightsConv.Total()};
-   float lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+   float lt=lr*AdamScale();
    ResetLastError();
    const int kernel=def_k_UpdateWeightsMHConvAdam;
    setArgument(kernel,def_k_uwmhca_count,(int)(Output.Total()/(iWindowOut*iVariables)))
@@ -33171,12 +33179,13 @@ bool CNeuronMaskMultiWinConv::updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBuffe
    setArgument(kernel,def_k_uwmmwc_inputs,NeuronOCL.Neurons()/iVariables)
    setArgument(kernel,def_k_uwmmwc_outputs,Neurons()/iVariables)
    setArgument(kernel,def_k_uwmmwc_windows_total,(int)iWindowsTotal)
-   setArgument(kernel,def_k_uwmmwc_l,lr)
+   setArgument(kernel,def_k_uwmmwc_l,lr*AdamScale())
    setArgument(kernel,def_k_uwmmwc_b1,b1)
    setArgument(kernel,def_k_uwmmwc_b2,b2)
 
 //---
    kernelExecute(kernel,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!WeightsConv.BufferRead())
      {

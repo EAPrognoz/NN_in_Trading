@@ -261,7 +261,7 @@ __kernel void AQCProductGrad(__global const float *dv,__global const float *psi,
 // Prospective native Adam preflight. One group per parameter owner.
 __kernel void AQCParameterCheck(__global const float *w,__global const float *g,
                                 __global const float *m,__global const float *v,__global float *flags,
-                                int offset,int count,int D,float learning,float beta1,float beta2)
+                                int offset,int count,int D,float learning,float beta1,float beta2,float correction)
   {
    __local float part[128];
    int bad=0;
@@ -271,7 +271,7 @@ __kernel void AQCParameterCheck(__global const float *w,__global const float *g,
      {
       float grad=limits.x>limits.y?(g[k]/limits.x)*limits.y:g[k];
       float mt=beta1*m[k]+(1-beta1)*grad,vt=beta2*v[k]+(1-beta2)*(grad*grad);
-      float delta=learning*(mt/AdamDenominator(vt)-(l1*sign(w[k])+l2*w[k]/D));
+      float delta=learning*(correction*(mt/AdamDenominator(vt))-(l1*sign(w[k])+l2*w[k]/D));
       bad|=!isfinite(w[k])||!isfinite(g[k])||!isfinite(m[k])||!isfinite(v[k])||v[k]<0||
            !isfinite(mt)||!isfinite(vt)||vt<0||!isfinite(delta)||!isfinite(w[k]+delta);
      }

@@ -12,12 +12,20 @@ input bool PPOProfile=false;
 #define ALPHAGEN_PPO_PROFILE PPOProfile
 input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
 #define ALPHAGEN_TRADE_BACKWARD_BARS TradeBackwardBars
+input int TradeMiniBatch=8;       // Valid examples per trading Adam step (1 to 128)
+#define ALPHAGEN_TRADE_MINI_BATCH TradeMiniBatch
+input bool ClipTradeExample=false; // Limit the L2 norm before mini-batch averaging
+#define ALPHAGEN_CLIP_TRADE_EXAMPLE ClipTradeExample
+input bool CutReversalGAE=true;   // Stop GAE carry on a direct position reversal
+#define ALPHAGEN_CUT_REVERSAL CutReversalGAE
 #include "Trajectory.mqh"
 //+------------------------------------------------------------------+
 //| OnInit - Start the selected application                          |
 //+------------------------------------------------------------------+
 int OnInit()
   {
+   if(TradeMiniBatch<1||TradeMiniBatch>AG_TRADING_ROLLOUT)
+      return(INIT_PARAMETERS_INCORRECT);
    return(TradeBackwardBars>=0&&StartModel(true,false)&&EventSetTimer(1)?INIT_SUCCEEDED:INIT_FAILED);
   }
 //+------------------------------------------------------------------+

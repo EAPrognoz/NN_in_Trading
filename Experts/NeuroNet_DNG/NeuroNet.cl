@@ -724,7 +724,7 @@ __kernel void UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weights ma
                                 const float          l, ///< Learning rates
                                 const float          b1, ///< First momentum multiplier
                                 const float          b2, ///< Second momentum multiplier
-                                __global float *norm_data,int measure)
+                                __global float *norm_data,int measure,float correction)
   {
    const int i=get_global_id(0);
    const int j=get_global_id(1);
@@ -744,7 +744,7 @@ __kernel void UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weights ma
    float mt=IsNaNOrInf(b1*m+(1-b1)*g,0);
    float vt=IsNaNOrInf(b2*v+(1-b2)*(g*g),0);
    float delta=
-      IsNaNOrInf(l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight)),0);
+      IsNaNOrInf(l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight)),0);
 
    if(fabs(delta)>0)
       matrix_w[wi]=IsNaNOrInf(matrix_w[wi]+delta,0);
@@ -2620,7 +2620,7 @@ __kernel void LSTM_UpdateWeightsAdam(__global float*weights, ///<[in,out] Weight
                                      const float    l, ///< Learning rates
                                      const float    b1, ///< First momentum multiplier
                                      const float    b2, ///< Second momentum multiplier
-                                     __global const float *norm_data,int prepared)
+                                     __global const float *norm_data,int prepared,float correction)
   {
    const uint id=get_global_id(0);
    const uint total=get_global_size(0);
@@ -2634,7 +2634,7 @@ __kernel void LSTM_UpdateWeightsAdam(__global float*weights, ///<[in,out] Weight
    float      mt=b1*IsNaNOrInf(matrix_m[wi],0)+(1-b1)*g;
    float      vt=b2*IsNaNOrInf(matrix_v[wi],1)+(1-b2)*(g*g);
    float      weight=IsNaNOrInf(weights[wi],0);
-   float      delta=l*(mt/AdamDenominator(vt)-
+   float      delta=l*(correction*(mt/AdamDenominator(vt))-
                       (l1*sign(weight)+l2*weight/total));
    weights[wi]=IsNaNOrInf(weight+delta,0);
    matrix_m[wi]=mt;
@@ -3699,7 +3699,7 @@ __kernel void UpdateWeightsAdamMultiModels(
    const float          b1, ///< First momentum multiplier
    const float          b2, ///< Second momentum multiplier
    const int            model,
-   __global float *norm_data,int measure)
+   __global float *norm_data,int measure,float correction)
   {
    if(measure) norm_data[2+GradientIndex()]=0.0f;
    const int outputs=get_global_size(0);
@@ -3761,7 +3761,7 @@ __kernel void UpdateWeightsAdamMultiModels(
    float4 mt=b1*m+(1-b1)*g;
    float4 vt=b2*v+(1-b2)*(g*g);
    float4 delta=
-      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
+      l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight));
 
    switch(min(inputs-j*4,3))
      {
@@ -4007,7 +4007,7 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
                                        const float          l, ///< Learning rates
                                        const float          b1, ///< First momentum multiplier
                                        const float          b2, ///< Second momentum multiplier
-                                       __global float *norm_data,int measure)
+                                       __global float *norm_data,int measure,float correction)
   {
    if(measure) norm_data[2+GradientIndex()]=0.0f;
    const int i=get_global_id(0);
@@ -4026,7 +4026,7 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
    float mt=b1*matrix_m[wi]+(1-b1)*g;
    float vt=b2*matrix_v[wi]+(1-b2)*(g*g);
    float delta=
-      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
+      l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       matrix_w[wi]=matrix_w[wi]+delta;
@@ -4052,8 +4052,8 @@ __kernel void SoftUpdateAdam(__global float*target,__global const float*source,
                              __global float *matrix_v, ///<[in,out] Matrix of seconfd momentum
                              const float    tau, ///<[in] Multiplicator Tau
                              const float    b1, ///< First momentum multiplier
-                             const float    b2 ///< Second momentum multiplier
-                            )
+                             const float    b2, ///< Second momentum multiplier
+                             const float    correction)
   {
    const int i=get_global_id(0);
    float     m;
@@ -4065,7 +4065,7 @@ __kernel void SoftUpdateAdam(__global float*target,__global const float*source,
    float g=source[i]-weight;
    m=b1*m+(1-b1)*g;
    v=b2*v+(1-b2)*(g*g);
-   float delta=(1-tau)*m/AdamDenominator(v);
+   float delta=(1-tau)*correction*(m/AdamDenominator(v));
 
    if(fabs(delta)>0)
       target[i]=weight+delta;
@@ -4370,7 +4370,7 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
                                          const float          l, ///< Learning rates
       const float          b1, ///< First momentum multiplier
       const float          b2, ///< Second momentum multiplier
-      __global float *norm_data,int measure)
+      __global float *norm_data,int measure,float correction)
   {
    const int i=get_global_id(0);
    int       emb=-1;
@@ -4400,7 +4400,7 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
    float mt=b1*matrix_m[i]+(1-b1)*g;
    float vt=b2*matrix_v[i]+(1-b2)*(g*g);
    float delta=
-      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
+      l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       weights[i]=weights[i]+delta;
@@ -5012,7 +5012,7 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
                             __global float *matrix_v, ///<[in,out] Matrix of seconfd momentum
                             const float    b1, ///< First momentum multiplier
                             const float    b2, ///< Second momentum multiplier
-                            __global float *norm_data,int measure)
+                            __global float *norm_data,int measure,float correction)
   {
    const int i=get_global_id(0);
    float     m;
@@ -5025,7 +5025,7 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
    ClipL2(g,g)
    m=b1*m+(1-b1)*g;
    v=b2*v+(1-b2)*(g*g);
-   float delta=m/AdamDenominator(v);
+   float delta=correction*(m/AdamDenominator(v));
    target[i]=weight+delta;
    matrix_m[i]=m;
    matrix_v[i]=v;
@@ -5494,7 +5494,7 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
                                       const float          l, ///< Learning rates
                                       const float          b1, ///< First momentum multiplier
                                       const float          b2, ///< Second momentum multiplier
-                                      __global float *norm_data,int measure)
+                                      __global float *norm_data,int measure,float correction)
   {
    const int d_in=get_global_id(0);
    const int dimension_in=get_global_size(0);
@@ -5547,7 +5547,7 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
    float mt=b1*matrix_m[weight_shift]+(1-b1)*g;
    float vt=b2*matrix_v[weight_shift]+(1-b2)*(g*g);
    float delta=
-      l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
+      l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       matrix_w[weight_shift]=
@@ -6097,7 +6097,7 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
                                      const float          b1,
                                      const float          b2,
                                      int                  step,
-                                     int total,__global float *norm_data,int measure)
+                                     int total,__global float *norm_data,int measure,float correction)
   {
    const int c=get_global_id(0);
    const int r=get_global_id(1);
@@ -6135,7 +6135,7 @@ __kernel void PatchUpdateWeightsAdam(__global float*weights,
    ClipL2(grad,grad)
    float mt=b1*weights_m[shift_weights]+(1-b1)*grad;
    float vt=b2*weights_v[shift_weights]+(1-b2)*(grad*grad);
-   float delta=l*(mt/AdamDenominator(vt)-(l1*sign(weight)+l2*weight));
+   float delta=l*(correction*(mt/AdamDenominator(vt))-(l1*sign(weight)+l2*weight));
 
    if(fabs(delta)>0)
       weights[shift_weights]=weight+delta;
@@ -7706,7 +7706,7 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
                                     const float          l, ///< Learning rates
                                     const float          b1, ///< First momentum multiplier
                                     const float          b2, ///< Second momentum multiplier
-                                    __global float *norm_data,int measure)
+                                    __global float *norm_data,int measure,float correction)
   {
 //--- inputs
    const size_t i=get_local_id(0);
@@ -7752,7 +7752,7 @@ __kernel void UpdateWeightsAdamMini(__global float*matrix_w, ///<[in,out] Weight
       m=0;
 
 //---
-   float delta=l*(m/AdamDenominator(temp[0])-(l1*sign(weight)+l2*weight));
+   float delta=l*(correction*(m/AdamDenominator(temp[0]))-(l1*sign(weight)+l2*weight));
 
    if(isnan(delta)||isinf(delta))
       delta=0;

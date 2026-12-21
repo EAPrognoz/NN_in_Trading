@@ -164,11 +164,17 @@ protected:
 
 #ifdef NN_ALPHAEVAL
    CBufferFloat m_cClipStats;
-   bool ClipTradeGradient(void);
+   CBufferFloat m_cTradeMean;
+   int          m_iAccepted;
+   bool         ClipTradeGradient(bool accept,bool finish);
 #endif
+   bool         ApplyAdam(bool prepared);
 
 public:
    CNeuronAlphaGenTradingPolicyOCL(void);
+#ifdef NN_ALPHAEVAL
+   bool Accumulate(bool first,bool finish,bool accept,bool &updated);
+#endif
    bool Configure(COpenCLMy*context,const float&config[],const uint seed);
    bool Encode(CBufferFloat*signal,const int length,CBufferFloat*anchor=NULL);
    bool Heads(CBufferFloat*account,const int mode=0);

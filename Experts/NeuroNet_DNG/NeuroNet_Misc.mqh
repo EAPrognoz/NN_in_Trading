@@ -37,7 +37,14 @@ bool CNeuronMultiModel::Init(uint numInputs,
    OpenCL=open_cl;
    optimization=ADAM;
    iBatch=1;
+   if(models<=0||ArrayResize(m_model_step,models)!=models)
+     {
+      ReturnFalse
+     }
    iModels=models;
+   iUpdateModel=0;
+   t=1;
+   ArrayInitialize(m_model_step,1);
 
 //---
    if(CheckPointer(Output)==POINTER_INVALID)
@@ -266,22 +273,24 @@ bool CNeuronMultiModel::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_UWMultiModels,def_k_uwa_matrix_i,NeuronOCL.getOutputIndex())
    setBuffer(def_k_UWMultiModels,def_k_uwa_matrix_m,getFirstMomentumIndex())
    setBuffer(def_k_UWMultiModels,def_k_uwa_matrix_v,getSecondMomentumIndex())
-   lt=(float)(lr*sqrt(1-pow(b2,(float)t))/(1-pow(b1,(float)t)));
+   lt=AdamCorrection(m_model_step[iUpdateModel]);
    setArgument(def_k_UWMultiModels,def_k_uwa_inputs,NeuronOCL.Neurons()/iModels)
-   setArgument(def_k_UWMultiModels,def_k_uwa_l,lt)
+   setArgument(def_k_UWMultiModels,def_k_uwa_l,lr)
    setArgument(def_k_UWMultiModels,def_k_uwa_b1,b1)
    setArgument(def_k_UWMultiModels,def_k_uwa_b2,b2)
    setArgument(def_k_UWMultiModels,def_k_uwa_model,iUpdateModel)
    global_work_size[1]=(global_work_size[1]+3)/4;
    ResetLastError();
+   setArgument(def_k_UWMultiModels,def_k_uwmulti_correction,lt)
    kernelExecute(def_k_UWMultiModels,global_work_offset,global_work_size)
+   m_model_step[iUpdateModel]++;
+   t++;
 #ifdef  _DEBUG
    if(!Weights.BufferRead())
      {
       ReturnFalse
      }
 #endif
-   t++;
 
 //---
    return(true);
@@ -315,6 +324,14 @@ bool CNeuronMultiModel::Load(const int file_handle)
      }
 
    iModels=FileReadInteger(file_handle);
+   if(iModels<=0||iModels>Output.Total()||ArrayResize(m_model_step,iModels)!=iModels)
+     {
+      ReturnFalse
+     }
+//--- The existing checkpoint stores only the combined update count.
+   iUpdateModel=0;
+   uint start=1+(t>0?t-1:0)/(uint)iModels;
+   ArrayInitialize(m_model_step,start);
 
 //---
    return(true);
@@ -615,12 +632,13 @@ bool CNeuronConcatenate::updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloa
          setBuffer(def_k_ConcatUpdWeightsAdam,def_k_cuwa_matrix_i2,SecondInput.GetIndex())
          setBuffer(def_k_ConcatUpdWeightsAdam,def_k_cuwa_matrix_m,ConcFirstMomentum.GetIndex())
          setBuffer(def_k_ConcatUpdWeightsAdam,def_k_cuwa_matrix_v,ConcSecondMomentum.GetIndex())
-         lt=(float)(lr*sqrt(1-pow(b2,(float)t))/(1-pow(b1,(float)t)));
+         lt=AdamScale();
          setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_inputs1,NeuronOCL.Neurons())
          setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_inputs2,i_SecondInputs)
-         setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_l,lt)
+         setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_l,lr)
          setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_b1,b1)
          setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_b2,b2)
+         setArgument(def_k_ConcatUpdWeightsAdam,def_k_cuwa_correction,lt)
          kernelExecute(def_k_ConcatUpdWeightsAdam,global_work_offset,global_work_size)
          t++;
          break;
@@ -789,7 +807,9 @@ bool CNeuronConcatenate::WeightsUpdate(CNeuronBaseOCL*source,float tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+      setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamScale())
       kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+      t++;
 #ifdef  _DEBUG
       if(!ConcFirstMomentum.BufferRead())
         {

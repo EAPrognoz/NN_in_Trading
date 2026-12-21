@@ -138,6 +138,7 @@ bool CNeuronAlphaQCMEncoderOCL::MatrixView(const int id,SAQCMatrix &v)
       CAlphaQCMRecurrentOwner *owner=(id==1?GetPointer(m_first):GetPointer(m_second));
       v.weights=owner.RecurrentWeightsIndex();
       v.gradient=owner.WeightGradient();
+      v.correction=owner.AdamScale();
       v.first=owner.FirstIndex(); v.second=owner.SecondIndex();
       v.width=(id==1?m_E:m_H)+m_H+1;
       v.rows=4*m_H;
@@ -168,6 +169,7 @@ bool CNeuronAlphaQCMEncoderOCL::MatrixView(const int id,SAQCMatrix &v)
          v.rows=m_H;
         }
       v.weights=owner.getWeightsIndex(); v.gradient=owner.WeightGradient().GetIndex();
+      v.correction=owner.AdamScale();
       v.first=owner.getFirstMomentumIndex(); v.second=owner.getSecondMomentumIndex();
      }
    if(v.weights<0||v.gradient<0||v.first<0||v.second<0)
@@ -750,6 +752,7 @@ bool CNeuronAlphaQCMEncoderOCL::Preflight(const int flags,const int offset,const
       setArgument(k,8,lr)
       setArgument(k,9,b1)
       setArgument(k,10,b2)
+      setArgument(k,11,v.correction)
       if(!AQCNetGroups(OpenCL,k,1))
         {
          ReturnFalse

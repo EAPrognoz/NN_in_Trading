@@ -168,7 +168,7 @@ bool CNeuron::updateInputWeights(CLayer*&prevLayer)
      }
 
 //---
-   float lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+   float lt=lr*AdamCorrection((uint)t);
    int   total=prevLayer.Total();
 
    for(int n=0;n<total&&!IsStopped();n++)
@@ -191,6 +191,8 @@ bool CNeuron::updateInputWeights(CLayer*&prevLayer)
      }
 
 //---
+   if(optimization!=SGD)
+      t++;
    return(true);
   }
 //+------------------------------------------------------------------+
@@ -6587,7 +6589,7 @@ bool CNeuronConv::updateInputWeights(CLayer*&prevLayer)
 
 //---
    CConnection *con;
-   float       lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+   float       lt=lr*AdamCorrection((uint)t);
 
    float derivatives[];
    if(ArrayResize(derivatives,iWindow)!=iWindow)
@@ -6634,11 +6636,12 @@ bool CNeuronConv::updateInputWeights(CLayer*&prevLayer)
          con.mt=b1*con.mt+(1-b1)*delta;
          con.vt=(float)(b2*con.vt+(1-b2)*MathPow((double)delta,2.0)+0.00000001);
          con.weight+=con.deltaWeight=(float)(lt*con.mt/MathSqrt(MathMax(con.vt,FLT_MIN)));
-         t++;
         }
      }
 
 //---
+   if(optimization!=SGD)
+      t++;
    return(true);
   }
 //+------------------------------------------------------------------+
@@ -16561,7 +16564,7 @@ CNet::~CNet(void)
 //+------------------------------------------------------------------+
 //| CBufferFloat - Constructor: initializes the CBufferFloat layer...|
 //+------------------------------------------------------------------+
-CBufferFloat::CBufferFloat(void):m_myIndex(INVALID_HANDLE)
+CBufferFloat::CBufferFloat(void):m_myIndex(INVALID_HANDLE),m_adam_step(0)
   {
    OpenCL=NULL;
   }
@@ -17022,6 +17025,7 @@ bool CBufferFloat::Save(const int file_handle)
 //+------------------------------------------------------------------+
 bool CBufferFloat::Load(const int file_handle)
   {
+   m_adam_step=0;
 //--- isolate this serialized read from an unrelated preceding terminal error.
    ResetLastError();
 
@@ -17220,6 +17224,7 @@ CNeuronBaseOCL::CNeuronBaseOCL(void):alpha(momentum),
    activation(None),
    optimization(ADAM),
    t(1),
+   m_adam_start(1),
    bTrain(true)
   {
    OpenCL=NULL;
@@ -17752,9 +17757,9 @@ bool CNeuronBaseOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(def_k_UpdateWeightsAdam,def_k_uwa_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(def_k_UpdateWeightsAdam,def_k_uwa_matrix_m,NeuronOCL.getFirstMomentumIndex())
          setBuffer(def_k_UpdateWeightsAdam,def_k_uwa_matrix_v,NeuronOCL.getSecondMomentumIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=AdamScale();
          setArgument(def_k_UpdateWeightsAdam,def_k_uwa_inputs,NeuronOCL.Neurons())
-         setArgument(def_k_UpdateWeightsAdam,def_k_uwa_l,lt)
+         setArgument(def_k_UpdateWeightsAdam,def_k_uwa_l,lr)
          setArgument(def_k_UpdateWeightsAdam,def_k_uwa_b1,b1)
          setArgument(def_k_UpdateWeightsAdam,def_k_uwa_b2,b2)
 
@@ -17762,6 +17767,7 @@ bool CNeuronBaseOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
+         setArgument(def_k_UpdateWeightsAdam,def_k_uwa_correction,lt)
          kernelExecute(def_k_UpdateWeightsAdam,global_work_offset,global_work_size)
          t++;
          break;
@@ -17794,8 +17800,8 @@ bool CNeuronBaseOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(def_k_UpdateWeightsAdamMini,def_k_wuam_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(def_k_UpdateWeightsAdamMini,def_k_wuam_matrix_m,NeuronOCL.getFirstMomentumIndex())
          setBuffer(def_k_UpdateWeightsAdamMini,def_k_wuam_matrix_v,NeuronOCL.getSecondMomentumIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
-         setArgument(def_k_UpdateWeightsAdamMini,def_k_wuam_l,lt)
+         lt=AdamScale();
+         setArgument(def_k_UpdateWeightsAdamMini,def_k_wuam_l,lr)
          setArgument(def_k_UpdateWeightsAdamMini,def_k_wuam_b1,b1)
          setArgument(def_k_UpdateWeightsAdamMini,def_k_wuam_b2,b2)
          global_work_size[0]=NeuronOCL.Neurons()+1;
@@ -17807,6 +17813,7 @@ bool CNeuronBaseOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
+         setArgument(def_k_UpdateWeightsAdamMini,def_k_wuam_correction,lt)
          kernelExecuteLoc(def_k_UpdateWeightsAdamMini,global_work_offset,global_work_size,local_work_size)
          t++;
          break;
@@ -18449,6 +18456,7 @@ bool CNeuronBaseOCL::Load(const int file_handle)
    optimization=(ENUM_OPTIMIZATION)FileReadInteger(file_handle,INT_VALUE);
    iBatch=(uint)FileReadInteger(file_handle,INT_VALUE);
    t=(uint)FileReadInteger(file_handle,INT_VALUE);
+   m_adam_start=t;
    bTrain=(bool)FileReadInteger(file_handle,INT_VALUE);
 
    if(CheckPointer(Output)==POINTER_INVALID)
@@ -19515,7 +19523,7 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_m,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_v,SecondMomentumConv.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamScale();
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_inputs,NeuronOCL.Neurons()/iVariables)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_l,lt)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_b1,b1)
@@ -19558,7 +19566,7 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_m,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_v,SecondMomentumConv.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamScale();
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_inputs,NeuronOCL.Neurons()/iVariables)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_l,lt)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b1,b1)
@@ -19633,7 +19641,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_i,source.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_m,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdam,def_k_uwca_matrix_v,SecondMomentumConv.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamScale();
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_inputs,inputs)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_l,lt)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_b1,b1)
@@ -19674,7 +19682,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_i,source.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_m,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvAdamMini,def_k_wucam_matrix_v,SecondMomentumConv.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamScale();
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_inputs,inputs)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_l,lt)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b1,b1)
@@ -22338,11 +22346,12 @@ bool CNeuronBatchNormOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       setBuffer(def_k_UpdateBatchOptionsAdam,def_k_buoa_options,BatchOptions.GetIndex())
       setBuffer(def_k_UpdateBatchOptionsAdam,def_k_buoa_matrix_g,Gradient.GetIndex())
-      setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_l,lr)
+      setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_l,lr*AdamScale())
       setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_b1,b1)
       setArgument(def_k_UpdateBatchOptionsAdam,def_k_buoa_b2,b2)
       ResetLastError();
       kernelExecute(def_k_UpdateBatchOptionsAdam,global_work_offset,global_work_size)
+      t++;
      }
 #ifdef  _DEBUG
    if(!BatchOptions.BufferRead())
@@ -23217,7 +23226,9 @@ bool CNeuronBaseOCL::WeightsUpdateAdam(CNeuronBaseOCL*source,float tau)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+   setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamScale())
    kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!Weights.BufferRead())
      {
@@ -23285,7 +23296,9 @@ bool CNeuronConvOCL::WeightsUpdate(CNeuronBaseOCL*source,float tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+      setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamScale())
       kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+      t++;
      }
    else
      {
@@ -24476,7 +24489,9 @@ bool CNeuronEmbeddingOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
 //---
    uint global_work_offset[1]={0};
    uint global_work_size[1]={WeightsEmbedding.Total()};
+   setArgument(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_correction,AdamScale())
    kernelExecute(def_k_EmbeddingUpdateWeightsAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!WeightsEmbedding.BufferRead())
      {
@@ -24518,7 +24533,9 @@ bool CNeuronEmbeddingOCL::WeightsUpdate(CNeuronBaseOCL*source,float tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
       setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+      setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamScale())
       kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+      t++;
      }
    else
      {
@@ -27550,7 +27567,9 @@ bool CNeuronPatching::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_b2,b2)
 
 //---
+   setArgument(def_k_PatchUpdateWeightsAdam,def_k_ptuwa_correction,AdamScale())
    kernelExecute(def_k_PatchUpdateWeightsAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!cPatchSecondMomentum.BufferRead())
      {

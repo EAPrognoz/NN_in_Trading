@@ -167,6 +167,7 @@ bool CNeuronAlphaGenDenseOCL::Apply(const bool prepared)
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_m,FirstMomentum.GetIndex())
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_v,SecondMomentum.GetIndex())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_l,lr)
+   setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_correction,AdamScale())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b1,b1)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint global_work_offset[]={0,0};
@@ -762,6 +763,9 @@ bool CNeuronAlphaGenSearchPolicyOCL::Load(const int handle,COpenCLMy*context)
 //+------------------------------------------------------------------+
 CNeuronAlphaGenTradingPolicyOCL::CNeuronAlphaGenTradingPolicyOCL(void):m_cSignal(NULL),m_iLength(0)
   {
+#ifdef NN_ALPHAEVAL
+   m_iAccepted=0;
+#endif
   }
 //+------------------------------------------------------------------+
 //| Configure - Configure native parameters and policy workspace.    |
@@ -859,11 +863,14 @@ bool CNeuronAlphaGenTradingPolicyOCL::Forward(CBufferFloat*signal,const int leng
 #ifdef NN_ALPHAEVAL
 //| ClipTradeGradient - Scale all preflighted gradients before Adam  |
 //+------------------------------------------------------------------+
-bool CNeuronAlphaGenTradingPolicyOCL::ClipTradeGradient(void)
+bool CNeuronAlphaGenTradingPolicyOCL::ClipTradeGradient(bool accept,bool finish)
   {
    const int kernel=def_k_AETradeNorm;
    uint lanes=OpenCL.AlphaGenGroupSize(kernel,256,1);
-   if(!lanes||(!m_cClipStats.Total()&&!Allocate(m_cClipStats,3)))
+   int size=m_cRecurrent.RecurrentWeightCount()+m_cInput.WeightGradient().Total()+
+            m_cHidden1.WeightGradient().Total()+m_cHidden2.WeightGradient().Total();
+   if(!lanes||(!m_cClipStats.Total()&&!Allocate(m_cClipStats,3))||
+      (m_cTradeMean.Total()!=size&&!Allocate(m_cTradeMean,size)))
      {
       ReturnFalse
      }
@@ -877,11 +884,20 @@ bool CNeuronAlphaGenTradingPolicyOCL::ClipTradeGradient(void)
    setArgument(kernel,7,m_cHidden2.WeightGradient().Total())
    setBuffer(kernel,8,m_cClipStats.GetIndex())
    setArgument(kernel,9,(int)AlphaEvalTrace)
+   setBuffer(kernel,10,m_cTradeMean.GetIndex())
+   setArgument(kernel,11,m_iAccepted)
+   setArgument(kernel,12,(int)accept)
+   setArgument(kernel,13,(int)finish)
+#ifdef ALPHAGEN_CLIP_TRADE_EXAMPLE
+   setArgument(kernel,14,(int)ALPHAGEN_CLIP_TRADE_EXAMPLE)
+#else
+   setArgument(kernel,14,0)
+#endif
    uint offset[]={0};
    uint global[]={lanes};
    uint local[]={lanes};
    kernelExecuteLoc(kernel,offset,global,local)
-   if(AlphaEvalTrace&&m_cClipStats.BufferRead())
+   if(finish&&AlphaEvalTrace&&m_cClipStats.BufferRead())
       PrintFormat("AlphaEval PPO L2 before=%.9g scale=%.9g after=%.9g",
                   m_cClipStats.At(0),m_cClipStats.At(1),m_cClipStats.At(2));
    return(true);
@@ -929,39 +945,67 @@ bool CNeuronAlphaGenTradingPolicyOCL::Backward(CNeuronAlphaGenEvaluatorOCL*evalu
    return(m_bReady);
   }
 //+------------------------------------------------------------------+
-//| Apply - Apply native Adam after successful example preflight.    |
+#ifdef NN_ALPHAEVAL
+//| Accumulate - Average valid rows within a trading mini-batch     |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaGenTradingPolicyOCL::Accumulate(bool first,bool finish,bool accept,bool &updated)
+  {
+   updated=false;
+   if(first)
+      m_iAccepted=0;
+   if(accept&&!m_bReady)
+     {
+      ReturnFalse
+     }
+   m_bReady=false;
+   if(accept)
+      m_iAccepted++;
+
+//--- Never carry a partial mini-batch into the next PPO pass.
+#ifdef ALPHAGEN_TRADE_MINI_BATCH
+   finish=finish||m_iAccepted>=ALPHAGEN_TRADE_MINI_BATCH;
+#endif
+   if(!m_iAccepted||(!accept&&!finish))
+      return(true);
+   if(!ClipTradeGradient(accept,finish))
+     {
+      ReturnFalse
+     }
+   if(!finish)
+      return(true);
+   if(AlphaEvalTrace)
+      PrintFormat("AlphaEval PPO mean rows=%d",m_iAccepted);
+   m_iAccepted=0;
+   if(!ApplyAdam(true))
+     {
+      ReturnFalse
+     }
+   updated=true;
+   return(true);
+  }
+//+------------------------------------------------------------------+
+#endif
+//| Apply - Preserve the single-example policy entry point           |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
   {
+#ifdef NN_ALPHAEVAL
+   bool updated=false;
+   return(Accumulate(true,true,true,updated));
+#else
    if(!m_bReady)
      {
       ReturnFalse
      }
-
    m_bReady=false;
-
-#ifdef NN_ALPHAEVAL
-   if(!ClipTradeGradient())
-     {
-      ReturnFalse
-     }
-//--- The PPO metadata was read during preflight. Inspect only the two
-//--- directional outputs before Adam, without changing the update.
-   if(AlphaEvalTrace)
-     {
-      float gradient[4],buy[1],sell[1];
-      const uint stride=MLP()+1;
-      const uint offset=(stride-1)*sizeof(float);
-      if(OpenCL.BufferRead(m_cHead.getGradientIndex(),gradient,0,0,4)&&
-         OpenCL.BufferRead(m_cHidden2.getWeightsIndex(),buy,offset,0,1)&&
-         OpenCL.BufferRead(m_cHidden2.getWeightsIndex(),sell,offset+3*stride*sizeof(float),0,1))
-         PrintFormat("AlphaEval PPO advantage=%.8g log_ratio=%.8g grad_buy=%.8g grad_sell=%.8g bias_buy=%.8g bias_sell=%.8g",
-                     m_cMetadata.At(4),m_cMetadata.At(0)-m_cMetadata.At(3),gradient[0],gradient[3],buy[0],sell[0]);
-     }
-   const bool prepared=true;
-#else
-   const bool prepared=false;
+   return(ApplyAdam(false));
 #endif
+  }
+//+------------------------------------------------------------------+
+//| ApplyAdam - Update all four parameter blocks together             |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaGenTradingPolicyOCL::ApplyAdam(bool prepared)
+  {
    return(m_cRecurrent.Apply(prepared)&&m_cInput.Apply(prepared)&&
           m_cHidden1.Apply(prepared)&&m_cHidden2.Apply(prepared));
   }

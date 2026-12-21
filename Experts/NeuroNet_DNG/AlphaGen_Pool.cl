@@ -2791,16 +2791,11 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
       result[group]=invalid>0?-1:sd>1e-7f*peak;
   }
 //+------------------------------------------------------------------+
-//| AETradeNorm - Clip one complete PPO update, including biases     |
+//| AEClipTrade - Apply one common factor to the four gradient blocks |
 //+------------------------------------------------------------------+
-__kernel void AETradeNorm(__global float *recurrent,int nr,__global float *input,int ni,
-                          __global float *hidden,int nh,__global float *head,int no,
-                          __global float *stats,int trace)
+inline void AEClipTrade(__global float **buffers,int *sizes,__global float *stats,int trace,__local float *tree)
   {
-   __global float *buffers[4]={recurrent,input,hidden,head};
-   int sizes[4]={nr,ni,nh,no};
    int lane=get_local_id(0),stride=get_local_size(0);
-   __local float tree[LOCAL_ARRAY_SIZE];
 //--- One work group owns the update. Each lane writes only its own entries.
    float peak=0.0f;
    for(int b=0;b<4;b++)
@@ -2844,6 +2839,48 @@ __kernel void AETradeNorm(__global float *recurrent,int nr,__global float *input
          stats[2]=sqrt(after);
         }
      }
+  }
+//+------------------------------------------------------------------+
+//| AETradeNorm - Clip one complete PPO update, including biases     |
+//+------------------------------------------------------------------+
+__kernel void AETradeNorm(__global float *recurrent,int nr,__global float *input,int ni,
+                          __global float *hidden,int nh,__global float *head,int no,
+                          __global float *stats,int trace,__global float *mean,
+                          int count,int accept,int finish,int per_example)
+  {
+   __global float *buffers[4]={recurrent,input,hidden,head};
+   int sizes[4]={nr,ni,nh,no};
+   int lane=get_local_id(0),stride=get_local_size(0);
+   __local float tree[LOCAL_ARRAY_SIZE];
+//--- The same lane owns each component across accumulation and clipping.
+   if(per_example&&accept)
+      AEClipTrade(buffers,sizes,stats,trace,tree);
+   int base=0;
+   for(int b=0;b<4;b++)
+     {
+      for(int i=lane;i<sizes[b];i+=stride)
+        {
+         int index=base+i;
+         if(accept)
+           {
+            float g=buffers[b][i];
+            if(count==1)
+               mean[index]=g;
+            else
+              {
+               float previous=mean[index];
+               float delta=g-previous;
+               mean[index]=isfinite(delta)?previous+delta/(float)count:
+                           previous*((float)(count-1)/(float)count)+g/(float)count;
+              }
+           }
+         if(finish)
+            buffers[b][i]=mean[index];
+        }
+      base+=sizes[b];
+     }
+   if(finish&&!per_example)
+      AEClipTrade(buffers,sizes,stats,trace,tree);
   }
 //+------------------------------------------------------------------+
 #endif

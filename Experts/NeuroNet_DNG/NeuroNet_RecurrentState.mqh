@@ -621,6 +621,8 @@ bool CNeuronLSTM::updateInputWeights(CLayer*&prevLayer)
      {
       ReturnFalse
      }
+   if(optimization!=SGD)
+      t++;
 
 //---
    return(true);
@@ -639,7 +641,7 @@ bool CNeuronLSTM::updateInputWeights(CLayer*gate,CArrayFloat*input_data)
    CConnection *con;
    int         total_n=gate.Total();
    int         total_data=input_data.Total();
-   float       lt=(float)(lr*sqrt(1-pow(b2,t))/(1-pow(b1,t)));
+   float       lt=lr*AdamCorrection((uint)t);
 
    for(int n=0;n<total_n;n++)
      {
@@ -669,7 +671,6 @@ bool CNeuronLSTM::updateInputWeights(CLayer*gate,CArrayFloat*input_data)
             con.mt=b1*con.mt+(1-b1)*g;
             con.vt=(float)(b2*con.vt+(1-b2)*pow(g,2)+0.00000001);
             con.weight+=con.deltaWeight=(float)(lt*con.mt/MathSqrt(MathMax(con.vt,FLT_MIN)));
-            t++;
            }
         }
      }
@@ -1095,6 +1096,7 @@ bool CNeuronLSTMOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_m,m_cFirstMomentumLSTM.GetIndex())
    setBuffer(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_matrix_v,m_cSecondMomentumLSTM.GetIndex())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_l,lr)
+   setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_correction,AdamScale())
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b1,b1)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint global_work_offset[]={0,0};
@@ -1104,6 +1106,7 @@ bool CNeuronLSTMOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
    kernelExecute(def_k_LSTM_UpdateWeightsAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!m_cWeightsLSTM.BufferRead())
      {
@@ -1157,7 +1160,9 @@ bool CNeuronLSTMOCL::WeightsUpdate(CNeuronBaseOCL*source,float tau)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_tau,(float)tau)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_b1,(float)b1)
    setArgument(def_k_SoftUpdateAdam,def_k_sua_b2,(float)b2)
+   setArgument(def_k_SoftUpdateAdam,def_k_sua_correction,AdamScale())
    kernelExecute(def_k_SoftUpdateAdam,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!m_cWeightsLSTM.BufferRead())
      {

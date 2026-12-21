@@ -20507,10 +20507,11 @@ bool CNeuronMultiWindowsConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(kernel,def_k_uwmwc_outputs,Neurons()/iVariables)
    setArgument(kernel,def_k_uwmwc_window_out,iWindowOut)
    setArgument(kernel,def_k_uwmwc_windows_total,(int)aiWindows.Size())
-   setArgument(kernel,def_k_uwmwc_l,lr)
+   setArgument(kernel,def_k_uwmwc_l,lr*AdamScale())
    setArgument(kernel,def_k_uwmwc_b1,b1)
    setArgument(kernel,def_k_uwmwc_b2,b2)
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!SecondMomentumConv.BufferRead())
      {
@@ -20957,7 +20958,7 @@ bool CNeuronComplexConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(kernel,def_k_uwca_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(kernel,def_k_uwca_matrix_m,FirstMomentumConv.GetIndex())
          setBuffer(kernel,def_k_uwca_matrix_v,SecondMomentumConv.GetIndex())
-         lt=(float)(lr*MathSqrt(1.0-MathPow((double)b2,(double)t))/(1.0-MathPow((double)b1,(double)t)));
+         lt=lr*AdamScale();
          setArgument(kernel,def_k_uwca_inputs,NeuronOCL.Neurons()/(2*iVariables))
          setArgument(kernel,def_k_uwca_l,lt)
          setArgument(kernel,def_k_uwca_b1,b1)
@@ -22327,11 +22328,12 @@ bool CNeuronMultiWindowsConvWPadOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL
    setArgument(kernel,def_k_uwmwconvwpad_outputs,GetUnits())
    setArgument(kernel,def_k_uwmwconvwpad_window_out,iWindowOut)
    setArgument(kernel,def_k_uwmwconvwpad_windows_total,(int)aiWindows.Size())
-   setArgument(kernel,def_k_uwmwconvwpad_l,lr)
+   setArgument(kernel,def_k_uwmwconvwpad_l,lr*AdamScale())
    setArgument(kernel,def_k_uwmwconvwpad_b1,b1)
    setArgument(kernel,def_k_uwmwconvwpad_b2,b2)
    setArgument(kernel,def_k_uwmwconvwpad_step,(int)iStep)
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!WeightsConv.BufferRead())
      {
@@ -24310,10 +24312,11 @@ bool CNeuronAdaptConv::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setBuffer(kernel,def_k_uwac_main_freq,bMainFreq.GetIndex())
    setArgument(kernel,def_k_uwac_outputs,(int)Neurons())
    setArgument(kernel,def_k_uwac_inputs,int(NeuronOCL.Neurons()))
-   setArgument(kernel,def_k_uwac_l,lr)
+   setArgument(kernel,def_k_uwac_l,lr*AdamScale())
    setArgument(kernel,def_k_uwac_b1,b1)
    setArgument(kernel,def_k_uwac_b2,b2)
    kernelExecute(kernel,global_work_offset,global_work_size)
+   t++;
 #ifdef  _DEBUG
    if(!WeightsConv.BufferRead())
      {
