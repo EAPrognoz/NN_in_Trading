@@ -33,7 +33,9 @@ bool NNInferenceRemaining(const int handle,const ulong required)
 bool NNInferenceHeader(const int handle,const bool restore,const uint value)
   {
    if(handle==INVALID_HANDLE)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(restore)
       return(NNInferenceRemaining(handle,4)&&(uint)FileReadInteger(handle)==value);
@@ -171,8 +173,9 @@ bool CNeuronCogDriverData::InferenceRuntimeSidecar(const int handle,const bool r
   {
    if(iWindow==0||iVariables==0||iQuantiles==0||(ulong)iStateStackSize<10*(ulong)iQuantiles
       ||iQuantStackSize<2||!MathIsValidNumber((double)fRange)||fRange<=0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong raw=(ulong)iWindow*iVariables;
    const ulong bins=2*(ulong)iQuantiles+1;
 
@@ -180,8 +183,9 @@ bool CNeuronCogDriverData::InferenceRuntimeSidecar(const int handle,const bool r
       ||(ulong)iQuantStackSize*raw*bins>(ulong)INT_MAX||cStateStack.Neurons()!=(int)((ulong)iStateStackSize*raw)
       ||cQuantStack.Neurons()!=(int)((ulong)iQuantStackSize*raw*bins)
       ||cPrevQuantStack.Neurons()!=cQuantStack.Neurons())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronSpikeConvBlock::InferenceRuntimeSidecar(handle,restore)&&NNInferenceHeader(handle,restore,iWindow)
           &&NNInferenceHeader(handle,restore,iVariables)&&NNInferenceHeader(handle,restore,iStateStackSize)
@@ -205,8 +209,9 @@ bool CNeuronCogDriverRankTCM::InferenceRuntimeSidecar(const int handle,const boo
       ||cMemoryQuery.Total()!=(int)((ulong)iMemoryLen*iTotalQueryDim)||(ulong)iMemoryLen*iVariables>(ulong)INT_MAX
       ||cMemoryAge.Total()!=(int)((ulong)iMemoryLen*iVariables)||cMemoryScore.Total()!=cMemoryAge.Total()
       ||cMemoryValid.Total()!=cMemoryAge.Total())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronBaseOCL::InferenceRuntimeSidecar(handle,restore)&&NNInferenceHeader(handle,restore,iInputDim)
           &&NNInferenceHeader(handle,restore,iQueryDim)&&NNInferenceHeader(handle,restore,iVariables)
@@ -227,44 +232,54 @@ bool CNeuronOMPBOCL::InferenceRuntimeSidecar(const int handle,const bool restore
   {
    if(bCurrentTransactionPending||cReference==NULL||cCurrent==NULL||iReferenceCount>iReferenceCapacity
       ||iCurrentCount>iCurrentCapacity)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBaseOCL::InferenceRuntimeSidecar(handle,restore)||!NNInferenceHeader(handle,restore,iDimension)
       ||!NNInferenceHeader(handle,restore,iVariables)||!NNInferenceHeader(handle,restore,iSamples)
       ||!NNInferenceHeader(handle,restore,iReferenceCapacity)
       ||!NNInferenceHeader(handle,restore,iCurrentCapacity)||!NNInferenceHeader(handle,restore,iReferenceCount)
       ||!NNInferenceHeader(handle,restore,iCurrentCount))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    uint mode=(uint)eMode;
    uint anchor=(uint)bSourceAnchor;
 
    if(restore)
      {
       if(!NNInferenceRemaining(handle,8))
-         return(false);
+        {
+         ReturnFalse
+        }
       mode=(uint)FileReadInteger(handle);
       anchor=(uint)FileReadInteger(handle);
 
       if(mode!=(uint)OMPB_INFERENCE||anchor>1)
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(mode!=(uint)OMPB_INFERENCE||FileWriteInteger(handle,(int)mode)!=4
          ||FileWriteInteger(handle,(int)anchor)!=4)
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(!NNInferenceHeader(handle,restore,501)||!cResidual.InferenceRuntimeSidecar(handle,restore)
       ||!NNInferenceHeader(handle,restore,502)||!cGate.InferenceRuntimeSidecar(handle,restore)
       ||!NNInferenceHeader(handle,restore,503)||!cReference.InferenceRuntimeSidecar(handle,restore)
       ||!NNInferenceHeader(handle,restore,504)||!cCurrent.InferenceRuntimeSidecar(handle,restore))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!NNInferenceHeader(handle,restore,505)||!cAlpha.InferenceRuntimeSidecar(handle,restore))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(restore)
      {
@@ -280,17 +295,22 @@ bool CNeuronOMPBOCL::InferenceRuntimeSidecar(const int handle,const bool restore
 bool CNeuronScenarioForecast::InferenceRuntimeSidecar(const int handle,const bool restore)
   {
    if(!restore&&bCodebookUpdate)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong vh=(ulong)iVariables*iHorizon;
 
    if(iVariables==0||iHorizon==0||iDimension==0||iScenarios==0||iTopK==0||iTopK>iScenarios
       ||vh>(ulong)INT_MAX)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong vhd=vh*iDimension;
 
    if(vhd>(ulong)INT_MAX||(ulong)iScenarios*vhd>(ulong)INT_MAX/2)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const int conf=(int)((ulong)iScenarios*vh);
    const int latent=(int)((ulong)iScenarios*vhd);
@@ -306,8 +326,9 @@ bool CNeuronScenarioForecast::InferenceRuntimeSidecar(const int handle,const boo
       ||cConfidenceHead.Neurons()!=conf||cRouter.Neurons()!=(int)iScenarios
       ||cRouterSoftmax.Neurons()!=(int)iScenarios||cResponsibilityScores.Neurons()!=(int)iScenarios
       ||cTopKSelector.Neurons()!=(int)iTopK)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBaseOCL::InferenceRuntimeSidecar(handle,restore)||!NNInferenceHeader(handle,restore,iVariables)
       ||!NNInferenceHeader(handle,restore,iScenarios)||!NNInferenceHeader(handle,restore,iTopK)
@@ -326,8 +347,9 @@ bool CNeuronScenarioForecast::InferenceRuntimeSidecar(const int handle,const boo
       ||!NNInferenceFinite(cCodebook.GetInactivityAge())||!NNInferenceFinite(GetPointer(cConfidence))
       ||!NNInferenceFinite(GetPointer(cLogConfidence))||!NNInferenceFinite(GetPointer(cLogProbabilities))
       ||!NNInferenceFinite(GetPointer(cResponsibilities))||!NNInferenceFinite(GetPointer(cTarget)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(restore)
       bCodebookUpdate=false;
@@ -384,8 +406,9 @@ bool CNet::SaveInferenceRuntimeSidecar(const int handle)
   {
    if(m_inference_load_active||bWeightsUpdate||!InferenceSnapshotGraph()
       ||!NNInferenceHeader(handle,false,0x49534631)||!NNInferenceHeader(handle,false,(uint)layers.Total()))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<layers.Total();i++)
      {
@@ -393,7 +416,9 @@ bool CNet::SaveInferenceRuntimeSidecar(const int handle)
       CNeuronBaseOCL *node=layer.At(0);
 
       if(!NNInferenceHeader(handle,false,(uint)i)||!node.InferenceRuntimeSidecar(handle,false))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    return(NNInferenceHeader(handle,false,0x454e4431));
@@ -406,7 +431,9 @@ bool CNet::InferenceSnapshotLoadFile(const string file_name,const bool common)
    const int handle=FileOpen(file_name,FILE_READ|FILE_BIN|(common?FILE_COMMON:0));
 
    if(handle==INVALID_HANDLE)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bool accepted=false;
    do
@@ -453,7 +480,7 @@ bool CNet::InferenceSnapshotLoadFile(const string file_name,const bool common)
          if(!FileSeek(handle,(long)position,SEEK_SET)||!framed||!layer.Load(handle)||layer.Total()!=1
             ||!layers.Add(layer))
            {
-            delete layer;
+            DeleteObj(layer)
             break;
            }
          loaded++;
@@ -476,17 +503,22 @@ bool CNet::LoadInferenceRuntimeSnapshot(const string file_name,const int sidecar
   {
    if(m_inference_load_active||pendingOpenCL!=NULL||(layers&&layers.Total()!=0)||(opencl&&!bOwnOpenCL)
       ||sidecar_handle==INVALID_HANDLE)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!layers)
       layers=new CArrayLayer();
 
    if(!layers)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!opencl&&!OpenCLInit())
-      return(false);
+     {
+      ReturnFalse
+     }
    m_inference_load_active=true;
    bool accepted=InferenceSnapshotLoadFile(file_name,common);
 

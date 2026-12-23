@@ -32,7 +32,9 @@ private:
 public:
    CAlphaGenPPOProfile(void);
 
-   //--- ~CAlphaGenPPOProfile - Report accumulated diagnostic samples
+//+------------------------------------------------------------------+
+//| ~CAlphaGenPPOProfile - Report accumulated diagnostic samples     |
+//+------------------------------------------------------------------+
                     ~CAlphaGenPPOProfile(void)
      {
       Report("release");
@@ -69,7 +71,7 @@ bool CAlphaGenPPOProfile::Fence(void)
       PrintFormat("AlphaGen PPO profile fence failed: kind=%d stage=%d error=%d",
                   m_iKind+1,m_iStage,GetLastError());
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -99,7 +101,9 @@ bool CAlphaGenPPOProfile::Begin(COpenCL*context,const int buffer,const int kind,
       return(true);
 
    if(kind<1||kind>2)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_pContext=context;
    m_iBuffer=buffer;
@@ -109,7 +113,9 @@ bool CAlphaGenPPOProfile::Begin(COpenCL*context,const int buffer,const int kind,
    m_iStage=0;
    m_uBegin=GetMicrosecondCount();
    if(!Fence())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_uStart=GetMicrosecondCount();
    m_uEntry[m_iKind]+=m_uStart-m_uBegin;
@@ -125,11 +131,15 @@ bool CAlphaGenPPOProfile::Mark(const int next)
       return(true);
 
    if(next<0||next>7)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    ulong submitted=GetMicrosecondCount();
    if(!Fence())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    ulong done=GetMicrosecondCount();
    ulong elapsed=done-m_uStart;
@@ -158,7 +168,9 @@ bool CAlphaGenPPOProfile::End(void)
       return(true);
 
    if(!Mark(7))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_uExamples[m_iKind]++;
    m_uTotal[m_iKind]+=GetMicrosecondCount()-m_uBegin;

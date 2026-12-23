@@ -128,8 +128,8 @@ bool CAlphaQCMProfileData::Setup(SAQCMProfileSeries &series)
          m_error="Invalid custom indicator name or buffer for "+feature.name;
          ReturnFalseEx(m_error)
         }
-      // The configured default-input buffer must be causal and stable after bar close.
-      // Strategy Tester deployments with a dynamic name must declare tester_indicator.
+      //--- The configured default-input buffer must be causal and stable after bar close.
+      //--- Strategy Tester deployments with a dynamic name must declare tester_indicator.
       ResetLastError();
       series.indicator=iCustom(feature.symbol,feature.timeframe,feature.location);
       if(series.indicator==INVALID_HANDLE)
@@ -941,7 +941,7 @@ bool CAlphaQCMProfileApplication::Sample(const datetime boundary)
         }
       return(Fit(boundary,window));
      }
-   // Reconstruct the historical example with the same frozen factors.
+//--- Reconstruct the historical example with the same frozen factors.
    datetime clock[];
    int shift=iBarShift(AQCMProfileClock,AQCMProfilePeriod,boundary,true);
    if(shift<0||CopyTime(AQCMProfileClock,AQCMProfilePeriod,shift,m_horizon+1,clock)!=m_horizon+1)
@@ -957,7 +957,8 @@ bool CAlphaQCMProfileApplication::Sample(const datetime boundary)
       Print("AlphaQCM profile SKIP ",TimeToString(decision)," ",m_data.Error());
       return(true);
      }
-   float model_input[],target[];
+   float model_input[];
+   float target[];
    bool valid[];
    if(!Input(window,model_input)||ArrayResize(target,m_outputs)!=m_outputs||ArrayResize(valid,m_outputs)!=m_outputs)
       return(Fail("could not prepare Study sample"));
@@ -1069,7 +1070,9 @@ void CAlphaQCMProfileApplication::PredictBoundary(const datetime boundary)
    if(boundary<=m_last)
       return;
    m_last=boundary;
-   float window[],model_input[],output[];
+   float window[];
+   float model_input[];
+   float output[];
    int status=m_data.Window(boundary,window);
    if(status<=0)
      {
@@ -1457,8 +1460,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
 
       if(!description.Add(in))
         {
-         delete in;
-         ReturnFalse
+         DeleteObjAndFalse(in)
         }
       CLayerDescription *out=new CLayerDescription();
       if(!out)
@@ -1467,8 +1469,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
         }
       if(!description.Add(out))
         {
-         delete out;
-         ReturnFalse
+         DeleteObjAndFalse(out)
         }
 
       in.type=defNeuronBaseOCL;
@@ -1512,7 +1513,7 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
       ReturnFalseEx("Incompatible AlphaQCM model geometry")
      }
    qcm=(CNeuronAlphaQCMOCL*)model.Layer(AE_OUTPUT_LAYER);
-   // The donor's ledger calls AdjustReward only on these same trade rows.
+//--- The donor's ledger calls AdjustReward only on these same trade rows.
    agent=qcm;
    if(!exists&&!qcm.Configure(AlphaQCMExpectedConfig,Seed))
      {
@@ -1559,8 +1560,8 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
    qcm.SetBoundedLearner(offline);
    if(!offline)
      {
-      // Online runs start a separate external session. Reuse the fit,
-      // but rebuild its working normalizer on the current history.
+      //--- Online runs start a separate external session. Reuse the fit,
+      //--- but rebuild its working normalizer on the current history.
       resume_boundary=0;
      }
    window=(int)qcm.ConfigValue(AG_CFG_W);
@@ -1604,7 +1605,7 @@ bool CAlphaQCMApplication::Init(bool train,bool offline)
          ReturnFalse
         }
       capital=Deposit();
-      // Include enough real prehistory; CopyRates never synthesizes missing bars.
+      //--- Include enough real prehistory; CopyRates never synthesizes missing bars.
       int start_shift=iBarShift(_Symbol,TimeFrame,Start,false);
       if(start_shift<0)
         {
@@ -2183,7 +2184,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
    datetime market_cursor=rewarm_required?0:observed_boundary;
    if(resume_boundary>0&&resume_boundary<boundary)
      {
-      // Require the exact saved boundary and its lookback in the same stream.
+      //--- Require the exact saved boundary and its lookback in the same stream.
       for(int i=end-1;i>=window-1;i--)
          if(bars[i].time<=resume_boundary)
            {
@@ -2248,7 +2249,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         {
          return(SkipBoundary(boundary));
         }
-      // Fixed-normalizer warmup consumes all valid rows in one W-window.
+      //--- Fixed-normalizer warmup consumes all valid rows in one W-window.
       for(int i=first;i<end;i++)
         {
          bool     latest=i==end-1;
@@ -2420,8 +2421,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
         }
       if(qcm.NeedsPoolWarmup())
         {
-         // Pin the closed history and publication boundary for this bounded job.
-         // New bars are caught up only after commit; no stale ACT is issued.
+         //--- Pin the closed history and publication boundary for this bounded job.
+         //--- New bars are caught up only after commit; no stale ACT is issued.
          if(ArrayCopy(pool_warmup_rates,bars,0,end-warmup_bars,warmup_bars)!=warmup_bars)
            {
             Fault("pool warmup snapshot allocation failed");
@@ -2511,8 +2512,8 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
       MqlTick current;
       if(!SymbolInfoTick(_Symbol,current)||!money.Snapshot(current.bid,current.ask,current.time))
          return(true);
-      // A broker-side closure can arrive while search is running. Reconcile
-      // it against the existing intervals before taking a new equity anchor.
+      //--- A broker-side closure can arrive while search is running. Reconcile
+      //--- it against the existing intervals before taking a new equity anchor.
       if(!ReconcileDeals(current.time))
         {
          Fault("INCOMPLETE_DATA: pre-action cash reconciliation failed");
@@ -2649,7 +2650,7 @@ bool CAlphaQCMApplication::Boundary(MqlRates &bars[],int end,datetime boundary,d
 #endif
    if(!executed&&!money.pending&&before_volume==money.volume&&before_requests==money.successful_requests)
      {
-      // A rejected technical request is not a fictitious policy sample.
+      //--- A rejected technical request is not a fictitious policy sample.
       if(!qcm.DiscardDecision())
         {
          Fault("native decision cancellation failed");
@@ -2937,8 +2938,8 @@ bool CAlphaQCMApplication::FinishExcluded(bool save,datetime time)
         }
       else
         {
-         // DISCARD preserves ready predecessors' recorded bootstrap and ends GAE
-         // at their buffer edge. It never invents money or a value for the open row.
+         //--- DISCARD preserves ready predecessors' recorded bootstrap and ends GAE
+         //--- at their buffer edge. It never invents money or a value for the open row.
          if(!Forward(AG_FLUSH,AG_FLAG_DISCARD|AG_FLAG_END,time)||!Train(true))
            {
             ReturnFalse
@@ -3006,8 +3007,8 @@ bool CAlphaQCMApplication::Finish(bool ruin,bool save,bool final_pass,bool prepa
          snapshot_msc=quote.time_msc;
         }
      }
-   // A stop overrides the old desired exposure, not the unresolved request.
-   // Execute still waits for pending/unknown reconciliation before sending.
+//--- A stop overrides the old desired exposure, not the unresolved request.
+//--- Execute still waits for pending/unknown reconciliation before sending.
    if(controlled_stopping)
      {
       money.intended_volume=0;
@@ -3579,9 +3580,9 @@ bool CAlphaQCMApplication::StudyStep()
          ReturnFalse
         }
       ClearPoolWarmup();
-      // An opening gap may already have been reconciled before a bounded
-      // search/PPO operation returned. Finish this bar under its existing
-      // protection without another search step or policy action.
+      //--- An opening gap may already have been reconciled before a bounded
+      //--- search/PPO operation returned. Finish this bar under its existing
+      //--- protection without another search step or policy action.
       bool partial_bar=cursor<ArraySize(history)&&history[cursor].time+PeriodSeconds(TimeFrame)<=End&&
                         virtual_open_boundary==history[cursor].time&&!cycle_complete&&!virtual_gap_terminal;
       if(partial_bar)

@@ -31,7 +31,9 @@ struct SHabiFrame
    int  mode;
    bool live;
 
-   //--- Reset - Implement Reset
+//+------------------------------------------------------------------+
+//| Reset - Implement Reset                                          |
+//+------------------------------------------------------------------+
    void Reset()
      {
       id=0;
@@ -48,11 +50,15 @@ struct SHabiFrame
 bool SHabiFrame::Header(CBufferFloat*ctx,int&m,uint&token)
   {
    if(!ctx||!ctx.BufferRead()||ctx.Total()<4||ctx.At(0)!=3)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<ctx.Total();i++)
       if(!MathIsValidNumber(ctx.At(i)))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    double lo=ctx.At(2);
    double hi=ctx.At(3);
@@ -60,8 +66,9 @@ bool SHabiFrame::Header(CBufferFloat*ctx,int&m,uint&token)
 
    if(lo<0||lo>65535||hi<0||hi>65535||lo!=MathFloor(lo)||
       hi!=MathFloor(hi)||md!=MathFloor(md))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m=(int)md;
    token=(uint)lo|((uint)hi<<16);
@@ -77,10 +84,14 @@ bool SHabiFrame::Forward(CBufferFloat*ctx,int payload,bool training)
    uint token;
 
    if(live||!Header(ctx,m,token)||ctx.Total()!=4+payload)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m!=1&&m!=2&&m!=3&&m!=21&&m!=31&&m!=35&&m!=36)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    id=token;
    mode=m;
@@ -97,14 +108,18 @@ bool SHabiFrame::Backward(CBufferFloat*ctx,int payload)
    uint token;
 
    if(!live||!Header(ctx,m,token)||ctx.Total()!=4+payload||token!=id)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bool pair=(mode==1&&(m==11||m==12))||(mode==3&&m==13)||
              (mode==21&&(m==23||m==24))||(mode==31&&(m==32||m==33))||
              (mode==36&&m==34);
 
    if(!pair)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    live=false;
 
@@ -116,12 +131,16 @@ bool SHabiFrame::Backward(CBufferFloat*ctx,int payload)
 bool HabiScratch(CBufferFloat*buf,COpenCLMy*cl,int size)
   {
    if(!buf||!cl||size<1)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(buf.Total()!=size)
      {
       if(buf.GetIndex()>=0&&!buf.BufferFree())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!buf.BufferInit(size,0))
         {
@@ -140,11 +159,15 @@ bool HabiScratch(CBufferFloat*buf,COpenCLMy*cl,int size)
 bool HabiPayload(CBufferFloat*ctx,int offset,int size,CBufferFloat*dst,COpenCLMy*cl)
   {
    if(!ctx||offset<0||size<1||offset+size>ctx.Total()||!HabiScratch(dst,cl,size))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<size;i++)
       if(!dst.Update(i,ctx.At(offset+i)))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(dst.BufferWrite());
   }
@@ -157,7 +180,9 @@ bool HabiTransferBuffer(CBufferFloat*buf,COpenCLMy*cl)
       return(true);
 
    if(buf.GetIndex()>=0&&!buf.BufferRead())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(buf.BufferCreate(cl));
   }
@@ -179,44 +204,58 @@ public:
                      CNeuronHabiLeafOCL();
    virtual bool Configure(CLayerDescription*d);
 
-   //--- SupportsOpenCLChecked - Report success without changing state
+//+------------------------------------------------------------------+
+//| SupportsOpenCLChecked - Report success without changing state    |
+//+------------------------------------------------------------------+
    virtual bool SupportsOpenCLChecked(void)const override
      {
       return(true);
      }
    virtual bool SetOpenCLChecked(COpenCLMy*cl);
 
-   //--- SetOpenCL - Assign the OpenCL context
+//+------------------------------------------------------------------+
+//| SetOpenCL - Assign the OpenCL context                            |
+//+------------------------------------------------------------------+
    virtual void SetOpenCL(COpenCLMy*cl)override
      {
       SetOpenCLChecked(cl);
      }
 
-   //--- ReleaseFrame - Implement ReleaseFrame
+//+------------------------------------------------------------------+
+//| ReleaseFrame - Implement ReleaseFrame                            |
+//+------------------------------------------------------------------+
    void ReleaseFrame()
      {
       frame.Reset();
      }
 
-   //--- Rows - Implement Rows
+//+------------------------------------------------------------------+
+//| Rows - Implement Rows                                            |
+//+------------------------------------------------------------------+
    uint Rows()const
      {
       return(N);
      }
 
-   //--- Latent - Implement Latent
+//+------------------------------------------------------------------+
+//| Latent - Implement Latent                                        |
+//+------------------------------------------------------------------+
    uint Latent()const
      {
       return(L);
      }
 
-   //--- Geometry - Implement Geometry
+//+------------------------------------------------------------------+
+//| Geometry - Implement Geometry                                    |
+//+------------------------------------------------------------------+
    bool Geometry(uint n,uint l,uint a,uint m,bool post)const
      {
       return((n==0||N==n)&&L==l&&A==a&&M==m&&posterior==post);
      }
 
-   //--- Clear - Reset stored data
+//+------------------------------------------------------------------+
+//| Clear - Reset stored data                                        |
+//+------------------------------------------------------------------+
    virtual bool Clear()override
      {
       frame.Reset();
@@ -224,7 +263,9 @@ public:
       return(CNeuronBaseOCL::Clear());
      }
 
-   //--- WeightsUpdate - Copy weights from the source layer
+//+------------------------------------------------------------------+
+//| WeightsUpdate - Copy weights from the source layer               |
+//+------------------------------------------------------------------+
    virtual bool WeightsUpdate(CNeuronBaseOCL*s,float tau)override
      {
       return(s&&s.Type()==Type()&&s.Neurons()==Neurons()&&tau>=0&&tau<=1);
@@ -232,26 +273,34 @@ public:
    virtual bool Save(const int h);
    virtual bool Load(const int h);
 protected:
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*p)override
      {
       return(true);
      }
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(updateInputWeights(p));
      }
 
-   //--- Ready - Implement Ready
+//+------------------------------------------------------------------+
+//| Ready - Implement Ready                                          |
+//+------------------------------------------------------------------+
    bool Ready(int slot,int count)
      {
       return(HabiScratch(GetPointer(scratch[slot]),OpenCL,count));
      }
    bool Finite(int count);
 
-   //--- Pass - Implement Pass
+//+------------------------------------------------------------------+
+//| Pass - Implement Pass                                            |
+//+------------------------------------------------------------------+
    bool Pass(CNeuronBaseOCL*p)
      {
       return(p&&p.Neurons()==Neurons()&&CopyBufferRaw(p.getOutput(),Output,Neurons()));
@@ -292,7 +341,9 @@ bool CNeuronHabiLeafOCL::SetOpenCLChecked(COpenCLMy*cl)
   {
    for(int i=0;i<9;i++)
       if(!HabiTransferBuffer(GetPointer(scratch[i]),cl))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(CNeuronBaseOCL::SetOpenCLChecked(cl));
   }
@@ -324,7 +375,9 @@ bool CNeuronHabiLeafOCL::Finite(int count)
 bool CNeuronHabiLeafOCL::Save(const int h)
   {
    if(!CNeuronBaseOCL::Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteUInt(h,N)
    dFileWriteUInt(h,L)
@@ -343,7 +396,9 @@ bool CNeuronHabiLeafOCL::Load(const int h)
    frame.Reset();
 
    if(!CNeuronBaseOCL::Load(h)||FileSize(h)-FileTell(h)<24)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    uint stored=0;
 
@@ -368,13 +423,17 @@ protected:
    CNeuronBatchNormOCL bn;
    bool                initialized;
 public:
-   //--- CNeuronHabiObservationOCL - Implement CNeuronHabiObservationOCL
+//+------------------------------------------------------------------+
+//| CNeuronHabiObservationOCL - Implement CNeuronHabiObservationOCL  |
+//+------------------------------------------------------------------+
                      CNeuronHabiObservationOCL()
      {
       initialized=false;
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiObservationOCL);
@@ -382,7 +441,9 @@ public:
    bool BNReady();
    bool BNStateValid(bool ready);
 
-   //--- BNStateValid - Implement BNStateValid
+//+------------------------------------------------------------------+
+//| BNStateValid - Implement BNStateValid                            |
+//+------------------------------------------------------------------+
    bool BNStateValid()
      {
       return(BNStateValid(initialized));
@@ -407,25 +468,32 @@ bool CNeuronHabiObservationOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
   {
    if(!p||p.Neurons()!=Neurons()||!frame.Forward(ctx,0,bTrain)||
       !Ready(0,Neurons()-M))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!DeConcat(market.getOutput(),GetPointer(scratch[0]),p.getOutput(),M,Neurons()-M,1))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bool startup=!initialized;
 
    if(startup)
      {
       if(!bTrain||frame.mode==F_GAUSSIAN_EVAL||!market.getOutput().BufferRead())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       CBufferFloat *o=bn.getBatchOptions();
 
       for(uint j=0;j<M;j++)
          for(int k=0;k<9;k++)
             if(!o.Update((int)j*9+k,k==0?market.getOutput().At(j):(k==3?1.0f:0.0f)))
-               return(false);
+              {
+               ReturnFalse
+              }
 
       if(!o.BufferWrite()||!bn.SetBatchCount(2))
         {
@@ -439,10 +507,14 @@ bool CNeuronHabiObservationOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
    bool ok=bn.FeedForward(GetPointer(market));
 
    if(!accumulate&&!bn.SetBatchCount(count))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ok||!Concat(bn.getOutput(),GetPointer(scratch[0]),Output,M,Neurons()-M,1))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    initialized=true;
 
@@ -458,17 +530,22 @@ bool CNeuronHabiObservationOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat
    uint token;
 
    if(!frame.Header(ctx,mode,token))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int payload=(int)(mode==11?2*L+1:(mode==12?4*L+1:2*L));
 
    if(!frame.Backward(ctx,payload)||!Ready(1,Neurons()-M))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!DeConcat(bn.getGradient(),GetPointer(scratch[1]),Gradient,M,Neurons()-M,1)||
       !market.CalcHiddenGradients(GetPointer(bn)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(Concat(market.getGradient(),GetPointer(scratch[1]),p.getGradient(),M,Neurons()-M,1));
   }
@@ -518,7 +595,7 @@ bool CNeuronHabiObservationOCL::BNGeometry()
    bool ok=(bn.Neurons()==M&&info.batch==Norm&&bn.getBatchOptions()!=NULL&&
             bn.getBatchOptions().Total()==9*M);
 
-   delete info;
+   DeleteObj(info)
 
    return(ok);
   }
@@ -528,7 +605,9 @@ bool CNeuronHabiObservationOCL::BNGeometry()
 bool CNeuronHabiObservationOCL::CopyBN(CNeuronHabiObservationOCL*src)
   {
    if(!src||src.M!=M||!src.BNReady()||!bn.WeightsUpdate(GetPointer(src.bn),1))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    initialized=true;
 
@@ -540,7 +619,9 @@ bool CNeuronHabiObservationOCL::CopyBN(CNeuronHabiObservationOCL*src)
 bool CNeuronHabiObservationOCL::Configure(CLayerDescription*d)
   {
    if(!CNeuronHabiLeafOCL::Configure(d)||Neurons()!=M+13+(posterior?A:0))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(market.Init(0,0,OpenCL,M,ADAM,iBatch)&&bn.Init(0,0,OpenCL,M,Norm,ADAM));
   }
@@ -558,7 +639,9 @@ bool CNeuronHabiObservationOCL::SetOpenCLChecked(COpenCLMy*cl)
 bool CNeuronHabiObservationOCL::Save(const int h)
   {
    if(!BNStateValid()||!CNeuronHabiLeafOCL::Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- local state version; older checkpoints are unsupported
    dFileWriteUInt(h,0x48424E31)
@@ -576,19 +659,25 @@ bool CNeuronHabiObservationOCL::Save(const int h)
    ulong start=FileTell(h);
 
    if(!bn.Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    ulong size=FileTell(h)-start;
 
    if(size>0xFFFFFFFF)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteUInt(h,0x48424E31)
 
    ulong end=FileTell(h);
 
    if(!FileSeek(h,(long)position,SEEK_SET))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteUInt(h,size)
 
@@ -603,7 +692,9 @@ bool CNeuronHabiObservationOCL::Load(const int h)
    frame.Reset();
 
    if(!CNeuronHabiLeafOCL::Load(h)||FileSize(h)-FileTell(h)<32)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    uint marker=0;
    uint version=0;
@@ -623,7 +714,7 @@ bool CNeuronHabiObservationOCL::Load(const int h)
      {
       Print("Habi Observation: unsupported checkpoint version");
 
-      return(false);
+      ReturnFalse
      }
 
    dFileReadUInt(h,width)
@@ -637,25 +728,32 @@ bool CNeuronHabiObservationOCL::Load(const int h)
       Neurons()!=M+13+(posterior?A:0)||
       (ready==1?(count<2||(ulong)count>(ulong)Norm+1):count!=1)||
       count>0x7FFFFFFF||size<4||FileSize(h)-FileTell(h)<(ulong)size+4)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- validate the nested state boundary before restoring it
    ulong start=FileTell(h);
    ulong end=start+size;
 
    if(!FileSeek(h,(long)end,SEEK_SET))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileReadUInt(h,marker)
 
    if(marker!=0x48424E31||!FileSeek(h,(long)start,SEEK_SET))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileReadUInt(h,marker)
 
    if(marker!=defNeuronBatchNormOCL)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bn.AttachOpenCL(OpenCL);
 
@@ -663,8 +761,9 @@ bool CNeuronHabiObservationOCL::Load(const int h)
       !bn.SetBatchCount((int)count)||!BNStateValid(ready==1)||
       !market.Init(0,0,OpenCL,M,ADAM,iBatch)||
       !FileSeek(h,(long)(end+4),SEEK_SET))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    initialized=(ready==1);
 
@@ -676,14 +775,17 @@ bool CNeuronHabiObservationOCL::Load(const int h)
 bool CNeuronHabiObservationOCL::WeightsUpdate(CNeuronBaseOCL*src,float tau)
   {
    if(!CNeuronHabiLeafOCL::WeightsUpdate(src,tau))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CNeuronHabiObservationOCL *s=src;
 
    if(s.M!=M||!CNeuronBaseOCL::WeightsUpdate(src,tau)||
       !bn.WeightsUpdate(GetPointer(s.bn),tau))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    initialized=s.initialized;
 
@@ -710,7 +812,9 @@ protected:
 public:
                      CNeuronHabiGaussianOCL();
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiGaussianOCL);
@@ -718,19 +822,25 @@ public:
    bool Beta(bool use_adaptive,double value,double lr_beta,double k_target,
              double r1,double r2,double epsilon);
 
-   //--- LastKL - Return the latest KL divergence
+//+------------------------------------------------------------------+
+//| LastKL - Return the latest KL divergence                         |
+//+------------------------------------------------------------------+
    double LastKL()const
      {
       return(cached_K);
      }
 
-   //--- IsBetaAdaptive - Check beta adaptive
+//+------------------------------------------------------------------+
+//| IsBetaAdaptive - Check beta adaptive                             |
+//+------------------------------------------------------------------+
    bool   IsBetaAdaptive()const
      {
       return(adaptive);
      }
 
-   //--- EffectiveBeta - Implement EffectiveBeta
+//+------------------------------------------------------------------+
+//| EffectiveBeta - Implement EffectiveBeta                          |
+//+------------------------------------------------------------------+
    float EffectiveBeta()
      {
       return((float)(adaptive?MathExp(b):beta_fixed));
@@ -768,8 +878,9 @@ bool CNeuronHabiGaussianOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
   {
    if(!p||p.Neurons()!=2*L||Neurons()!=2*L||!frame.Forward(ctx,0,bTrain)||
       !Ready(0,L)||!Ready(6,L))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int k=def_k_HabiGaussianForward;
 
@@ -796,34 +907,45 @@ bool CNeuronHabiGaussianOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ct
    uint token;
 
    if(!frame.Header(ctx,mode,token)||(posterior?mode!=12:(mode!=11&&mode!=13)))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int payload=(int)(mode==12?4*L+1:(mode==11?2*L+1:2*L));
 
    if(!frame.Backward(ctx,payload)||!Ready(1,2*L)||!Ready(2,2*L)||!Ready(3,L)||
       !Ready(4,1)||!Ready(5,L)||!Ready(8,L))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    float beta=0;
 
    if(mode==13)
      {
       if(!HabiPayload(ctx,4,2*L,GetPointer(scratch[2]),OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
      {
       if(!HabiPayload(ctx,4,2*L,GetPointer(scratch[1]),OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       beta=ctx.At(4+(mode==12?4:2)*L);
 
       if(beta<0)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(mode==12&&!HabiPayload(ctx,4+2*L,2*L,GetPointer(scratch[2]),OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    int k=def_k_HabiGaussianBackward;
@@ -847,8 +969,9 @@ bool CNeuronHabiGaussianOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ct
 
    if(!Finite(L)||!Concat(GetPointer(scratch[5]),GetPointer(scratch[8]),Gradient,L,L,1)||
       !DeActivation(p.getOutput(),p.getGradient(),Gradient,None))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(mode==12)
      {
@@ -865,7 +988,9 @@ bool CNeuronHabiGaussianOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ct
       kernelExecute(k,off,sz)
 
       if(!Finite(1)||!scratch[4].BufferRead())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       cached_K=scratch[4].At(0);
      }
@@ -899,8 +1024,9 @@ bool CNeuronHabiGaussianOCL::Beta(bool use_adaptive,double value,double lr_beta,
       (use_adaptive&&(value<=0||lr_beta<=0||k_target<=0||r1<=0||r1>=1||
                         r2<=0||r2>=1||epsilon<=0||
                         !MathIsValidNumber(lr_beta+k_target+r1+r2+epsilon))))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    adaptive=use_adaptive;
    beta_fixed=value;
@@ -927,7 +1053,9 @@ bool CNeuronHabiGaussianOCL::Beta(bool use_adaptive,double value,double lr_beta,
 bool CNeuronHabiGaussianOCL::Save(const int h)
   {
    if(!CNeuronHabiLeafOCL::Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteUInt(h,adaptive)
    dFileWriteUInt(h,bt)
@@ -945,7 +1073,9 @@ bool CNeuronHabiGaussianOCL::Save(const int h)
 bool CNeuronHabiGaussianOCL::Load(const int h)
   {
    if(!CNeuronHabiLeafOCL::Load(h)||Neurons()!=2*L)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    uint stored=0;
 
@@ -957,11 +1087,15 @@ bool CNeuronHabiGaussianOCL::Load(const int h)
    double v[9];
 
    if(FileReadArray(h,v)!=9)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<9;i++)
       if(!MathIsValidNumber(v[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    beta_fixed=v[0];
    b=v[1];
@@ -991,32 +1125,42 @@ protected:
 public:
                      CNeuronHabiVAEOCL();
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiVAEOCL);
      }
    virtual bool Configure(CLayerDescription*d);
 
-   //--- ReleaseFrame - Implement ReleaseFrame
+//+------------------------------------------------------------------+
+//| ReleaseFrame - Implement ReleaseFrame                            |
+//+------------------------------------------------------------------+
    void ReleaseFrame()
      {
       frame.Reset();
      }
 
-   //--- Rows - Implement Rows
+//+------------------------------------------------------------------+
+//| Rows - Implement Rows                                            |
+//+------------------------------------------------------------------+
    uint Rows()const
      {
       return(N);
      }
 
-   //--- Latent - Implement Latent
+//+------------------------------------------------------------------+
+//| Latent - Implement Latent                                        |
+//+------------------------------------------------------------------+
    uint Latent()const
      {
       return(L);
      }
 
-   //--- Clear - Reset stored data
+//+------------------------------------------------------------------+
+//| Clear - Reset stored data                                        |
+//+------------------------------------------------------------------+
    virtual bool Clear()override
      {
       frame.Reset();
@@ -1024,20 +1168,26 @@ public:
       return(CVAE::Clear());
      }
 
-   //--- SupportsOpenCLChecked - Report success without changing state
+//+------------------------------------------------------------------+
+//| SupportsOpenCLChecked - Report success without changing state    |
+//+------------------------------------------------------------------+
    virtual bool SupportsOpenCLChecked()const override
      {
       return(true);
      }
    virtual bool SetOpenCLChecked(COpenCLMy*cl)override;
 
-   //--- SetOpenCL - Assign the OpenCL context
+//+------------------------------------------------------------------+
+//| SetOpenCL - Assign the OpenCL context                            |
+//+------------------------------------------------------------------+
    virtual void SetOpenCL(COpenCLMy*cl)override
      {
       SetOpenCLChecked(cl);
      }
 
-   //--- WeightsUpdate - Copy weights from the source layer
+//+------------------------------------------------------------------+
+//| WeightsUpdate - Copy weights from the source layer               |
+//+------------------------------------------------------------------+
    virtual bool WeightsUpdate(CNeuronBaseOCL*src,float tau)override
      {
       return(src&&src.Type()==Type()&&src.Neurons()==Neurons());
@@ -1067,15 +1217,17 @@ bool CNeuronHabiVAEOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
   {
    if(!p||p.Neurons()!=2*L||!frame.Forward(ctx,0,bTrain)||frame.mode!=21||
       !HabiScratch(GetPointer(flags),OpenCL,N*L))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    double draws[];
 
    if(!MathRandomNormal(0,1,N*L,draws)||!m_cRandom.AssignArray(draws)||
       !m_cRandom.BufferWrite())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int k=def_k_VAEFeedForward;
 
@@ -1097,7 +1249,9 @@ bool CNeuronHabiVAEOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
 
    for(int i=0;i<flags.Total();i++)
       if(flags.At(i)!=0)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -1111,15 +1265,21 @@ bool CNeuronHabiVAEOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ctx,
    uint token;
 
    if(!frame.Header(ctx,mode,token))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(mode!=B_DECODER_BC&&mode!=B_DECODER_POLICY)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int payload=(int)(mode==B_DECODER_BC?6:N*6+2*L);
 
    if(!frame.Backward(ctx,payload))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    long memory=0;
 
@@ -1127,8 +1287,9 @@ bool CNeuronHabiVAEOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ctx,
       OpenCL.GetKernelInfoInteger(def_k_VAECalcHiddenGradient,CL_KERNEL_WORK_GROUP_SIZE)<N||
       !OpenCL.GetLocalMemorySize(memory)||
       OpenCL.GetKernelInfoInteger(def_k_VAECalcHiddenGradient,CL_KERNEL_LOCAL_MEM_SIZE)>memory)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int k=def_k_VAECalcHiddenGradient;
 
@@ -1153,12 +1314,15 @@ bool CNeuronHabiVAEOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*ctx,
       !HabiScratch(GetPointer(flags),OpenCL,2*L)||
       !SumAndNormalize(input_gradient,GetPointer(direct),input_gradient,2*L,
                        false,0,0,0,1,GetPointer(flags))||!flags.BufferRead())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<flags.Total();i++)
       if(flags.At(i)!=0)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -1186,7 +1350,9 @@ bool CNeuronHabiVAEOCL::SetOpenCLChecked(COpenCLMy*cl)
 bool CNeuronHabiVAEOCL::Save(const int h)
   {
    if(!CVAE::Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteUInt(h,N)
    dFileWriteUInt(h,L)
@@ -1201,7 +1367,9 @@ bool CNeuronHabiVAEOCL::Load(const int h)
    frame.Reset();
 
    if(!CVAE::Load(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileReadUInt(h,N)
    dFileReadUInt(h,L)
@@ -1217,13 +1385,17 @@ bool CNeuronHabiVAEOCL::Load(const int h)
 class CNeuronHabiDecoderHeadOCL:public CNeuronHabiLeafOCL
   {
 public:
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiDecoderHeadOCL);
      }
 protected:
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(frame.Forward(ctx,0,bTrain)&&frame.mode==21&&Pass(p));
@@ -1242,8 +1414,9 @@ bool CNeuronHabiDecoderHeadOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat
 
    if(!frame.Header(ctx,mode,token)||(mode!=23&&mode!=24)||
       !frame.Backward(ctx,mode==23?A:N*A+2*L))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(mode==23)
      {
@@ -1251,12 +1424,15 @@ bool CNeuronHabiDecoderHeadOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat
          !HabiPayload(ctx,4,A,GetPointer(scratch[1]),OpenCL)||!Ready(2,N*A)||
          !MatMul(GetPointer(scratch[0]),GetPointer(scratch[1]),GetPointer(scratch[2]),N,1,A)||
          !Different(GetPointer(scratch[2]),Output,Gradient,N*A,0,0,0,2.0f/(N*A)))
-
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(!HabiPayload(ctx,4,N*A,Gradient,OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(DeActivation(p.getOutput(),p.getGradient(),Gradient,SIGMOID));
   }
@@ -1268,19 +1444,25 @@ class CNeuronHabiCriticInputOCL:public CNeuronHabiLeafOCL
 protected:
    bool direct_valid;
 public:
-   //--- CNeuronHabiCriticInputOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronHabiCriticInputOCL - Initialize the object state          |
+//+------------------------------------------------------------------+
    CNeuronHabiCriticInputOCL()
      {
       direct_valid=false;
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiCriticInputOCL);
      }
 
-   //--- DirectGradient - Implement DirectGradient
+//+------------------------------------------------------------------+
+//| DirectGradient - Implement DirectGradient                        |
+//+------------------------------------------------------------------+
    bool DirectGradient(float&v[])
      {
       return(direct_valid&&scratch[2].GetData(v)==(int)(2*L));
@@ -1303,12 +1485,15 @@ bool CNeuronHabiCriticInputOCL::feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)
       !frame.Forward(ctx,2*L,bTrain)||
       (frame.mode!=31&&frame.mode!=35&&frame.mode!=36)||
       !HabiPayload(ctx,4,2*L,GetPointer(scratch[0]),OpenCL))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<scratch[0].Total();i++)
       if(!MathIsValidNumber(scratch[0].At(i)))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(ConcatVecMatrix(GetPointer(scratch[0]),p.getOutput(),Output,2*L,N,A,1,true));
   }
@@ -1325,14 +1510,17 @@ bool CNeuronHabiCriticInputOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat
    if(!p||!frame.Header(ctx,mode,token)||!frame.Backward(ctx,mode==32?N:(mode==33?3*N:0))||
       !Ready(1,N*2*L)||
       !DeConcat(GetPointer(scratch[1]),p.getGradient(),Gradient,2*L,A,N))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(mode!=34)
       return(true);
 
    if(!Ready(2,2*L)||!Ready(6,2*L))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    int k=def_k_DPCCDenoiserBroadcastGradient;
 
@@ -1359,13 +1547,17 @@ class CNeuronHabiCriticHeadOCL:public CNeuronHabiLeafOCL
 protected:
    float gamma;
 public:
-   //--- CNeuronHabiCriticHeadOCL - Implement CNeuronHabiCriticHeadOCL
+//+------------------------------------------------------------------+
+//| CNeuronHabiCriticHeadOCL - Implement CNeuronHabiCriticHeadOCL    |
+//+------------------------------------------------------------------+
                      CNeuronHabiCriticHeadOCL()
      {
       gamma=.5f;
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type()const override
      {
       return(defNeuronHabiCriticHeadOCL);
@@ -1374,7 +1566,9 @@ public:
    virtual bool Save(const int h)override;
    virtual bool Load(const int h)override;
 protected:
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*p,CBufferFloat*ctx)override
      {
       return(frame.Forward(ctx,2*L,bTrain)&&(frame.mode==31||frame.mode==35||
@@ -1394,13 +1588,16 @@ bool CNeuronHabiCriticHeadOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*
 
    if(!frame.Header(ctx,mode,token)||(mode!=32&&mode!=33&&mode!=34)||
       !frame.Backward(ctx,mode==32?N:(mode==33?3*N:0))||!Ready(6,N))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(mode==33)
       for(uint i=0;i<N;i++)
          if(ctx.At(4+N+i)!=0&&ctx.At(4+N+i)!=1)
-            return(false);
+           {
+            ReturnFalse
+           }
 
    int k=def_k_HabiCriticSeed;
 
@@ -1425,7 +1622,9 @@ bool CNeuronHabiCriticHeadOCL::calcInputGradients(CNeuronBaseOCL*p,CBufferFloat*
 bool CNeuronHabiCriticHeadOCL::Discount(float v)
   {
    if(!MathIsValidNumber(v)||v<0||v>1)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    gamma=v;
 
@@ -1437,7 +1636,9 @@ bool CNeuronHabiCriticHeadOCL::Discount(float v)
 bool CNeuronHabiCriticHeadOCL::Save(const int h)
   {
    if(!CNeuronHabiLeafOCL::Save(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    dFileWriteFloat(h,gamma)
 
@@ -1449,7 +1650,9 @@ bool CNeuronHabiCriticHeadOCL::Save(const int h)
 bool CNeuronHabiCriticHeadOCL::Load(const int h)
   {
    if(!CNeuronHabiLeafOCL::Load(h))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    float stored=0;
 
@@ -1492,7 +1695,9 @@ CNeuronBaseOCL*HabiNew(uint type)
 bool HabiConfigure(CNeuronBaseOCL*obj,CLayerDescription*d)
   {
    if(!obj||!d)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(obj.Type()==defNeuronHabiVAEOCL)
       return(((CNeuronHabiVAEOCL*)obj).Configure(d));

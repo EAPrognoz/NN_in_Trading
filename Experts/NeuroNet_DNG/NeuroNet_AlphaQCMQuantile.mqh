@@ -6,8 +6,8 @@
 #ifndef NEURONET_ALPHAQCM_QUANTILE_MQH
 #define NEURONET_ALPHAQCM_QUANTILE_MQH
 
-// The design is fixed at creation. SVD supplies the condition estimate.
-// A second pass of modified Gram-Schmidt orthogonalizes the four columns.
+//--- The design is fixed at creation. SVD supplies the condition estimate.
+//--- A second pass of modified Gram-Schmidt orthogonalizes the four columns.
 //+------------------------------------------------------------------+
 //| AlphaQCMProjection - Build the orthogonal quantile projection    |
 //+------------------------------------------------------------------+
@@ -326,8 +326,8 @@ bool CAlphaQCMObjective::Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNe
       ReturnFalse
      }
 
-   // Try the largest supported physical divisor. A successful reservation covers
-   // all four graphs, both objectives and every backward buffer simultaneously.
+   //--- Try the largest supported physical divisor. A successful reservation covers
+   //--- all four graphs, both objectives and every backward buffer simultaneously.
    int chunk=m_chunk>0&&rows%m_chunk==0?m_chunk:rows;
    while(!q.ReserveBatch(chunk,1)||!z.ReserveBatch(chunk,n)||!qt.ReserveBatch(chunk,1)||
          !zt.ReserveBatch(chunk,nt)||!Reserve(chunk,actions,n,nt,rows))
@@ -339,7 +339,8 @@ bool CAlphaQCMObjective::Accumulate(COpenCLMy *context,AQCReplayBatch &batch,CNe
          ReturnFalseEx("RESOURCE_UNSUPPORTED: training workspace for one replay row")
         }
       chunk/=2;
-      while(rows%chunk!=0) chunk--;
+      while(rows%chunk!=0)
+         chunk--;
      }
    if(chunk!=m_chunk)
      {

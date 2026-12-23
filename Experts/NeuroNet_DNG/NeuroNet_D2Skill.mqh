@@ -1814,15 +1814,18 @@ bool CD2SkillItem::PrepareItemOwnedCheckedState(void)
       Output.Total()!=(int)m_item_dimension||Gradient.Total()!=(int)m_item_dimension||
       (Output.GetIndex()>=0&&CheckPointer(Output.GetOpenCL())==POINTER_INVALID)||
       (Gradient.GetIndex()>=0&&CheckPointer(Gradient.GetOpenCL())==POINTER_INVALID))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    uint local_size=0;
    uint groups=0;
    uint partial_count=0;
 
    if(!ItemLaunchLayout(local_size,groups,partial_count))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[7];
    int          totals[7];
@@ -3139,10 +3142,14 @@ bool CD2SkillBank::PrepareOpenCLChecked(COpenCLMy*target)
   {
 //--- complete target-aware prevalidation before any host-only slot is initialized.
    if(!SupportsDeferredOpenCLChecked(target))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!PrepareItemOwnedCheckedState())
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- derive every transient host-buffer shape without allocating device storage.
    uint retrieval_local=0;

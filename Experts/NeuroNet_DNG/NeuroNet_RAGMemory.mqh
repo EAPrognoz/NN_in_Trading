@@ -39,40 +39,64 @@ CRAGInferenceSet::CRAGInferenceSet(void):opencl(NULL),centroids(NULL),used(NULL)
 CRAGInferenceSet::~CRAGInferenceSet(void)
   {
    if(centroids!=NULL)
-      delete centroids;
+     {
+      DeleteObj(centroids)
+     }
 
    if(used!=NULL)
-      delete used;
+     {
+      DeleteObj(used)
+     }
 
    if(scores!=NULL)
-      delete scores;
+     {
+      DeleteObj(scores)
+     }
 
    if(partial!=NULL)
-      delete partial;
+     {
+      DeleteObj(partial)
+     }
 
    if(merge!=NULL)
-      delete merge;
+     {
+      DeleteObj(merge)
+     }
 
    if(top!=NULL)
-      delete top;
+     {
+      DeleteObj(top)
+     }
 
    if(actions!=NULL)
-      delete actions;
+     {
+      DeleteObj(actions)
+     }
 
    if(actionUsed!=NULL)
-      delete actionUsed;
+     {
+      DeleteObj(actionUsed)
+     }
 
    if(actionMeanReward!=NULL)
-      delete actionMeanReward;
+     {
+      DeleteObj(actionMeanReward)
+     }
 
    if(actionHitCount!=NULL)
-      delete actionHitCount;
+     {
+      DeleteObj(actionHitCount)
+     }
 
    if(absoluteRelevance!=NULL)
-      delete absoluteRelevance;
+     {
+      DeleteObj(absoluteRelevance)
+     }
 
    if(tokens!=NULL)
-      delete tokens;
+     {
+      DeleteObj(tokens)
+     }
    opencl=NULL;
   }
 
@@ -105,7 +129,9 @@ CNeuronRAGMemory::CNeuronRAGMemory(CLayerDescription&description):iScenarioEmbed
 CNeuronRAGMemory::~CNeuronRAGMemory(void)
   {
    if(m_inference!=NULL)
-      delete m_inference;
+     {
+      DeleteObj(m_inference)
+     }
    m_inference=NULL;
    ArrayResize(pending_records,0);
    ArrayResize(pending_facts,0);
@@ -1706,8 +1732,7 @@ bool CNeuronRAGMemory::BuildInferenceSet(const SRAGScenarioCentroid&snapshot[],
       !candidate.top.BufferInit((uint)topTotal,0.0f)||!candidate.top.BufferCreate(OpenCL)||
       !candidate.tokens.BufferInit((uint)tokenTotal,0.0f)||!candidate.tokens.BufferCreate(OpenCL))
      {
-      delete candidate;
-      ReturnFalse
+      DeleteObjAndFalse(candidate)
      }
    result=candidate;
 
@@ -1800,7 +1825,9 @@ bool CNeuronRAGMemory::BindNullInference(void)
    m_inference=candidate;
 
    if(previous!=NULL)
-      delete previous;
+     {
+      DeleteObj(previous)
+     }
 
    return(true);
   }
@@ -2284,7 +2311,9 @@ bool CNeuronRAGMemory::Publish(const bool episodeClosed)
    m_inference=candidate;
 
    if(previous!=NULL)
-      delete previous;
+     {
+      DeleteObj(previous)
+     }
    ArrayResize(pending_records,0);
    iPublicationGeneration++;
 
@@ -2326,7 +2355,9 @@ void CNeuronRAGMemory::SetOpenCL(COpenCLMy*obj)
    const ulong fingerprint=(wasBound?m_inference.fingerprint:0);
 
    if(m_inference!=NULL)
-      delete m_inference;
+     {
+      DeleteObj(m_inference)
+     }
    m_inference=NULL;
    cNearestCentroids.BufferFree();
    cNearestUsed.BufferFree();
@@ -2685,14 +2716,15 @@ bool CNeuronRAGMemory::LoadPublishedSnapshot(const string path)
 
    if(!CommitSnapshot(loaded,scenarioCount))
      {
-      delete candidate;
-      ReturnFalse
+      DeleteObjAndFalse(candidate)
      }
    CRAGInferenceSet *previous=m_inference;
    m_inference=candidate;
 
    if(previous!=NULL)
-      delete previous;
+     {
+      DeleteObj(previous)
+     }
    ArrayResize(pending_records,0);
    iPublicationGeneration++;
 
@@ -3017,26 +3049,20 @@ bool DispatchRAGPipeline(COpenCLMy*opencl,CBufferFloat*embedding,
    uint partialLocal[]={blockSize};
    uint gatherGlobal[]={topK*actionCount};
 
-   if(!opencl.SetArgumentBuffer(def_k_RAGScore,def_k_rags_embedding,embedding.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGScore,def_k_rags_centroids,centroids.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGScore,def_k_rags_used,used.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGScore,def_k_rags_scores,scores.GetIndex())||
-      !opencl.SetArgument(def_k_RAGScore,def_k_rags_scenario_count,scenarioCount)||
-      !opencl.SetArgument(def_k_RAGScore,def_k_rags_embedding_dimension,embeddingDimension)||
-      !opencl.Execute(def_k_RAGScore,1,offset,scoreGlobal))
-     {
-      ReturnFalse
-     }
+   setBufferFor(opencl,def_k_RAGScore,def_k_rags_embedding,embedding.GetIndex())
+   setBufferFor(opencl,def_k_RAGScore,def_k_rags_centroids,centroids.GetIndex())
+   setBufferFor(opencl,def_k_RAGScore,def_k_rags_used,used.GetIndex())
+   setBufferFor(opencl,def_k_RAGScore,def_k_rags_scores,scores.GetIndex())
+   setArgumentFor(opencl,def_k_RAGScore,def_k_rags_scenario_count,scenarioCount)
+   setArgumentFor(opencl,def_k_RAGScore,def_k_rags_embedding_dimension,embeddingDimension)
+   kernelExecuteFor(opencl,def_k_RAGScore,offset,scoreGlobal)
 
-   if(!opencl.SetArgumentBuffer(def_k_RAGPartial,def_k_ragp_scores,scores.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGPartial,def_k_ragp_partial,partial.GetIndex())||
-      !opencl.SetArgument(def_k_RAGPartial,def_k_ragp_scenario_count,scenarioCount)||
-      !opencl.SetArgument(def_k_RAGPartial,def_k_ragp_block_size,blockSize)||
-      !opencl.SetArgument(def_k_RAGPartial,def_k_ragp_top_k,topK)||
-      !opencl.Execute(def_k_RAGPartial,1,offset,partialGlobal,partialLocal))
-     {
-      ReturnFalse
-     }
+   setBufferFor(opencl,def_k_RAGPartial,def_k_ragp_scores,scores.GetIndex())
+   setBufferFor(opencl,def_k_RAGPartial,def_k_ragp_partial,partial.GetIndex())
+   setArgumentFor(opencl,def_k_RAGPartial,def_k_ragp_scenario_count,scenarioCount)
+   setArgumentFor(opencl,def_k_RAGPartial,def_k_ragp_block_size,blockSize)
+   setArgumentFor(opencl,def_k_RAGPartial,def_k_ragp_top_k,topK)
+   kernelExecuteLocFor(opencl,def_k_RAGPartial,offset,partialGlobal,partialLocal)
 
    uint         mergeCount=partialCount*topK;
    CBufferFloat *source=partial;
@@ -3054,15 +3080,12 @@ bool DispatchRAGPipeline(COpenCLMy*opencl,CBufferFloat*embedding,
       uint       mergeGlobal[]={mergeBlocks*blockSize};
       uint       mergeLocal[]={blockSize};
 
-      if(!opencl.SetArgumentBuffer(def_k_RAGMerge,def_k_ragm_source,source.GetIndex())||
-         !opencl.SetArgumentBuffer(def_k_RAGMerge,def_k_ragm_destination,destination.GetIndex())||
-         !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_candidate_count,mergeCount)||
-         !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_block_size,blockSize)||
-         !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_top_k,topK)||
-         !opencl.Execute(def_k_RAGMerge,1,offset,mergeGlobal,mergeLocal))
-        {
-         ReturnFalse
-        }
+      setBufferFor(opencl,def_k_RAGMerge,def_k_ragm_source,source.GetIndex())
+      setBufferFor(opencl,def_k_RAGMerge,def_k_ragm_destination,destination.GetIndex())
+      setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_candidate_count,mergeCount)
+      setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_block_size,blockSize)
+      setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_top_k,topK)
+      kernelExecuteLocFor(opencl,def_k_RAGMerge,offset,mergeGlobal,mergeLocal)
 
       mergeCount=nextCount;
       CBufferFloat *swap=source;
@@ -3072,32 +3095,26 @@ bool DispatchRAGPipeline(COpenCLMy*opencl,CBufferFloat*embedding,
    uint mergeGlobal[]={blockSize};
    uint mergeLocal[]={blockSize};
 
-   if(!opencl.SetArgumentBuffer(def_k_RAGMerge,def_k_ragm_source,source.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGMerge,def_k_ragm_destination,top.GetIndex())||
-      !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_candidate_count,mergeCount)||
-      !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_block_size,blockSize)||
-      !opencl.SetArgument(def_k_RAGMerge,def_k_ragm_top_k,topK)||
-      !opencl.Execute(def_k_RAGMerge,1,offset,mergeGlobal,mergeLocal))
-     {
-      ReturnFalse
-     }
+   setBufferFor(opencl,def_k_RAGMerge,def_k_ragm_source,source.GetIndex())
+   setBufferFor(opencl,def_k_RAGMerge,def_k_ragm_destination,top.GetIndex())
+   setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_candidate_count,mergeCount)
+   setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_block_size,blockSize)
+   setArgumentFor(opencl,def_k_RAGMerge,def_k_ragm_top_k,topK)
+   kernelExecuteLocFor(opencl,def_k_RAGMerge,offset,mergeGlobal,mergeLocal)
 
-   if(!opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_top,top.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_actions,actions.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_tokens,tokens.GetIndex())||
-      !opencl.SetArgument(def_k_RAGGather,def_k_ragg_scenario_count,scenarioCount)||
-      !opencl.SetArgument(def_k_RAGGather,def_k_ragg_action_count,actionCount)||
-      !opencl.SetArgument(def_k_RAGGather,def_k_ragg_action_dimension,actionDimension)||
-      !opencl.SetArgument(def_k_RAGGather,def_k_ragg_token_width,tokenWidth)||
-      !opencl.SetArgument(def_k_RAGGather,def_k_ragg_top_k,topK)||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_action_used,actionUsed.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_action_mean_reward,actionMeanReward.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_action_hit_count,actionHitCount.GetIndex())||
-      !opencl.SetArgumentBuffer(def_k_RAGGather,def_k_ragg_absolute_relevance,absoluteRelevance.GetIndex())||
-      !opencl.Execute(def_k_RAGGather,1,offset,gatherGlobal))
-     {
-      ReturnFalse
-     }
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_top,top.GetIndex())
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_actions,actions.GetIndex())
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_tokens,tokens.GetIndex())
+   setArgumentFor(opencl,def_k_RAGGather,def_k_ragg_scenario_count,scenarioCount)
+   setArgumentFor(opencl,def_k_RAGGather,def_k_ragg_action_count,actionCount)
+   setArgumentFor(opencl,def_k_RAGGather,def_k_ragg_action_dimension,actionDimension)
+   setArgumentFor(opencl,def_k_RAGGather,def_k_ragg_token_width,tokenWidth)
+   setArgumentFor(opencl,def_k_RAGGather,def_k_ragg_top_k,topK)
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_action_used,actionUsed.GetIndex())
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_action_mean_reward,actionMeanReward.GetIndex())
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_action_hit_count,actionHitCount.GetIndex())
+   setBufferFor(opencl,def_k_RAGGather,def_k_ragg_absolute_relevance,absoluteRelevance.GetIndex())
+   kernelExecuteFor(opencl,def_k_RAGGather,offset,gatherGlobal)
 
    return(true);
   }

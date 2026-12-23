@@ -1070,11 +1070,7 @@ bool CNeuronLSTMOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 #endif
 //---
-   if(NeuronOCL.Activation()!=None)
-      if(!DeActivation(NeuronOCL.getOutput(),NeuronOCL.getGradient(),NeuronOCL.getGradient(),NeuronOCL.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(NeuronOCL)
 
 //---
    return(true);
@@ -1555,10 +1551,7 @@ bool CNeuronSSMOCL::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iWindowHidden))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindowHidden)
 
    if(!cA.Save(file_handle))
      {
@@ -2165,10 +2158,7 @@ bool CNeuronMambaBlockOCL::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iWindow))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
 //---
    if(!cMamba.Save(file_handle))
@@ -2264,8 +2254,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_in,window_in,optimization,iBatch)||
       !cProjectionX_Time.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -2274,8 +2263,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units_in,units_in,iUnitsOut,window_in,1,optimization,iBatch)||
       !cProjectionX_Time.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -2284,8 +2272,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,window_in,iUnitsOut,optimization,iBatch)||
       !cProjectionX_Time.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -2294,8 +2281,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_in,window_in,iWindowOut,iUnitsOut,1,optimization,iBatch)||
       !cProjectionX_Time.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //--- projection Variables
@@ -2308,8 +2294,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_in,window_in,iUnitsOut,units_in,1,optimization,iBatch)||
       !cProjectionX_Variable.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -2318,8 +2303,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_in,iUnitsOut,optimization,iBatch)||
       !cProjectionX_Variable.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -2328,8 +2312,7 @@ bool CNeuron2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units_in,units_in,iWindowOut,iUnitsOut,1,optimization,iBatch)||
       !cProjectionX_Variable.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //--- hiddenState
@@ -2605,59 +2588,23 @@ bool CNeuron2DSSMOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(x_time.Activation()!=None)
-      if(!DeActivation(x_time.getOutput(),x_time.getGradient(),x_time.getGradient(),x_time.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(x_time)
 
-   if(x_var.Activation()!=None)
-      if(!DeActivation(x_var.getOutput(),x_var.getGradient(),x_var.getGradient(),x_var.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(x_var)
 
-   if(cB_Time.Activation()!=None)
-      if(!DeActivation(cB_Time.getOutput(),cB_Time.getGradient(),cB_Time.getGradient(),cB_Time.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cB_Time)
 
-   if(cB_Variable.Activation()!=None)
-      if(!DeActivation(cB_Variable.getOutput(),cB_Variable.getGradient(),cB_Variable.getGradient(),cB_Variable.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cB_Variable)
 
-   if(cC_Time.Activation()!=None)
-      if(!DeActivation(cC_Time.getOutput(),cC_Time.getGradient(),cC_Time.getGradient(),cC_Time.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cC_Time)
 
-   if(cC_Variable.Activation()!=None)
-      if(!DeActivation(cC_Variable.getOutput(),cC_Variable.getGradient(),cC_Variable.getGradient(),cC_Variable.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cC_Variable)
 
-   if(cDelta_Time.Activation()!=None)
-      if(!DeActivation(cDelta_Time.getOutput(),cDelta_Time.getGradient(),cDelta_Time.getGradient(),cDelta_Time.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cDelta_Time)
 
-   if(cDelta_Variable.Activation()!=None)
-      if(!DeActivation(cDelta_Variable.getOutput(),cDelta_Variable.getGradient(),cDelta_Variable.getGradient(),cDelta_Variable.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cDelta_Variable)
 
-   if(cA.Activation()!=None)
-      if(!DeActivation(cA.getOutput(),cA.getGradient(),cA.getGradient(),cA.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cA)
 
 //--- gradient to projections X
    CBufferFloat *grad_x_time=x_time.getGradient();
@@ -3218,11 +3165,7 @@ bool CNeuronCGLSTMOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(NeuronOCL.Activation()!=None)
-      if(!DeActivation(NeuronOCL.getOutput(),NeuronOCL.getGradient(),NeuronOCL.getGradient(),NeuronOCL.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(NeuronOCL)
 
 //---
    return(true);

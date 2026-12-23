@@ -3,8 +3,8 @@
 //|                                                     NeuroNet_DNG |
 //|                           https://www.mql5.com/ru/articles/26115 |
 //+------------------------------------------------------------------+
-// One group owns each causal prefix. A token chunk ends before rebinding
-// the kernel. Results use AGPoolEvaluateBatch's immutable packed layout.
+//--- One group owns each causal prefix. A token chunk ends before rebinding
+//--- the kernel. Results use AGPoolEvaluateBatch's immutable packed layout.
 
 //+------------------------------------------------------------------+
 //| AQCMGridCosines - Materialize the fixed QCM cosine basis once.   |
@@ -31,12 +31,12 @@ __kernel void AQCMGridFeatures(__global const float *basis,
    for(int m=lane;m<frequencies;m+=lanes)
       sum+=basis[k*frequencies+m]*weights[j*(frequencies+1)+m];
    partial[lane]=sum;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int span=lanes/2;span>0;span/=2)
      {
       if(lane<span)
          partial[lane]+=partial[lane+span];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    if(lane==0)
      {
@@ -52,12 +52,12 @@ inline float AQCMGenDot(float sum,__local float *partial,int parts)
   {
    int lane=get_local_id(0),base=(lane/parts)*parts;
    partial[lane]=sum;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    float result=partial[base]+partial[base+1];
    if(parts==4)
       result+=partial[base+2]+partial[base+3];
-// All peers finish reading this tile before reuse.
-   barrier(CLK_LOCAL_MEM_FENCE);
+//--- All peers finish reading this tile before reuse.
+   BarrierLoc
    return result;
   }
 
@@ -85,7 +85,7 @@ inline void AQCMGenDense(__global const float *input,__global const float *weigh
          output[index]=isfinite(sum)?(relu?fmax(0.0f,sum):sum):NAN;
         }
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //+------------------------------------------------------------------+
@@ -108,7 +108,7 @@ inline void AQCMGenProject(__global const float *hidden_values,__global const fl
       if(part==0&&d<=hidden)
          projected[d]=sum;
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //+------------------------------------------------------------------+
@@ -126,12 +126,12 @@ inline void AQCMGenEncode(int token,int t,int embed,int hidden,float position_sc
       float angle=(float)t/pow(position_scale,(float)(2*(j/2))/(float)embed);
       input[j]=embedding[token*embed+j]+((j&1)?cos(angle):sin(angle));
      }
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
    AGSearchRecur(input,embed,lower,hidden,state,gates,partial);
    AGSearchRecur(state,hidden,upper,hidden,state+2*hidden,gates,partial);
    for(int j=lane;j<hidden;j+=lanes)
       state[4*hidden+j]+=state[2*hidden+j];
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   BarrierGlob
   }
 
 //+------------------------------------------------------------------+
@@ -169,8 +169,8 @@ __kernel void AQCMGenerate(__global const float *cfg,
    int candidate=base+group;
    ulong id=first_id+(ulong)candidate;
    const int A=AG_VOCABULARY,stride=4+A;
-// Two recurrent caches, shared embed/gates, dense/product/projection scratch,
-// two action rows, and the independent typed stacks used by AGMaskToken.
+//--- Two recurrent caches, shared embed/gates, dense/product/projection scratch,
+//--- two action rows, and the independent typed stacks used by AGMaskToken.
    int work_stride=15*hidden+embed+1+2*A+2*points*hidden+3*(length+1)*A;
    __global float *q_state=workspace+(size_t)group*work_stride;
    __global float *z_state=q_state+5*hidden;
@@ -213,7 +213,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
            }
         }
 
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
    if(cfg[AG_CFG_MAX_TOKENS]!=(float)length||cfg[AG_CFG_EMBEDDING]!=(float)embed||
       cfg[AG_CFG_SEARCH_HIDDEN]!=(float)hidden||!(cfg[AG_CFG_POSITION_SCALE]>0.0f)||
       !isfinite(cfg[AG_CFG_POSITION_SCALE]))
@@ -231,7 +231,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
       __global float *row=result+1+t*stride;
       for(int a=lane;a<A;a+=lanes)
          row[4+a]=AGMaskToken(result+1,t,stride,cfg,mask_work,a);
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(!warmup)
         {
@@ -241,12 +241,12 @@ __kernel void AQCMGenerate(__global const float *cfg,
                        z_state,input,gates,partial);
          for(int d=lane;d<hidden;d+=lanes)
             product[d]=q_state[4*hidden+d]/(float)(t+1);
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          AQCMGenDense(product,q_hidden,hidden,hidden,1,1,1.0f,projected,partial);
          AQCMGenDense(projected,q_out,hidden,A,1,0,1.0f,q_values,partial);
          for(int x=lane;x<points*hidden;x+=lanes)
             product[x]=(z_state[4*hidden+x%hidden]/(float)(t+1))*phi[x];
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          AQCMGenDense(product,z_hidden,hidden,hidden,points,1,1.0f,features,partial);
          AQCMGenProject(features,projection,hidden,points,projected,partial);
          AQCMGenDense(projected,z_out,hidden,A,1,0,projected[hidden],scale,partial);
@@ -275,7 +275,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
       best[owner]=top;
       counts[owner]=count;
       winner[owner]=action;
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int span=lanes/2;span>0;span/=2)
         {
@@ -287,7 +287,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
             counts[node]=counts[left]+counts[right];
             winner[node]=winner[pick];
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
         }
 
       if(lane==0)
@@ -340,7 +340,7 @@ __kernel void AQCMGenerate(__global const float *cfg,
                  }
               }
         }
-      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+      BarrierAll
      }
   }
 //+------------------------------------------------------------------+
@@ -469,7 +469,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
    if(begin==0&&!warmup)
       for(int d=lane;d<10*hidden;d+=lanes)
          q_state[d]=0.0f;
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
 
    const int lo=lane*actions/lanes;
    const int hi=(lane+1)*actions/lanes;
@@ -492,7 +492,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
          row[2]=0.0f;
          row[3]=0.0f;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       if(!warmup)
         {
@@ -502,12 +502,12 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
                        z_state,input,gates,partial);
          for(int d=lane;d<hidden;d+=lanes)
             product[d]=q_state[4*hidden+d]/(float)(position+1);
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          AQCMGenDense(product,q_hidden,hidden,hidden,1,1,1.0f,projected,partial);
          AQCMGenDense(projected,q_out,hidden,actions,1,0,1.0f,q_values,partial);
          for(int x=lane;x<points*hidden;x+=lanes)
             product[x]=(z_state[4*hidden+x%hidden]/(float)(position+1))*phi[x];
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          AQCMGenDense(product,z_hidden,hidden,hidden,points,1,1.0f,features,partial);
          AQCMGenProject(features,projection,hidden,points,projected,partial);
          AQCMGenDense(projected,z_out,hidden,actions,1,0,projected[hidden],scale,partial);
@@ -533,7 +533,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
       best[leaf]=top;
       counts[leaf]=count;
       winner[leaf]=selected;
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int span=lanes/2;span>0;span/=2)
         {
@@ -547,7 +547,7 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
             counts[node]=counts[left]+counts[right];
             winner[node]=winner[pick];
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
         }
 
       if(lane==0)
@@ -592,6 +592,6 @@ __kernel void AQCMProfileGenerate(__global const float *grammar,
               }
            }
         }
-      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+      BarrierAll
      }
   }

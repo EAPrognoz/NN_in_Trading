@@ -17,15 +17,20 @@ public:
    virtual bool RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZATION optimizer) override;
 protected:
    //--- ProgramSource - Return the program source
-   virtual string ProgramSource(void) const override
-     {
-#ifdef NN_ALPHAEVAL
-      return(AEProgram+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
-#else
-      return(cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
-#endif
-     }
+   virtual string ProgramSource(void) const override;
   };
+//+------------------------------------------------------------------+
+//| ProgramSource - Assemble the selected OpenCL source              |
+//+------------------------------------------------------------------+
+string CAlphaGenSelectiveOpenCL::ProgramSource(void) const
+  {
+#ifdef NN_ALPHAEVAL
+   return(AEProgram+cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
+#else
+   return(cl_program+"\n"+ag_contract+"\n"+ag_program+"\n"+ag_pool_program);
+#endif
+  }
+
 //+------------------------------------------------------------------+
 //| RegisterSelectiveLayer - Method implementation                   |
 //+------------------------------------------------------------------+

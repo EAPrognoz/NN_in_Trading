@@ -1,6 +1,8 @@
 //+------------------------------------------------------------------+
 //|                                                   Trajectory.mqh |
 //|                                                        AlphaEval |
+//|                                                     NeuroNet_DNG |
+//|                           https://www.mql5.com/ru/articles/26450 |
 //+------------------------------------------------------------------+
 #ifndef ALPHAEVAL_TRAJECTORY_MQH
 #define ALPHAEVAL_TRAJECTORY_MQH
@@ -17,8 +19,8 @@ enum ENUM_AE_FACTOR_LIMIT
    AE_LIMIT_10=10
   };
 input ENUM_AE_FACTOR_LIMIT FactorLimit=AE_UNBOUNDED; // Factor z-score limit and excess penalty
-input bool PolicyP1=false; // One PPO pass, He initialization, log age and temporal LSTM normalization
-input bool AlphaEvalTrace=false; // Log search gates and policy outputs
+input bool                 PolicyP1=false;           // One PPO pass, He initialization, log age and temporal LSTM normalization
+input bool                 AlphaEvalTrace=false;     // Log search gates and policy outputs
 #define NN_ALPHAQCM
 #define AQCM_ADVISOR
 #include "../NeuroNet_DNG/NeuroNet.mqh"
@@ -38,10 +40,15 @@ enum ENUM_AE_DEVICE
    CPU_ONLY=CL_USE_CPU_ONLY
   };
 input ENUM_AE_FRAMEWORK SearchFramework=AlphaQCM;
-input string ProfileFile=""; // Optional UTF-8 TSV profile in Common/Files
+input string            ProfileFile="";           // Optional UTF-8 TSV profile in Common/Files
 input ENUM_AE_DEVICE    OpenCLDevice=AUTO;
 #define NN_OPENCL_DEVICE OpenCLDevice
+
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
 bool ae_account=false;
+
 //+------------------------------------------------------------------+
 //| AlphaEvalInsertNorm - Insert the full input window               |
 //+------------------------------------------------------------------+
@@ -61,17 +68,22 @@ bool AlphaEvalInsertNorm(CArrayObj &description,const uint count)
    return(true);
   }
 //+------------------------------------------------------------------+
-//| Token 36 - One external channel on the trading clock             |
+//| Input parameters                                                 |
 //+------------------------------------------------------------------+
+//--- Token 36 uses one external channel on the trading clock.
 input ENUM_AQCM_FEATURE_SOURCE ExternalSource=AQCM_FEATURE_INDICATOR;
-input string ExternalSymbol="";
-input ENUM_TIMEFRAMES ExternalPeriod=PERIOD_CURRENT;
-input string ExternalCsv=""; // Common/Files: observation,availability,value
-input int ExternalMaxAge=0; // Age in seconds (H4 on H1: 10800, exact close: 0)
+input string                   ExternalSymbol="";
+input ENUM_TIMEFRAMES          ExternalPeriod=PERIOD_CURRENT;
+input string                   ExternalCsv="";                        // Common/Files: observation,availability,value
+input int                      ExternalMaxAge=0;                      // Age in seconds (H4 on H1: 10800, exact close: 0)
+
+//+------------------------------------------------------------------+
+//| Global variables                                                 |
+//+------------------------------------------------------------------+
 CAlphaQCMProfileData AEProvider;
-ENUM_TIMEFRAMES AEPeriod;
-float AEValues[];
-uchar AEValidity[];
+ENUM_TIMEFRAMES      AEPeriod;
+float                AEValues[];
+uchar                AEValidity[];
 
 //+------------------------------------------------------------------+
 //| AEIndicatorWindow - Align observations without compressing gaps  |
@@ -124,6 +136,7 @@ bool AEIndicatorWindow(float &data[],const MqlRates &bars[],int end,int width,bo
         }
      }
 //--- A catch-up pass may request an earlier slice of the same staged window.
+//--- A missing observation invalidates the window during warmup.
    int first=ArrayBsearch(AESlots,bars[end-width].time);
    if(first<0||first+width>ArraySize(AESlots)||AESlots[first]!=bars[end-width].time)
       return(false);

@@ -45,7 +45,8 @@
 #define SRM_EXPONENTIAL       3
 #define SRM_DUAL_POWER        4
 #define SRM_PARAMETER_EPS     1.0e-6f
-//---
+//--- Use only these macros for work-group barriers in all kernels.
+//--- Select the fence by the memory accessed across work items.
 #define BarrierLoc      barrier(CLK_LOCAL_MEM_FENCE);
 #define BarrierGlob     barrier(CLK_GLOBAL_MEM_FENCE);
 #define BarrierAll      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
@@ -622,7 +623,7 @@ __kernel void CalcHiddenGradient(__global float*matrix_w, ///<[in] Weights matri
    matrix_ig[i]=Deactivation(sum,out,activation);
   }
 //+------------------------------------------------------------------+
-//| GradientIndex - Flatten the current optimizer launch, excluding offsets |
+//| GradientIndex - Flatten optimizer coordinates without offsets    |
 //+------------------------------------------------------------------+
 inline size_t GradientIndex(void)
   {
@@ -1190,7 +1191,8 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
                                   int                  step, ///< Step size
                                   __global float *norm_data,int measure)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    const int i=get_global_id(0);
 
    if(i>window_in)
@@ -1308,7 +1310,8 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
            }
         }
      }
-   if(measure) norm_data[2+GradientIndex()]=magnitude;
+   if(measure)
+      norm_data[2+GradientIndex()]=magnitude;
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_atten_ff Attention Neuron Score calculation kernel |
@@ -3701,7 +3704,8 @@ __kernel void UpdateWeightsAdamMultiModels(
    const int            model,
    __global float *norm_data,int measure,float correction)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    const int outputs=get_global_size(0);
    const int i=get_global_id(0);
    const int j=get_global_id(1);
@@ -3969,7 +3973,8 @@ __kernel void Concat_UpdateWeightsMomentum(__global float*matrix_w, ///<[in,out]
       float momentum, ///< Momentum multiplier
       __global float *norm_data,int measure)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    int i=get_global_id(0);
    int j=get_global_id(1);
 
@@ -4009,7 +4014,8 @@ __kernel void Concat_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Wei
                                        const float          b2, ///< Second momentum multiplier
                                        __global float *norm_data,int measure,float correction)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    const int i=get_global_id(0);
    const int j=get_global_id(1);
 
@@ -11556,7 +11562,8 @@ __kernel void UpdateWeightsMultWinConvAdam(__global float*matrix_w,
    grad=LocalSum(grad,1,temp);
 
 //---
-   if(measure&&v!=0) norm_data[2+GradientIndex()]=0.0f;
+   if(measure&&v!=0)
+      norm_data[2+GradientIndex()]=0.0f;
    if(v==0)
      {
       ClipL2(grad,grad)
@@ -12347,7 +12354,8 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
 
 //--- Sum the variable contributions once for each shared weight.
    grad=LocalSum(grad,1,temp);
-   if(measure&&v!=0) norm_data[2+GradientIndex()]=0.0f;
+   if(measure&&v!=0)
+      norm_data[2+GradientIndex()]=0.0f;
    if(v==0)
      {
       ClipL2(grad,grad)
@@ -12732,7 +12740,8 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
                                          const float          b2,
                                          __global float *norm_data,int measure)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    const size_t id_in=get_global_id(0); // input shift
    const size_t id_out=get_global_id(1); // filter shift
    const size_t id_v=get_global_id(2); // variable
@@ -21147,7 +21156,8 @@ float DPCCMarginRound(float value,uint digits)
       return(0.0f);
    float scale=1.0f;
 
-   for(uint i=0;i<digits;i++)scale*=10.0f;
+   for(uint i=0;i<digits;i++)
+      scale*=10.0f;
    const float units=value*scale;
    const float uncertainty=fmax(fabs(units)*(32.0f*FLT_EPSILON),32.0f*FLT_EPSILON);
 
@@ -22251,7 +22261,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
        expected_calculation_contract!=4U)||
       (expected_calculation_contract==2U?currency_digits!=0U:currency_digits>8U))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
    const ulong expected_account=(ulong)K*H*4;
@@ -22266,7 +22277,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       expected_limits!=off_limits||expected_execution!=off_execution||expected_count!=off_count||
       expected_calendar!=off_calendar||expected_active!=off_active||expected_active+M!=total)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22278,28 +22290,32 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
    for(int i=0;i<24;i++)
       if(!isfinite(account[i])||!isfinite(limits[i]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
    for(int i=0;i<48;i++)
       if(!isfinite(instrument[i]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
    for(uint m=0;m<M;m++)
       if(!DPCCBoolean(context[off_active+m]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
    if(!DPCCInteger(limits[20],0.0f,511.0f)||limits[21]!=money_scale||limits[22]!=2.0f||
       limits[23]!=0.0f||instrument[30]!=(float)expected_calculation_contract||instrument[39]!=0.0f||account[23]!=0.0f)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22310,21 +22326,24 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
        instrument[46]!=0.0f||instrument[47]!=0.0f||
        instrument[12]!=1.0f||instrument[13]!=1.0f||instrument[14]!=profile_account[16]))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    for(int i=11;i<19;i++)
       if(limits[i]<0.0f)
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
    if(limits[19]<0.0f||limits[14]>=instrument[5]*0.5f||
       limits[15]>=instrument[1]*0.5f)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
    const uint mask=(uint)limits[20];
@@ -22335,7 +22354,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       ((mask&128U)&&(limits[7]<0.0f||limits[8]<limits[7]))||
       ((mask&256U)&&(limits[9]<0.0f||limits[10]<limits[9])))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22354,45 +22374,52 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       instrument[38]<0.0f||!DPCCBoolean(instrument[43])||
       !DPCCBoolean(instrument[46])||!DPCCBoolean(instrument[47])||instrument[45]<0.0f)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if(instrument[27]==1.0f&&instrument[28]==1.0f&&instrument[25]>instrument[26])
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
    const int mode=(int)instrument[11];
 
    if((mode==DPCC_CALC_FOREX||mode==DPCC_CALC_CFDLEVERAGE)&&instrument[19]<=0.0f)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if((DPCCTickMode(mode)||mode==DPCC_CALC_CFDINDEX)&&
       (instrument[20]<=0.0f||instrument[21]<=0.0f))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if(DPCCTickMode(mode)&&instrument[15]<=0.0f)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if((mode==DPCC_CALC_STOCKS||mode==DPCC_CALC_MOEX_STOCKS)&&expected_basis!=1)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if(expected_basis==1&&(instrument[37]>max_last_age||!DPCCPriceValid(instrument[33],instrument)))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22401,7 +22428,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       if(instrument[22]<=0.0f||instrument[44]<=0.0f||
          (native_continuation==0U&&account[2]!=0.0f))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
@@ -22420,7 +22448,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
             (account[2]==0.0f?(account[3]!=0.0f||account[25]!=0.0f):
              (!DPCCPriceValid(account[3],instrument)||account[30]<0.0f)))
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
         }
@@ -22429,14 +22458,16 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
    if(mode==DPCC_CALC_COLLATERAL&&(instrument[24]<0.0f||instrument[24]>1.0f||
       account[2]<0.0f||account[17]!=0.0f||account[18]!=0.0f))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if((instrument[46]==1.0f&&instrument[15]<=0.0f)||
       (instrument[47]==1.0f&&instrument[16]<=0.0f))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22450,7 +22481,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       (account[19]==1.0f&&account[2]!=0.0f)||
       (account[20]==1.0f&&account[8]<account[1]))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
    const float free_margin=account[1]-account[10]-account[11];
@@ -22461,14 +22493,16 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
 
    if(fabs(account[12]-free_margin)>money_tolerance)
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
    if((account[17]==1.0f&&!DPCCPriceValid(account[4],instrument))||
       (account[18]==1.0f&&!DPCCPriceValid(account[5],instrument)))
      {
-      if(failure_line)*failure_line=(uint)__LINE__;
+      if(failure_line)
+         *failure_line=(uint)__LINE__;
       return(DPCC_STATUS_INVALID);
      }
 
@@ -22483,7 +22517,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
 
       if(!DPCCInteger(count_float,0.0f,(float)E))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
       const uint count=(uint)count_float;
@@ -22491,7 +22526,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
       for(int i=0;i<4;i++)
          if(!DPCCPriceValid(ohlc[i],instrument))
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
 
@@ -22500,28 +22536,32 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
           ohlc[2]>ohlc[3]||ohlc[2]>ohlc[1])))
 
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
       for(int i=0;i<24;i++)
          if(!isfinite(execution[i]))
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
 
       for(int i=0;i<13;i++)
          if(execution[i]<0.0f)
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
 
       if(expected_calculation_contract==3U&&
          (execution[13]!=1.0f||execution[14]!=1.0f||execution[15]!=1.0f))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
@@ -22530,7 +22570,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
           execution[13]!=reference_execution[13]||execution[14]!=reference_execution[14]||
           execution[15]!=reference_execution[15]||execution[23]!=reference_execution[23]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
@@ -22542,14 +22583,16 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
          execution[18]!=reference_execution[18]||
          execution[19]!=reference_execution[19]||execution[22]!=reference_execution[22])
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
       if(observed_open!=0&&(execution[1]!=execution[0]||execution[2]!=execution[0]||
          execution[3]!=execution[0]||execution[17]!=execution[16]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
@@ -22560,7 +22603,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
          (expected_adapter==0&&execution[20]!=0.0f)||
          (expected_adapter==1&&fabs(profile_account[15]-instrument[33]-execution[20])>limits[15]))
         {
-         if(failure_line)*failure_line=(uint)__LINE__;
+         if(failure_line)
+            *failure_line=(uint)__LINE__;
          return(DPCC_STATUS_INVALID);
         }
 
@@ -22571,7 +22615,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
          if(!DPCCPriceValid(ohlc[vertex]+spread,instrument)||
             !DPCCPriceValid(ohlc[vertex]-execution[20],instrument))
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
         }
@@ -22587,7 +22632,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
          for(int i=0;i<6;i++)
             if(!isfinite(item[i])||(event>=count&&item[i]!=0.0f))
               {
-               if(failure_line)*failure_line=(uint)__LINE__;
+               if(failure_line)
+                  *failure_line=(uint)__LINE__;
                return(DPCC_STATUS_INVALID);
               }
 
@@ -22604,7 +22650,8 @@ int DPCCValidateRolloutContext(__global const float*context,__global const float
             item[0]<previous_offset||(item[0]==previous_offset&&item[1]<previous_type)||
             item[0]!=reference_calendar[event*6]||item[1]!=reference_calendar[event*6+1])
            {
-            if(failure_line)*failure_line=(uint)__LINE__;
+            if(failure_line)
+               *failure_line=(uint)__LINE__;
             return(DPCC_STATUS_INVALID);
            }
          previous_offset=item[0];
@@ -22833,7 +22880,8 @@ __kernel void DPCCRollout(__global const float*plans,
          int valid_action=1;
 
          for(int i=0;i<6;i++)
-            if(!isfinite(action[i]))valid_action=0;
+            if(!isfinite(action[i]))
+               valid_action=0;
          if(valid_action)
            {
             const float target=action[0]-action[3];
@@ -22850,7 +22898,8 @@ __kernel void DPCCRollout(__global const float*plans,
                (target<0.0f&&(action[4]<0.0f||action[5]<0.0f)))valid_action=0;
            }
 
-         if(!valid_action)state.numeric_status=DPCC_STATUS_INVALID;
+         if(!valid_action)
+            state.numeric_status=DPCC_STATUS_INVALID;
         }
       DPCCRiskState step_risk;
       DPCCRiskInit(&step_risk);
@@ -22861,7 +22910,8 @@ __kernel void DPCCRollout(__global const float*plans,
       if(continued)
         {
          for(int i=0;i<24;i++)
-            if(!isfinite(state.account[i]))state.numeric_status=DPCC_STATUS_NUMERIC;
+            if(!isfinite(state.account[i]))
+               state.numeric_status=DPCC_STATUS_NUMERIC;
          if(!isfinite(state.equity_anchor)||!isfinite(state.entry_interest)||
             !isfinite(state.native_mark)||!isfinite(state.accrued_interest)||
             !isfinite(state.maximum_drawdown))state.numeric_status=DPCC_STATUS_NUMERIC;
@@ -25193,7 +25243,8 @@ __kernel void DPCCSharedAffineAdamPreflight(__global const float*weights,
                                             uint                 output_width,float learning_rate,float beta1,float beta2,
                                             __global float *norm_data,int measure)
   {
-   if(measure) norm_data[2+GradientIndex()]=0.0f;
+   if(measure)
+      norm_data[2+GradientIndex()]=0.0f;
    const size_t index=get_global_id(0);
    const size_t stride=(size_t)input_width+1;
 
@@ -25398,16 +25449,16 @@ inline float DPCCAttentionSum(float value,__local float*scratch,__private int*st
    const uint lane=get_local_id(1);
    const uint width=get_local_size(1);
    scratch[lane]=DPCCAttentionNumber(value,status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(uint span=width/2;span>0;span/=2)
      {
       if(lane<span)
          scratch[lane]=DPCCAttentionNumber(scratch[lane]+scratch[lane+span],status);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    const float result=DPCCAttentionNumber(scratch[0],status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    return(result);
   }
@@ -25419,16 +25470,16 @@ inline float DPCCAttentionMaximum(float value,__local float*scratch,__private in
    const uint lane=get_local_id(1);
    const uint width=get_local_size(1);
    scratch[lane]=DPCCAttentionNumber(value,status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(uint span=width/2;span>0;span/=2)
      {
       if(lane<span)
          scratch[lane]=fmax(scratch[lane],scratch[lane+span]);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    const float result=DPCCAttentionNumber(scratch[0],status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    return(result);
   }
@@ -25450,16 +25501,16 @@ inline float4 DPCCAttentionSum4(float4 value,__local float4*scratch,__private in
    const uint lane=get_local_id(1);
    const uint width=get_local_size(1);
    scratch[lane]=DPCCAttentionNumber4(value,status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(uint span=width/2;span>0;span/=2)
      {
       if(lane<span)
          scratch[lane]=DPCCAttentionNumber4(scratch[lane]+scratch[lane+span],status);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    const float4 result=DPCCAttentionNumber4(scratch[0],status);
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    return(result);
   }
@@ -25964,7 +26015,8 @@ __kernel void DPCCCompositeNormOptions(__global const float*context,
   {
    const size_t n=get_global_id(0);
 
-   if(n>=count)return;
+   if(n>=count)
+      return;
    const size_t s=norm_offset+(n%4)*4;
    const float  mean=context[s];
    const float  std=context[s+1];
@@ -25984,7 +26036,8 @@ __kernel void DPCCCompositeNormOptions(__global const float*context,
       !isfinite(centered)||!isfinite(scaled)||!isfinite(restored)))
       status=5.0f;
 
-   for(uint i=0;i<9;i++)options[n*9+i]=0.0f;
+   for(uint i=0;i<9;i++)
+      options[n*9+i]=0.0f;
    if(status==0.0f)
      {
       options[n*9]=mean;
@@ -26014,7 +26067,8 @@ __kernel void DPCCCompositeQuoteR(__global const float*context,
   {
    const size_t n=get_global_id(0);
 
-   if(n>=total)return;
+   if(n>=total)
+      return;
    const size_t         prices=(size_t)K*H*4;
    __global const float *account=context+account_offset;
    __global const float *instrument=account+24;
@@ -26049,12 +26103,14 @@ __kernel void DPCCCompositeQuoteR(__global const float*context,
       const float close=native[row*4+3];
 
       for(uint a=0;a<4;a++)
-         if(!isfinite(native[row*4+a]))status=3.0f;
+         if(!isfinite(native[row*4+a]))
+            status=3.0f;
       if(status==0.0f&&(!isfinite(delta)||!isfinite(price_atol)||price_atol<0.0f))
          status=3.0f;
       const float difference=account[15]-instrument[33]-delta;
 
-      if(status==0.0f&&price_basis==1&&!isfinite(difference))status=5.0f;
+      if(status==0.0f&&price_basis==1&&!isfinite(difference))
+         status=5.0f;
       if(status==0.0f&&((price_basis==0&&delta!=0.0f)||
          (price_basis==1&&fabs(difference)>price_atol)))status=3.0f;
 
@@ -26066,8 +26122,10 @@ __kernel void DPCCCompositeQuoteR(__global const float*context,
       value=(ch==0?o:native[n])+delta;
 
       //--- algebraic mark+delta can lose a bit; first Bid.Open is the snapshot.
-      if(h==0&&ch==0)value=account[15];
-      if(status==0.0f&&!isfinite(value))status=5.0f;
+      if(h==0&&ch==0)
+         value=account[15];
+      if(status==0.0f&&!isfinite(value))
+         status=5.0f;
       const float bid_o=h==0?account[15]:o+delta;
       const float bid_hi=hi+delta;
       const float bid_lo=lo+delta;
@@ -26084,7 +26142,8 @@ __kernel void DPCCCompositeQuoteR(__global const float*context,
    else
       value=1.0f;
 
-   if(!isfinite(value)&&status==0.0f)status=3.0f;
+   if(!isfinite(value)&&status==0.0f)
+      status=3.0f;
    rollout_context[n]=status==0.0f?value:0.0f;
    flags[n]=status;
   }
@@ -26109,7 +26168,8 @@ __kernel void DPCCCompositeCondition(__global const float*context,
    const size_t F=(size_t)V*(D+1)+1;
    const size_t tokens=(size_t)K*H*F;
 
-   if(n>=tokens+45)return;
+   if(n>=tokens+45)
+      return;
    float status=0.0f;
    float value=0.0f;
 
@@ -26124,7 +26184,8 @@ __kernel void DPCCCompositeCondition(__global const float*context,
         {
          const float p=context[pi_offset+k];
 
-         if(!isfinite(p)||p<0.0f)status=3.0f;
+         if(!isfinite(p)||p<0.0f)
+            status=3.0f;
          value=log(fmax(p,1.0e-6f));
         }
       else
@@ -26140,7 +26201,8 @@ __kernel void DPCCCompositeCondition(__global const float*context,
             const size_t v=f-(size_t)V*D;
             const float  u=context[u_offset+(k*V+v)*H+h];
 
-            if(!isfinite(u)||u<0.0f)status=3.0f;
+            if(!isfinite(u)||u<0.0f)
+               status=3.0f;
             value=log(fmax(u,1.0e-6f));
            }
         }
@@ -26165,48 +26227,72 @@ __kernel void DPCCCompositeCondition(__global const float*context,
          !isfinite(ins[29])||ins[29]<0.0f||ins[29]>4.0f||floor(ins[29])!=ins[29])
          status=3.0f;
 
-      for(uint t=0;t<24;t++)if(!isfinite(lim[t]))status=3.0f;
+      for(uint t=0;t<24;t++)
+         if(!isfinite(lim[t]))status=3.0f;
       const uint mask=status==0.0f?(uint)mask_f:0;
 
-      if(i<13)value=account_features[i];
+      if(i<13)
+         value=account_features[i];
       else if(i<24)
         {
          const uint li=(uint)i-13;
          const uint bit=li<7?li:li<9?7:8;
          value=(mask&(1U<<bit))?lim[li]:0.0f;
 
-         if(li==0)value/=volume_scale;
-         else if(li==1||(li>=3&&li<=6))value/=money_scale;
-         else if(li>=7)value=value*ins[0]/price_scale;
+         if(li==0)
+            value/=volume_scale;
+         else if(li==1||(li>=3&&li<=6))
+            value/=money_scale;
+         else if(li>=7)
+            value=value*ins[0]/price_scale;
         }
-      else if(i==24||i==25)value=lim[i-13]/money_scale;
-      else if(i==26)value=lim[13]*ins[0]/price_scale;
-      else if(i==27)value=lim[14]/volume_scale;
-      else if(i==28)value=lim[15]/price_scale;
-      else if(i==29)value=lim[16]/money_scale;
-      else if(i==30||i==31)value=lim[i-13];
-      else if(i==32)value=lim[19]/price_scale;
-      else if(i==33)value=mask_f/511.0f;
-      else if(i==34)value=lim[21]/money_scale;
-      else if(i==35)value=lim[22]/2.0f;
-      else if(i==36)value=0.0f;
-      else if(i==37)value=(a[16]-a[15])/price_scale;
-      else if(i==38)value=ins[1]/price_scale;
-      else if(i==39)value=ins[3]/volume_scale;
-      else if(i==40)value=ins[5]/volume_scale;
-      else if(i==41)value=ins[15]*ins[14]*volume_scale/money_scale;
-      else if(i==42)value=ins[21]*volume_scale/money_scale;
+      else if(i==24||i==25)
+         value=lim[i-13]/money_scale;
+      else if(i==26)
+         value=lim[13]*ins[0]/price_scale;
+      else if(i==27)
+         value=lim[14]/volume_scale;
+      else if(i==28)
+         value=lim[15]/price_scale;
+      else if(i==29)
+         value=lim[16]/money_scale;
+      else if(i==30||i==31)
+         value=lim[i-13];
+      else if(i==32)
+         value=lim[19]/price_scale;
+      else if(i==33)
+         value=mask_f/511.0f;
+      else if(i==34)
+         value=lim[21]/money_scale;
+      else if(i==35)
+         value=lim[22]/2.0f;
+      else if(i==36)
+         value=0.0f;
+      else if(i==37)
+         value=(a[16]-a[15])/price_scale;
+      else if(i==38)
+         value=ins[1]/price_scale;
+      else if(i==39)
+         value=ins[3]/volume_scale;
+      else if(i==40)
+         value=ins[5]/volume_scale;
+      else if(i==41)
+         value=ins[15]*ins[14]*volume_scale/money_scale;
+      else if(i==42)
+         value=ins[21]*volume_scale/money_scale;
       else if(i==43)
         {
          const float std=context[norm_offset+13];
 
-         if(!isfinite(std)||std<=0.0f)status=3.0f;
+         if(!isfinite(std)||std<=0.0f)
+            status=3.0f;
          value=((price_basis==0?a[15]:ins[33])-context[norm_offset+12])/std;
         }
       else value=ins[29]/4.0f;
      }
 
-   if(!isfinite(value)&&status==0.0f)status=5.0f;
+   if(!isfinite(value)&&status==0.0f)
+      status=5.0f;
    condition[n]=status==0.0f?value:0.0f;
    flags[n]=status;
   }
@@ -26230,7 +26316,8 @@ __kernel void DPCCCompositeInitialNoise(__global const float*context,
    const size_t n=get_global_id(0);
    const size_t row_size=(size_t)H*6;
 
-   if(n>=(size_t)M*row_size)return;
+   if(n>=(size_t)M*row_size)
+      return;
    const size_t m=n/row_size;
    const size_t coordinate=n%row_size;
    const size_t source=noise_offset+(m*((size_t)J+1)+J)*row_size+coordinate;
@@ -26262,7 +26349,8 @@ __kernel void DPCCCompositeReverse(__global const float*normalized,
    const size_t n=get_global_id(0);
    const size_t row_size=(size_t)H*6;
 
-   if(n>=(size_t)M*row_size)return;
+   if(n>=(size_t)M*row_size)
+      return;
    const size_t m=n/row_size;
    const size_t coordinate=n%row_size;
    const float  active=rollout_context[active_offset+m];
@@ -26284,7 +26372,8 @@ __kernel void DPCCCompositeReverse(__global const float*normalized,
      {
       const float eps=epsilon[n];
 
-      if(!isfinite(eps))status=3.0f;
+      if(!isfinite(eps))
+         status=3.0f;
       if(status==0.0f)
         {
          const float root_variance=sqrt(1.0f-alpha_bar);
@@ -26307,13 +26396,15 @@ __kernel void DPCCCompositeReverse(__global const float*normalized,
                const size_t source=noise_offset+(m*((size_t)J+1)+j-1)*row_size+coordinate;
                const float  noise=context[source];
 
-               if(!isfinite(noise))status=3.0f;
+               if(!isfinite(noise))
+                  status=3.0f;
                else
                  {
                   const float perturbation=sigma*noise;
                   result=mu+perturbation;
 
-                  if(!isfinite(perturbation)||!isfinite(result))status=5.0f;
+                  if(!isfinite(perturbation)||!isfinite(result))
+                     status=5.0f;
                  }
               }
            }
@@ -26342,7 +26433,8 @@ __kernel void DPCCCompositeActionAffine(__global const float*source,
    const size_t n=get_global_id(0);
    const size_t row_size=(size_t)H*6;
 
-   if(n>=(size_t)M*row_size)return;
+   if(n>=(size_t)M*row_size)
+      return;
    const float biases[6]={b0,b1,b2,b3,b4,b5};
    const float scales[6]={s0,s1,s2,s3,s4,s5};
    const float active=rollout_context[active_offset+n/row_size];
@@ -26364,7 +26456,8 @@ __kernel void DPCCCompositeActionAffine(__global const float*source,
         {
          const float logit=bias+scale*value;
 
-         if(!isfinite(logit))status=5.0f;
+         if(!isfinite(logit))
+            status=5.0f;
          else result=logit>=0.0f?1.0f/(1.0f+exp(-logit)):
                                           exp(logit)/(1.0f+exp(logit));
         }
@@ -26376,10 +26469,12 @@ __kernel void DPCCCompositeActionAffine(__global const float*source,
          const float logit=log(probability/(1.0f-probability));
          result=(logit-bias)/scale;
 
-         if(!isfinite(logit)||!isfinite(result))status=5.0f;
+         if(!isfinite(logit)||!isfinite(result))
+            status=5.0f;
         }
 
-      if(!isfinite(result))status=5.0f;
+      if(!isfinite(result))
+         status=5.0f;
      }
 
    if(probability_offset!=0xFFFFFFFFu)
@@ -26407,7 +26502,8 @@ __kernel void DPCCCompositeProjectionMask(__global float*rollout_context,
    const size_t m=get_global_id(0);
    const size_t row_size=(size_t)H*6;
 
-   if(m>=M)return;
+   if(m>=M)
+      return;
    const float active=rollout_context[active_offset+m];
    const float previous=candidate_status[m];
    const float projected=projection_status[m];
@@ -26420,7 +26516,8 @@ __kernel void DPCCCompositeProjectionMask(__global float*rollout_context,
       flag=3.0f;
 
    for(size_t c=0;c<row_size;c++)
-      if(!isfinite(normalized_corrected[m*row_size+c]))flag=3.0f;
+      if(!isfinite(normalized_corrected[m*row_size+c]))
+         flag=3.0f;
    if(flag==0.0f)
      {
       if(active==1.0f&&projected!=0.0f)
@@ -26431,7 +26528,8 @@ __kernel void DPCCCompositeProjectionMask(__global float*rollout_context,
 
       //--- an already failed row keeps its own explicit failure code permanently.
       if(active==0.0f||projected!=0.0f)
-         for(size_t c=0;c<row_size;c++)normalized_corrected[m*row_size+c]=0.0f;
+         for(size_t c=0;c<row_size;c++)
+            normalized_corrected[m*row_size+c]=0.0f;
      }
    flags[m]=flag;
   }
@@ -26448,39 +26546,46 @@ __kernel void DPCCCompositeSummary(__global const float*projection,
    const uint  row=m*12;uint error=0;
    const float active=R[activeOffset+m];
 
-   if(stage>2||!isfinite(active)||(active!=0&&active!=1))error=3;
+   if(stage>2||!isfinite(active)||(active!=0&&active!=1))
+      error=3;
    if(stage==0)
      {
       summary[row]=0;summary[row+1]=0;
 
-      for(uint i=2;i<10;i++)summary[row+i]=-1;
+      for(uint i=2;i<10;i++)
+         summary[row+i]=-1;
       summary[row+10]=active;summary[row+11]=0;
      }
    else if(stage==1&&active==1)
      {
-      for(uint i=0;i<12;i++)if(!isfinite(projection[row+i]))error=5;
+      for(uint i=0;i<12;i++)
+         if(!isfinite(projection[row+i]))error=5;
       const float eval=projection[row];
       const float iter=projection[row+1];
 
-      if(eval<0||iter<0||eval!=floor(eval)||iter!=floor(iter)||projection[row+10]!=1)error=3;
+      if(eval<0||iter<0||eval!=floor(eval)||iter!=floor(iter)||projection[row+10]!=1)
+         error=3;
       if(!isfinite(summary[row])||!isfinite(summary[row+1])||summary[row]<0||summary[row+1]<0||
          eval>16777216-summary[row]||iter>16777216-summary[row+1])error=5;
       const float evaluations=summary[row]+eval;
       const float iterations=summary[row+1]+iter;
 
-      if(!isfinite(evaluations)||!isfinite(iterations)||evaluations>16777216||iterations>16777216)error=5;
+      if(!isfinite(evaluations)||!isfinite(iterations)||evaluations>16777216||iterations>16777216)
+         error=5;
       if(error==0)
         {
          summary[row]=evaluations;summary[row+1]=iterations;
 
-         for(uint i=2;i<10;i++)summary[row+i]=projection[row+i];
+         for(uint i=2;i<10;i++)
+            summary[row+i]=projection[row+i];
         }
      }
    else if(stage==2)
      {
       const float valid=eligible[m];
 
-      if(!isfinite(valid)||(valid!=0&&valid!=1)||(active==0&&valid==1))error=3;
+      if(!isfinite(valid)||(valid!=0&&valid!=1)||(active==0&&valid==1))
+         error=3;
       if(error==0)
         {
          summary[row+10]=active;
@@ -26508,7 +26613,8 @@ __kernel void DPCCCompositeBindTimes(__global const float*context,
       context[executionOffset+row*24+19]!=(float)gap)error=3;
    const float n=context[countOffset+h];
 
-   if(!isfinite(n)||n<0||n>E||n!=floor(n)||context[executionOffset+row*24+21]!=n)error=3;
+   if(!isfinite(n)||n<0||n>E||n!=floor(n)||context[executionOffset+row*24+21]!=n)
+      error=3;
    if(error==0)
       for(uint e=0;e<E;e++)
         {
@@ -26520,15 +26626,18 @@ __kernel void DPCCCompositeBindTimes(__global const float*context,
 
             //--- 2^63 is exactly representable; LONG_MAX rounds to it as float.
             //--- guard before conversion; converting an out-of-range float is undefined.
-            if(!isfinite(offset)||offset!=floor(offset)||offset>=0x1.0p63f||offset<-0x1.0p63f)error=3;
+            if(!isfinite(offset)||offset!=floor(offset)||offset>=0x1.0p63f||offset<-0x1.0p63f)
+               error=3;
             else
               {
                const long seconds=convert_long_rtz(offset);
 
-               if(seconds>duration||(h==0?(seconds<0||(firstMarkAtOpen&&seconds<=0)):seconds<=-gap))error=3;
+               if(seconds>duration||(h==0?(seconds<0||(firstMarkAtOpen&&seconds<=0)):seconds<=-gap))
+                  error=3;
               }
            }
-         else for(uint f=0;f<6;f++)if(context[i+f]!=0)error=3;
+         else for(uint f=0;f<6;f++)
+            if(context[i+f]!=0)error=3;
         }
    flags[row]=(float)error;
   }
@@ -26540,7 +26649,8 @@ __kernel void DPCCCompositeBindTimes(__global const float*context,
 __kernel void DPCCCompositeSnapshotIdentity(__global const float*context,
                                             __global const float *account,__global ulong*result,const uint count)
   {
-   if(get_global_id(0)!=0)return;
+   if(get_global_id(0)!=0)
+      return;
    ulong hash=(ulong)14695981039346656037UL;
    hash^=(ulong)count;hash*=(ulong)1099511628211UL;
 
@@ -26585,11 +26695,13 @@ __kernel void DPCCCompositePad(__global const float*returns,
      {
       const float p=context[piOffset+k];
 
-       if(!isfinite(p)||p<0)error=3;
+       if(!isfinite(p)||p<0)
+          error=3;
        total+=p;
      }
 
-   if(!isfinite(total)||total<=0||fabs(total-1)>tolerance)error=3;
+   if(!isfinite(total)||total<=0||fabs(total-1)>tolerance)
+      error=3;
    const float a=R[activeOffset+m];
    const float s=status[m];
    const float v=endvalid[m];
@@ -26607,7 +26719,8 @@ __kernel void DPCCCompositePad(__global const float*returns,
         {
          z=returns[m*K+k];
          p=context[piOffset+k];
-         if(!isfinite(z))error=5;
+         if(!isfinite(z))
+            error=5;
         }
       support[m*N+k]=(isfinite(z)?z:0);mass[m*N+k]=p;
      }
@@ -26665,7 +26778,9 @@ __kernel void DPCCCompositePublish(__global const float *plans,
          error=5;
          continue;
         }
-      float prefix[64],next[64],terms[64];
+      float prefix[64];
+      float next[64];
+      float terms[64];
       uint seen[64];
 
       for(uint k=0; k<N; k++)
@@ -26777,7 +26892,8 @@ __kernel void DPCCDenoiserEpsilonMSE(__global const float*prediction,
                                      __global float       *candidate,
                                      __global float       *receipt,const uint count)
   {
-   if(get_global_id(0)!=0)return;
+   if(get_global_id(0)!=0)
+      return;
    uint        status=count==0?5:0;
    float       sum=0.0f;
    const float inverse=count==0?0.0f:1.0f/(float)count;
@@ -26795,7 +26911,8 @@ __kernel void DPCCDenoiserEpsilonMSE(__global const float*prediction,
       sum+=term;
      }
 
-   if(!isfinite(sum)||sum<0.0f)status=5;
+   if(!isfinite(sum)||sum<0.0f)
+      status=5;
    if(status==0)
       for(uint i=0;i<count;i++)
          candidate[i]=(2.0f*inverse)*(epsilon[i]-prediction[i]);
@@ -26815,7 +26932,8 @@ __kernel void DPCCDenoiserPrepare(__global const float*actions,__global const fl
   {
    const size_t n=get_global_id(0);
 
-   if(n>=count)return;
+   if(n>=count)
+      return;
    const float bias[]={b0,b1,b2,b3,b4,b5};
    const float scale[]={s0,s1,s2,s3,s4,s5};
    const uint  a=n%6;
@@ -26849,7 +26967,8 @@ __kernel void DPCCDecoderNativeTarget(__global const float*native,
                                       __global float       *target,
                                       __global float       *receipt,const uint count)
   {
-   if(get_global_id(0)!=0)return;
+   if(get_global_id(0)!=0)
+      return;
    int status=count==0||count%4!=0?DPCC_STATUS_INVALID:0;
 
    for(uint i=0;i<count;i++)
@@ -27591,7 +27710,8 @@ __kernel void DPCCQRowsSpike(__global const float*x,__global const float*prev,__
  float      l=DPCCQFinite(levels[n],f,r);
  float      v=0.0f;
 
- if(a!=0.0f&&g!=0.0f)v+=g*a;if(p!=0.0f&&(1.0f-g)!=0.0f)v+=(1.0f-g)*p;v=DPCCQFinite(v,f,r);
+ if(a!=0.0f&&g!=0.0f)
+    v+=g*a;if(p!=0.0f&&(1.0f-g)!=0.0f)v+=(1.0f-g)*p;v=DPCCQFinite(v,f,r);
  float s=(v==0.0f||fabs(v)<l?0.0f:sign(v));y[at]=s;next[at]=(s==0.0f?v:sign(v)*(fabs(v)-l));
  }
 //+------------------------------------------------------------------+
@@ -27660,8 +27780,10 @@ __kernel void DPCCQRowsSoftmax(__global const float*x,__global float*y,__global 
  {
  const uint n=get_global_id(0),r=get_global_id(1);float maximum=-INFINITY,mass=0.0f;
 
- for(uint i=0;i<width;i++)maximum=fmax(maximum,DPCCQFinite(x[r*width+i],f,r));
- for(uint i=0;i<width;i++)mass+=exp(x[r*width+i]-maximum);y[r*width+n]=DPCCQFinite(exp(x[r*width+n]-maximum)/mass,f,r);
+ for(uint i=0;i<width;i++)
+    maximum=fmax(maximum,DPCCQFinite(x[r*width+i],f,r));
+ for(uint i=0;i<width;i++)
+    mass+=exp(x[r*width+i]-maximum);y[r*width+n]=DPCCQFinite(exp(x[r*width+n]-maximum)/mass,f,r);
  }
 //+------------------------------------------------------------------+
 //| DPCCQRowsCosine - Implement DPCCQRowsCosine                      |
@@ -27670,7 +27792,8 @@ __kernel void DPCCQRowsCosine(__global const float*p,__global float*y,__global f
  {
  const uint n=get_global_id(0),r=get_global_id(1);float c=0.0f;
 
- for(uint i=0;i<n;i++)c+=DPCCQFinite(p[r*width+i],f,r);c+=DPCCQFinite(p[r*width+n],f,r)/2.0f;
+ for(uint i=0;i<n;i++)
+    c+=DPCCQFinite(p[r*width+i],f,r);c+=DPCCQFinite(p[r*width+n],f,r)/2.0f;
  y[r*width+n]=cos(n*M_PI_F*c);
  }
 //+------------------------------------------------------------------+
@@ -27744,16 +27867,21 @@ __kernel void DPCCAction6PackCondition(__global const float*account13,
   {
    const uint i=get_global_id(0);
 
-   if(i>=condition_count)return;
+   if(i>=condition_count)
+      return;
    const uint tokens=K*V*Hm;
    const uint token_width=D+1;
    const uint token_values=tokens*token_width;
    float      value=0.0f;uint error=0;
 
-   if(i<13)value=account13[i];
-   else if(i<37)value=physical[account_offset+i-13];
-   else if(i<85)value=physical[instrument_offset+i-37];
-   else if(i<109)value=physical[limits_offset+i-85];
+   if(i<13)
+      value=account13[i];
+   else if(i<37)
+      value=physical[account_offset+i-13];
+   else if(i<85)
+      value=physical[instrument_offset+i-37];
+   else if(i<109)
+      value=physical[limits_offset+i-85];
    else if(i<109+token_values)
      {
       const uint at=i-109;
@@ -27763,7 +27891,8 @@ __kernel void DPCCAction6PackCondition(__global const float*account13,
      }
    else value=pi[i-109-token_values];
 
-   if(!isfinite(value))error=3;
+   if(!isfinite(value))
+      error=3;
    condition[i]=(error==0?value:0.0f);flags[i]=(float)error;
   }
 //+------------------------------------------------------------------+
@@ -27781,7 +27910,8 @@ __kernel void DPCCAction6InitialNoise(__global const float*noise,
    const uint n=get_global_id(0);
    const uint row=H*6;
 
-   if(n>=M*row)return;
+   if(n>=M*row)
+      return;
    const uint  m=n/row;
    const uint  coordinate=n%row;
    const float active=context[active_offset+m];
@@ -27816,7 +27946,8 @@ __kernel void DPCCAction6Reverse(__global const float*current,
    const uint n=get_global_id(0);
    const uint row=H*6;
 
-   if(n>=M*row)return;
+   if(n>=M*row)
+      return;
    const uint  m=n/row;
    const uint  coordinate=n%row;
    const float active=context[active_offset+m];
@@ -27829,7 +27960,8 @@ __kernel void DPCCAction6Reverse(__global const float*current,
       !isfinite(active)||(active!=0.0f&&active!=1.0f)||!isfinite(x)||
       !isfinite(status[m])||(status[m]!=0.0f&&status[m]!=3.0f))error=3;
 
-   if(error==0&&active==0.0f)value=x;
+   if(error==0&&active==0.0f)
+      value=x;
    if(error==0&&active==1.0f&&status[m]==0.0f)
      {
       const float eps=epsilon[n];
@@ -27838,7 +27970,8 @@ __kernel void DPCCAction6Reverse(__global const float*current,
       const float correction=beta*eps/root_var;
       const float mu=(x-correction)/root_alpha;
 
-      if(!isfinite(eps)||!isfinite(root_var)||root_var<=0.0f||!isfinite(root_alpha)||root_alpha<=0.0f||!isfinite(mu))error=5;
+      if(!isfinite(eps)||!isfinite(root_var)||root_var<=0.0f||!isfinite(root_alpha)||root_alpha<=0.0f||!isfinite(mu))
+         error=5;
       else
         {
          value=mu;
@@ -27848,7 +27981,8 @@ __kernel void DPCCAction6Reverse(__global const float*current,
             const uint  at=noise_offset+(m*(J+1)+j-1)*row+coordinate;
             const float perturbation=sigma*noise[at];value=mu+perturbation;
 
-            if(!isfinite(noise[at])||!isfinite(perturbation)||!isfinite(value))error=5;
+            if(!isfinite(noise[at])||!isfinite(perturbation)||!isfinite(value))
+               error=5;
            }
         }
      }
@@ -27868,7 +28002,8 @@ __kernel void DPCCAction6CandidateMask(__global const float*candidate_status,
   {
    const uint m=get_global_id(0);
 
-   if(m>=M)return;
+   if(m>=M)
+      return;
    const float projected=candidate_status[m];
    const float valid=rollout_valid[m];
    const uint  rollout_allowed=(require_rollout_valid==0U||valid==1.0f);
@@ -27891,14 +28026,16 @@ __kernel void DPCCAction6GradientSeed(__global const float*gradient6,
    const uint n=get_global_id(0);
    const uint row=H*6;
 
-   if(n>=M*row)return;
+   if(n>=M*row)
+      return;
    const uint m=n/row;
    const uint c=n%6;
    const uint h=(n%row)/6;
    uint       error=0;
    float      value=0.0f;
 
-   if(selected>=M)error=3;
+   if(selected>=M)
+      error=3;
    else
      {
       const float projected=projection_status[selected];
@@ -27912,7 +28049,8 @@ __kernel void DPCCAction6GradientSeed(__global const float*gradient6,
         {
          value=gradient6[c];
 
-         if(!isfinite(value))error=5;
+         if(!isfinite(value))
+            error=5;
         }
      }
    plan_gradient[n]=(error==0?value:0.0f);
@@ -27936,7 +28074,8 @@ __kernel void DPCCFullPlanGradientSeed(__global const float*gradient_h6,
    const uint n=get_global_id(0);
    const uint row=H*6;
 
-   if(n>=M*row)return;
+   if(n>=M*row)
+      return;
    const uint m=n/row;
    const uint coordinate=n%row;
    uint       error=0;
@@ -27958,7 +28097,8 @@ __kernel void DPCCFullPlanGradientSeed(__global const float*gradient_h6,
         {
          value=gradient_h6[coordinate];
 
-         if(!isfinite(value))error=5;
+         if(!isfinite(value))
+            error=5;
         }
      }
    plan_gradient[n]=(error==0?value:0.0f);
@@ -27983,7 +28123,8 @@ __kernel void DPCCAction6GradientStep(__global const float*source,
   {
    const uint n=get_global_id(0);
 
-   if(n>=count)return;
+   if(n>=count)
+      return;
    const float scales[6]={s0,s1,s2,s3,s4,s5};
    const float g=source[n];
    const float scale=scales[n%6];
@@ -27993,15 +28134,18 @@ __kernel void DPCCAction6GradientStep(__global const float*source,
 
    if(error==0)
      {
-      if(mode==0)value=g*scale;
+      if(mode==0)
+         value=g*scale;
       else if(mode==1||mode==5)
         {
          const float probability=other[other_offset+n];
 
-         if(!isfinite(probability)||probability<0.0f||probability>1.0f)error=5;
+         if(!isfinite(probability)||probability<0.0f||probability>1.0f)
+            error=5;
          else if(probability<=DPCC_ACTION_PROBABILITY_EPS||
                  probability>=1.0f-DPCC_ACTION_PROBABILITY_EPS)value=0.0f;
-         else if(mode==1)value=g/(scale*probability*(1.0f-probability));
+         else if(mode==1)
+            value=g/(scale*probability*(1.0f-probability));
          else value=g;
         }
       else if(mode==2)
@@ -28022,7 +28166,8 @@ __kernel void DPCCAction6GradientStep(__global const float*source,
            {
             const float branch=other[other_offset+n];
 
-            if(!isfinite(branch))error=5;
+            if(!isfinite(branch))
+               error=5;
             else value=g+branch;
 
            }
@@ -28030,17 +28175,20 @@ __kernel void DPCCAction6GradientStep(__global const float*source,
            {
             const float probability=other[other_offset+n];
 
-            if(!isfinite(probability)||probability<0.0f||probability>1.0f)error=5;
+            if(!isfinite(probability)||probability<0.0f||probability>1.0f)
+               error=5;
             else value=g*scale*probability*(1.0f-probability);
            }
 
         }
      }
 
-   if(!isfinite(value)||(mode==2&&!isfinite(epsilon)))error=5;
+   if(!isfinite(value)||(mode==2&&!isfinite(epsilon)))
+      error=5;
    result[n]=(error==0?value:0.0f);
 
-   if(mode==2)epsilon_gradient[n]=(error==0?epsilon:0.0f);
+   if(mode==2)
+      epsilon_gradient[n]=(error==0?epsilon:0.0f);
    flags[n]=(float)error;
   }
 
@@ -28113,8 +28261,10 @@ __kernel void HabiCriticSeed(__global const float*q,__global const float*ctx,
   {
    int n=get_global_id(0);float y=0;
 
-   if(mode==32)y=ctx[4+n];
-   if(mode==33)y=ctx[4+n]+gamma*(1.0f-ctx[4+N+n])*ctx[4+2*N+n];
+   if(mode==32)
+      y=ctx[4+n];
+   if(mode==33)
+      y=ctx[4+n]+gamma*(1.0f-ctx[4+N+n])*ctx[4+2*N+n];
    float g=mode==34?1.0f/N:2.0f*(y-q[n])/N;
    gradient[n]=g;flags[n]=(!isfinite(g)||!isfinite(q[n]));
   }

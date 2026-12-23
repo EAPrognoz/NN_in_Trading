@@ -3,21 +3,21 @@
 //|                                                     NeuroNet_DNG |
 //|                           https://www.mql5.com/ru/articles/26115 |
 //+------------------------------------------------------------------+
-// AlphaQCM batch network. Tape rows contain h, c, then f, i, o and g.
-// Each group reduction uses a power-of-two local size chosen for its kernel.
+//--- AlphaQCM batch network. Tape rows contain h, c, then f, i, o and g.
+//--- Each group reduction uses a power-of-two local size chosen for its kernel.
 inline float AQCNetSum(float value,__local float *scratch)
   {
    int lane=get_local_id(0);
    scratch[lane]=value;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int step=get_local_size(0)/2;step>0;step/=2)
      {
       if(lane<step)
          scratch[lane]+=scratch[lane+step];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
    value=scratch[0];
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    return value;
   }
 
@@ -73,17 +73,21 @@ __kernel void AQCRecur(__global const float *x,__global const int *len,__global 
    __local float partial[128];
    int b=get_group_id(0),lane=get_local_id(0),lanes=get_local_size(0);
    __global float *s=state+b*2*H;
-   for(int j=lane;j<2*H;j+=lanes) s[j]=0;
-   for(int j=lane;j<H;j+=lanes) mean[b*H+j]=0;
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   for(int j=lane;j<2*H;j+=lanes)
+      s[j]=0;
+   for(int j=lane;j<H;j+=lanes)
+      mean[b*H+j]=0;
+   BarrierGlob
    for(int t=0;t<L;t++)
      {
       int p=b*L+t;
       __global float *row=mode?scratch+b*6*H:tape+p*6*H;
       if(t>=len[b])
         {
-         if(mode==0) for(int j=lane;j<6*H;j+=lanes) row[j]=0;
-         if(mode==1) for(int j=lane;j<H;j+=lanes) tape[p*H+j]=0;
+         if(mode==0)
+            for(int j=lane;j<6*H;j+=lanes) row[j]=0;
+         if(mode==1)
+            for(int j=lane;j<H;j+=lanes) tape[p*H+j]=0;
          continue;
         }
       AGSearchRecur(x+p*stride,I,w,H,s,row+2*H,partial);
@@ -94,10 +98,11 @@ __kernel void AQCRecur(__global const float *x,__global const int *len,__global 
             row[j]=s[j];
             row[H+j]=s[H+j];
            }
-         if(mode==1) tape[p*H+j]=s[j];
+         if(mode==1)
+            tape[p*H+j]=s[j];
          mean[b*H+j]+=s[j];
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
      }
    for(int j=lane;j<H;j+=lanes)
       mean[b*H+j]=len[b]>L||len[b]<0?NAN:mean[b*H+j]/max(1,len[b]);
@@ -109,8 +114,9 @@ __kernel void AQCBPTT(__global const float *tape,__global const int *len,__globa
   {
    int b=get_group_id(0),lane=get_local_id(0),lanes=get_local_size(0),D=I+H+1;
    __global float *dh=state+b*2*H,*dc=dh+H;
-   for(int j=lane;j<2*H;j+=lanes) dh[j]=0;
-   barrier(CLK_GLOBAL_MEM_FENCE);
+   for(int j=lane;j<2*H;j+=lanes)
+      dh[j]=0;
+   BarrierGlob
    for(int t=L-1;t>=0;t--)
      {
       int p=b*L+t;
@@ -118,8 +124,10 @@ __kernel void AQCBPTT(__global const float *tape,__global const int *len,__globa
       __global float *a=da+p*4*H;
       if(t>=len[b])
         {
-         for(int j=lane;j<4*H;j+=lanes) a[j]=0;
-         for(int j=lane;j<I;j+=lanes) dx[p*I+j]=0;
+         for(int j=lane;j<4*H;j+=lanes)
+            a[j]=0;
+         for(int j=lane;j<I;j+=lanes)
+            dx[p*I+j]=0;
          continue;
         }
       for(int j=lane;j<H;j+=lanes)
@@ -132,14 +140,15 @@ __kernel void AQCBPTT(__global const float *tape,__global const int *len,__globa
          a[2*H+j]=g*c*o*(1-o); a[3*H+j]=d*i*(1-v*v);
          dc[j]=d*f;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       for(int j=lane;j<I+H;j+=lanes)
         {
          float sum=0;
-         for(int k=0;k<4*H;k++) sum+=a[k]*w[k*D+j];
+         for(int k=0;k<4*H;k++)
+            sum+=a[k]*w[k*D+j];
          if(j<I) dx[p*I+j]=sum; else dh[j-I]=sum;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
      }
   }
 
@@ -156,7 +165,8 @@ __kernel void AQCRecurOuter(__global const float *x,__global const float *tape,
       sum+=v*da[p*4*H+k];
      }
    sum=AQCNetSum(sum,part);
-   if(!get_local_id(0)) grad[at]+=sum;
+   if(!get_local_id(0))
+      grad[at]+=sum;
   }
 
 __kernel void AQCEmbedOuter(__global const int *tokens,__global const int *length,
@@ -166,9 +176,11 @@ __kernel void AQCEmbedOuter(__global const int *tokens,__global const int *lengt
    int at=get_group_id(0),id=at/E,j=at%E;
    float sum=0;
    for(int p=get_local_id(0);p<rows;p+=get_local_size(0))
-      if(p%L<length[p/L] && tokens[p]==id) sum+=dx[p*E+j];
+      if(p%L<length[p/L] && tokens[p]==id)
+         sum+=dx[p*E+j];
    sum=AQCNetSum(sum,part);
-   if(!get_local_id(0)) grad[at]+=sum;
+   if(!get_local_id(0))
+      grad[at]+=sum;
   }
 
 __kernel void AQCCosine(__global const float *tau,__global float *x,int M)
@@ -178,16 +190,18 @@ __kernel void AQCCosine(__global const float *tau,__global float *x,int M)
    x[r*M+j]=t>0 && t<1?cospi(j*t):NAN;
   }
 
-// Four lanes cooperate on each dot. A group owns up to 32 features of one row.
+//--- Four lanes cooperate on each dot. A group owns up to 32 features of one row.
 inline float AQCDotParts(float dot,int parts,__local float *scratch)
   {
    int lane=get_local_id(0);
    scratch[lane]=dot;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    if(lane%parts==0)
      {
-      if(parts>=2) dot+=scratch[lane+1];
-      if(parts==4) dot+=scratch[lane+2]+scratch[lane+3];
+      if(parts>=2)
+         dot+=scratch[lane+1];
+      if(parts==4)
+         dot+=scratch[lane+2]+scratch[lane+3];
      }
    return dot;
   }
@@ -200,7 +214,8 @@ __kernel void AQCDenseRows(__global const float *x,__global const float *w,__glo
    int j=get_group_id(0)*columns+lane/parts,r=get_global_id(1),part=lane%parts;
    float dot=0;
    if(j<O)
-      for(int k=part;k<I;k+=parts) dot+=x[r*I+k]*w[j*(I+1)+k];
+      for(int k=part;k<I;k+=parts)
+         dot+=x[r*I+k]*w[j*(I+1)+k];
    dot=AQCDotParts(dot,parts,scratch);
    if(part==0&&j<O)
      {
@@ -224,9 +239,11 @@ __kernel void AQCDenseInput(__global const float *dy,__global const float *w,
    int j=get_group_id(0)*columns+lane/parts,r=get_global_id(1),part=lane%parts;
    float dot=0;
    if(j<I)
-      for(int k=part;k<O;k+=parts) dot+=dy[r*O+k]*w[k*(I+1)+j];
+      for(int k=part;k<O;k+=parts)
+         dot+=dy[r*O+k]*w[k*(I+1)+j];
    dot=AQCDotParts(dot,parts,scratch);
-   if(part==0&&j<I) dx[r*I+j]=relu&&x[r*I+j]<=0?0.0f:dot;
+   if(part==0&&j<I)
+      dx[r*I+j]=relu&&x[r*I+j]<=0?0.0f:dot;
   }
 
 __kernel void AQCDenseOuter(__global const float *x,__global const float *dy,__global float *grad,
@@ -238,7 +255,8 @@ __kernel void AQCDenseOuter(__global const float *x,__global const float *dy,__g
    for(int p=get_local_id(0);p<rows;p+=get_local_size(0))
       sum+=dy[p*O+k]*(j==I?1.0f:x[p*I+j]);
    sum=AQCNetSum(sum,part);
-   if(!get_local_id(0)) grad[at]+=sum;
+   if(!get_local_id(0))
+      grad[at]+=sum;
   }
 
 __kernel void AQCProductGrad(__global const float *dv,__global const float *psi,
@@ -255,10 +273,11 @@ __kernel void AQCProductGrad(__global const float *dv,__global const float *psi,
       dphi[k]=phi[k]>0?dv[k]*psi[at]:0;
      }
    sum=AQCNetSum(sum,part);
-   if(!get_local_id(0)) dpsi[at]=sum;
+   if(!get_local_id(0))
+      dpsi[at]=sum;
   }
 
-// Prospective native Adam preflight. One group per parameter owner.
+//--- Prospective native Adam preflight. One group per parameter owner.
 __kernel void AQCParameterCheck(__global const float *w,__global const float *g,
                                 __global const float *m,__global const float *v,__global float *flags,
                                 int offset,int count,int D,float learning,float beta1,float beta2,float correction)
@@ -276,7 +295,8 @@ __kernel void AQCParameterCheck(__global const float *w,__global const float *g,
            !isfinite(mt)||!isfinite(vt)||vt<0||!isfinite(delta)||!isfinite(w[k]+delta);
      }
    float fail=AQCNetSum((float)bad,part);
-   if(!get_local_id(0)) flags[offset]=fail;
+   if(!get_local_id(0))
+      flags[offset]=fail;
   }
 
 __kernel void AQCSpanCheck(__global const float *x,__global float *flags,int offset,int count,int require_zero)
@@ -286,7 +306,8 @@ __kernel void AQCSpanCheck(__global const float *x,__global float *flags,int off
    for(int k=get_local_id(0);k<count;k+=get_local_size(0))
       bad|=!isfinite(x[k])||(require_zero&&x[k]!=0);
    float fail=AQCNetSum((float)bad,part);
-   if(!get_local_id(0)) flags[offset]=fail;
+   if(!get_local_id(0))
+      flags[offset]=fail;
   }
 
 __kernel void AQCTargetSelect(__global const int *done,__global const int *legal,
@@ -297,7 +318,8 @@ __kernel void AQCTargetSelect(__global const int *done,__global const int *legal
    int b=get_group_id(0),lane=get_local_id(0),lanes=get_local_size(0);
    if(done[base+b])
      {
-      if(!lane) next[b]=(done[base+b]==1?-1.0f:NAN);
+      if(!lane)
+         next[b]=(done[base+b]==1?-1.0f:NAN);
       return;
      }
    float best=-INFINITY;
@@ -305,10 +327,13 @@ __kernel void AQCTargetSelect(__global const int *done,__global const int *legal
    for(int a=lane;a<A;a+=lanes)
      {
       int allowed=legal[(base+b)*A+a];
-      if(allowed!=0 && (allowed!=1||a<2)) failed=1;
-      if(!allowed) continue;
+      if(allowed!=0 && (allowed!=1||a<2))
+         failed=1;
+      if(!allowed)
+         continue;
       float q=qt[b*A+a];
-      if(!isfinite(q)) failed=1;
+      if(!isfinite(q))
+         failed=1;
       if(q>best)
         {
          best=q;
@@ -316,7 +341,7 @@ __kernel void AQCTargetSelect(__global const int *done,__global const int *legal
         }
      }
    scores[lane]=best; ids[lane]=id; bad[lane]=failed;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int n=lanes/2;n;n/=2)
      {
       if(lane<n)
@@ -329,9 +354,10 @@ __kernel void AQCTargetSelect(__global const int *done,__global const int *legal
            }
          bad[lane]|=bad[j];
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
-   if(!lane) next[b]=bad[0]||ids[0]>=A?NAN:(float)ids[0];
+   if(!lane)
+      next[b]=bad[0]||ids[0]>=A?NAN:(float)ids[0];
   }
 
 __kernel void AQCQResidual(__global const float *q,__global const float *qt,
@@ -343,7 +369,8 @@ __kernel void AQCQResidual(__global const float *q,__global const float *qt,
    if(actions[base+b]<2||actions[base+b]>=A)
      {
       gradient[b*A+a]=0;
-      if(!a) loss[b]=NAN;
+      if(!a)
+         loss[b]=NAN;
       return;
      }
    if(a!=actions[base+b])
@@ -352,8 +379,10 @@ __kernel void AQCQResidual(__global const float *q,__global const float *qt,
       return;
      }
    float v=reward[base+b],weight=is_weight[base+b],id=next[b];
-   if(!isfinite(id)||!(weight>0)||!isfinite(weight)) v=NAN;
-   else if(id>=0) v+=gamma*qt[b*A+(int)id];
+   if(!isfinite(id)||!(weight>0)||!isfinite(weight))
+      v=NAN;
+   else if(id>=0)
+      v+=gamma*qt[b*A+(int)id];
    float delta=v-q[b*A+a];
    gradient[b*A+a]=weight*delta/B;
    loss[b]=weight*(0.5f*delta*delta)/B;
@@ -364,8 +393,10 @@ __kernel void AQCQuantileTarget(__global const float *zt,__global const float *r
   {
    int j=get_global_id(0),b=get_global_id(1);
    float id=next[b],y=reward[base+b];
-   if(!isfinite(id)) y=NAN;
-   else if(id>=0) y+=gamma*zt[(b*nt+j)*A+(int)id];
+   if(!isfinite(id))
+      y=NAN;
+   else if(id>=0)
+      y+=gamma*zt[(b*nt+j)*A+(int)id];
    target[b*nt+j]=y;
   }
 
@@ -405,7 +436,8 @@ __kernel void AQCPriorityLoss(__global const float *row_loss,__global const floa
    __local float part[128];
    int b=get_group_id(0);
    float v=0;
-   for(int i=get_local_id(0);i<N;i+=get_local_size(0)) v+=row_loss[b*N+i];
+   for(int i=get_local_id(0);i<N;i+=get_local_size(0))
+      v+=row_loss[b*N+i];
    v=AQCNetSum(v,part);
    if(!get_local_id(0))
      {

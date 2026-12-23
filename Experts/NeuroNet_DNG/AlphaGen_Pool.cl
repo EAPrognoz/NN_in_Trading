@@ -513,7 +513,7 @@ inline float AGPoolAffine(float x,__global const float *s)
   }
 
 //+------------------------------------------------------------------+
-//| AGFactorValue - Limit factor exposure after standardization       |
+//| AGFactorValue - Limit standardized factor exposure               |
 //+------------------------------------------------------------------+
 inline float AGFactorValue(const float z)
   {
@@ -2336,7 +2336,7 @@ __kernel void AEFit(__global const float *x,__global const float *meta,__global 
    __local float delta[AE_K];
    __local float a[AE_BLOCK];
    __local float b[AE_BLOCK];
-   //--- Packed lower triangle, private to the current fit.
+//--- Packed lower triangle, private to the current fit.
    __local float mat[AE_K*(AE_K+1)/2];
    __global const float *g=gram+RCtoFlat(0,0,AE_K,AE_K+1,side);
    int bad=0;
@@ -2675,7 +2675,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          int col=pivot;
          for(int i=lane;i<AE_FIT;i+=64)
             column[i]=qr[RCtoFlat(col,i,AE_K,AE_FIT,0)];
-         // Reorthogonalize against the entire basis before normalizing a small pivot.
+         //--- Reorthogonalize against the entire basis before normalizing a small pivot.
          for(int j=0;j<rank;j++)
            {
             __global float *previous=qr+RCtoFlat(basis[j],0,AE_K,AE_FIT,0);
@@ -2737,7 +2737,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
          if(j==held||meta[AE_K+j]<=0)
             continue;
          count++;
-         // Each lane owns its projections and streams the residual in registers.
+         //--- Each lane owns its projections and streams the residual in registers.
          for(int r=0;r<rank;r++)
             projection[RCtoFlat(r,lane,AE_K,64,0)]=AEDot(z+RCtoFlat(j,0,AE_K,AE_EVAL,0),qr+RCtoFlat(basis[r],0,AE_K,AE_FIT,0))/sqrt((float)AE_FIT);
          float value=0;
@@ -2799,7 +2799,7 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
      {
       float reward=0.5f*(mode==1?score[1]:mode<=3?gp:min(gp,0.0f)+pos*u*s);
 #if AE_FACTOR_LIMIT > 0
-      // Penalize only the retained candidate using its pre-clip FIT/SCORE peak.
+      //--- Penalize only the retained candidate using its pre-clip FIT/SCORE peak.
       if(held>=0&&meta[AE_K+held]>0)
         {
          const float peak=meta[AEFitOffset(held)+4];
@@ -2860,7 +2860,7 @@ __kernel void AEAdmit(__global const float *market,__global float *result)
       result[group]=invalid>0?-1:sd>1e-7f*peak;
   }
 //+------------------------------------------------------------------+
-//| AEClipTrade - Apply one common factor to the four gradient blocks |
+//| AEClipTrade - Scale all four gradient blocks together            |
 //+------------------------------------------------------------------+
 inline void AEClipTrade(__global float **buffers,int *sizes,__global float *stats,int trace,__local float *tree)
   {

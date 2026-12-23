@@ -17,12 +17,16 @@ private:
    bool   m_collecting;
    string m_required[];
 public:
-   //--- CSelectiveOpenCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CSelectiveOpenCL - Initialize the object state                   |
+//+------------------------------------------------------------------+
                      CSelectiveOpenCL(void):m_collecting(false) {}
 
    bool Begin(const int device=CL_USE_ANY);
 
-   //--- IsCollectingSelectiveKernels - Check selective kernel collection
+//+------------------------------------------------------------------+
+//| IsCollectingSelectiveKernels - Check selective kernel collection |
+//+------------------------------------------------------------------+
    virtual bool IsCollectingSelectiveKernels(void) const override
      {
       return(m_collecting);
@@ -34,7 +38,9 @@ public:
 protected:
    bool Require(const int id,const string name);
 
-   //--- ProgramSource - Return the program source
+//+------------------------------------------------------------------+
+//| ProgramSource - Return the program source                        |
+//+------------------------------------------------------------------+
    virtual string ProgramSource(void) const { return(cl_program); }
 private:
    int KernelEnd(const string source,const int start);

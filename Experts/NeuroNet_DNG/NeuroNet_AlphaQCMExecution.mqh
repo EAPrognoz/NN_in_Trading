@@ -9,7 +9,7 @@
 #include <Trade/AccountInfo.mqh>
 #include <Trade/SymbolInfo.mqh>
 
-// Market and financial execution adapted from AlphaGen/Trajectory.mqh.
+//--- Market and financial execution adapted from AlphaGen/Trajectory.mqh.
 
 //+------------------------------------------------------------------+
 //| AlphaQCMInteger - Encode integer metadata in FP32 words          |
@@ -661,7 +661,7 @@ bool CAlphaQCMEnvironment::Segment(double from,double to,double spread,datetime 
      }
 
 //--- Compute the bid levels for protection and the equity floor.
-//    Equity is linear between OHLC vertices while exposure is unchanged.
+//---    Equity is linear between OHLC vertices while exposure is unchanged.
    double end=to,nearest=AG_CONST_TWO;
    double levels[3];
    levels[0]=volume>0?sl:sl-spread;
@@ -992,8 +992,8 @@ bool CAlphaQCMApplicationBase::CorrectSealedCash(ulong owner,long at,double diff
    int match=-1;
    for(int i=0;i<ArraySize(sealed);i++)
      {
-      // A timestamp shared by two decisions belongs to the interval ending
-      // there. Explicit order ownership still takes precedence.
+      //--- A timestamp shared by two decisions belongs to the interval ending
+      //--- there. Explicit order ownership still takes precedence.
       bool candidate=owner!=0?sealed[i].decision==owner:
                      (at>sealed[i].start_msc&&at<=sealed[i].end_msc);
       if(!candidate)
@@ -1010,7 +1010,7 @@ bool CAlphaQCMApplicationBase::CorrectSealedCash(ulong owner,long at,double diff
      }
    if(match<0)
      {
-      // Current unsealed cash is already represented by its equity sample.
+      //--- Current unsealed cash is already represented by its equity sample.
       if(owner==decision_id&&open_decision)
         {
          return(true);
@@ -1057,8 +1057,8 @@ bool CAlphaQCMApplicationBase::CorrectSealedCash(ulong owner,long at,double diff
 
       ReturnFalse
      }
-// The current confirmed equity already includes this cash correction.
-// Remove it from the new interval rather than rewarding it twice.
+//--- The current confirmed equity already includes this cash correction.
+//--- Remove it from the new interval rather than rewarding it twice.
    if(open_decision)
      {
       last_equity+=difference;
@@ -1227,8 +1227,8 @@ void CAlphaQCMApplicationBase::RealMoneySample(bool terminal)
      {
       return;
      }
-// Intrabar risk marks are not reward observations. A terminal event belongs
-// to the right boundary of its bar, with exact boundary events ending there.
+//--- Intrabar risk marks are not reward observations. A terminal event belongs
+//--- to the right boundary of its bar, with exact boundary events ending there.
    int step=start-finish;
    if(terminal&&snapshot_msc>(long)iTime(_Symbol,TimeFrame,finish)*1000)
      {
@@ -1414,7 +1414,7 @@ bool CAlphaQCMApplicationBase::ReconcileHistory(datetime now,bool reuse)
      }
 
 //--- Advance the confirmed request count only after deals appear in the ledger.
-//    The ledger is append-only. Once confirmed, a request stays confirmed.
+//---    The ledger is append-only. Once confirmed, a request stays confirmed.
    int requests=ArraySize(request_owners);
    for(;confirmed_requests<requests;confirmed_requests++)
      {
@@ -1441,7 +1441,7 @@ bool CAlphaQCMApplicationBase::ReconcileHistory(datetime now,bool reuse)
 //+------------------------------------------------------------------+
 void CAlphaQCMApplicationBase::Transaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result)
   {
-   //--- A corrected deal can keep both its ticket and the history count.
+//--- A corrected deal can keep both its ticket and the history count.
    reconciled_deals=-1;
    if(trans.type==TRADE_TRANSACTION_REQUEST&&result.request_id==money.request_id)
      {
@@ -1461,7 +1461,7 @@ void CAlphaQCMApplicationBase::Transaction(const MqlTradeTransaction &trans,cons
          money.stopout=true;
         }
      }
-// Order and deal notification order is not a money confirmation.
+//--- Order and deal notification order is not a money confirmation.
   }
 
 #endif

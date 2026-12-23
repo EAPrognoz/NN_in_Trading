@@ -691,7 +691,7 @@ bool CNeuronAlphaQCMOCL::Search(CBufferFloat *market,const ulong boundary,const 
    if(!q||!z||!q.ExportInferenceViews(qWeights)||!z.ExportInferenceViews(zWeights))
       return(Broken(AG_TECHNICAL));
 
-   // The first newly issued ID also uniquely identifies this transaction.
+//--- The first newly issued ID also uniquely identifies this transaction.
    ulong first=m_candidate;
    m_candidate+=(ulong)count;
 #ifndef NN_ALPHAEVAL
@@ -1130,7 +1130,7 @@ bool CNeuronAlphaQCMOCL::Load(const int handle)
      {
       ReturnFalse
      }
-   // The native weightless branch returns before registering the layer.
+//--- The native weightless branch returns before registering the layer.
    if(OpenCL.IsCollectingSelectiveKernels()&&!OpenCL.RegisterSelectiveLayer(Type(),ADAM))
      {
       ReturnFalse
@@ -1581,8 +1581,7 @@ bool CAlphaQCMProfileHeads::CreateNetwork(CNet *network,CSelectiveOpenCL *contex
       desc.batch=1;
       if(!descriptions.Add(desc))
         {
-         DeleteObj(desc)
-         ReturnFalse
+         DeleteObjAndFalse(desc)
         }
      }
 
@@ -1672,7 +1671,9 @@ bool CAlphaQCMProfileHeads::Configure(const SAQCMProfileHead &heads[],const int 
      {
       DeleteObj(network)
       if(new_context)
+        {
          DeleteObj(context)
+        }
       return(Fail("Cannot initialize the dense output model"));
      }
 

@@ -4,9 +4,9 @@
 //|                           https://www.mql5.com/ru/articles/26115 |
 //+------------------------------------------------------------------+
 
-// Philox4x32-10 from Salmon et al., Parallel Random Numbers: As Easy
-// as 1, 2, 3 (SC11), doi:10.1145/2063384.2063405. The two counter
-// words at each end encode a little-endian uint64 logical ID and ordinal.
+//--- Philox4x32-10 from Salmon et al., Parallel Random Numbers: As Easy
+//--- as 1, 2, 3 (SC11), doi:10.1145/2063384.2063405. The two counter
+//--- words at each end encode a little-endian uint64 logical ID and ordinal.
 #define AQC_STREAM_Q_INIT      0UL
 #define AQC_STREAM_IQN_INIT    1UL
 #define AQC_STREAM_REPLAY      2UL
@@ -49,8 +49,8 @@ inline float AQCPhiloxUnit(const uint word)
 #define AQC_R_PAD          1
 #define AQC_R_STOP         2
 
-// A CDF mass uses a rounded FP32 sum and a separate FP32 residual. This
-// preserves small intervals next to a large prefix on devices without FP64.
+//--- A CDF mass uses a rounded FP32 sum and a separate FP32 residual. This
+//--- preserves small intervals next to a large prefix on devices without FP64.
 inline float2 AQCReplayTwoSum(const float a,const float b)
   {
    const float sum=a+b;
@@ -58,14 +58,14 @@ inline float2 AQCReplayTwoSum(const float a,const float b)
    return((float2)(sum,(a-(sum-b_virtual))+(b-b_virtual)));
   }
 
-// Fast2Sum with the larger component first.
+//--- Fast2Sum with the larger component first.
 inline float2 AQCReplayNormalize(const float high,const float low)
   {
    const float sum=high+low;
    return((float2)(sum,low-(sum-high)));
   }
 
-// AccurateDWPlusDW (Muller and Rideau, doi:10.1145/3484514).
+//--- AccurateDWPlusDW (Muller and Rideau, doi:10.1145/3484514).
 inline float2 AQCReplayAddMass(const float2 left,const float2 right)
   {
    const float2 high=AQCReplayTwoSum(left.x,right.x);
@@ -79,8 +79,8 @@ inline bool AQCReplayMassLess(const float2 left,const float2 right)
    return(left.x<right.x||(left.x==right.x&&left.y<right.y));
   }
 
-// Nodes store sum high, minimum positive mass, maximum priority and sum low.
-// Invalid leaves propagate a nonfinite sum through the tree.
+//--- Nodes store sum high, minimum positive mass, maximum priority and sum low.
+//--- Invalid leaves propagate a nonfinite sum through the tree.
 inline float4 AQCReplayLeaf(const float priority)
   {
    const float mass=sqrt(priority);
@@ -135,7 +135,7 @@ __kernel void AQReplayTreeLevel(__global float4 *tree,__global const int *change
          if(AQCReplayOwner(changes,i,height))
             AQCReplayTreeNode(tree,(leaves+changes[i])>>height);
 
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
      }
   }
 
@@ -236,8 +236,8 @@ __kernel void AQReplayPublishEpisode(__global const float *generated,__global co
      }
   }
 
-// Prefixes are truncated sums using the fixed tree association over ascending
-// physical slot indices. Including the last slot reproduces tree[1].xw.
+//--- Prefixes are truncated sums using the fixed tree association over ascending
+//--- physical slot indices. Including the last slot reproduces tree[1].xw.
 inline float2 AQCReplayPrefix(__global const float4 *tree,const int leaves,const int end)
   {
    if(end==0)
@@ -438,12 +438,12 @@ __kernel void AQReplayStatus(__global const int *entries,__global int *result,co
       error=max(error,entries[i]);
 
    reduction[lane]=error;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
    for(int width=lanes/2;width>0;width/=2)
      {
       if(lane<width)
          reduction[lane]=max(reduction[lane],reduction[lane+width]);
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
 
    if(lane==0)

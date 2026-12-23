@@ -198,7 +198,9 @@ bool CAlphaQCMReplay::Configure(COpenCLMy *context,const int capacity,const int 
   }
 
 //+------------------------------------------------------------------+
-//| Run - Enqueue a replay kernel with the requested work size      |
+//+------------------------------------------------------------------+
+//| Run - Enqueue a replay kernel with the requested work size       |
+//+------------------------------------------------------------------+
 //+------------------------------------------------------------------+
 bool CAlphaQCMReplay::Run(const int kernel,const uint first,const uint second,const uint local)
   {

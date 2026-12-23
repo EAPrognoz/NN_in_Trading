@@ -598,7 +598,9 @@ bool CNeuronOMPBOCL::PrepareGate(void)
    bool rejected=false;
 
    if(!PrepareGateChecked(rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(!rejected);
   }
@@ -4455,30 +4457,15 @@ bool CNeuronFITSOCL::Save(const int file_handle)
      }
 
 //--- save constants
-   if(FileWriteInteger(file_handle,int(iWindow))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,int(iWindowOut))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindowOut)
 
-   if(FileWriteInteger(file_handle,int(iCount))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCount)
 
-   if(FileWriteInteger(file_handle,int(iFFTin))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iFFTin)
 
-   if(FileWriteInteger(file_handle,int(iIFFTin))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iIFFTin)
 
 //--- save objects
    if(!cInsideRe1.Save(file_handle))
@@ -4525,40 +4512,15 @@ bool CNeuronFITSOCL::Load(const int file_handle)
      }
 
 //--- load constants
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
+   dFileReadUInt(file_handle,iWindow)
 
-   iWindow=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iWindowOut)
 
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
+   dFileReadUInt(file_handle,iCount)
 
-   iWindowOut=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iFFTin)
 
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iCount=uint(FileReadInteger(file_handle));
-
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iFFTin=uint(FileReadInteger(file_handle));
-
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iIFFTin=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iIFFTin)
    activation=None;
 
 //--- load objects
@@ -5081,30 +5043,15 @@ bool CNeuronFreDFOCL::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iWindow))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,int(iCount))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCount)
 
-   if(FileWriteInteger(file_handle,int(iFFTin))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iFFTin)
 
-   if(FileWriteInteger(file_handle,int(bTranspose))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,bTranspose)
 
-   if(FileWriteFloat(file_handle,fAlpha)<sizeof(float))
-     {
-      ReturnFalse
-     }
+   dFileWriteFloat(file_handle,fAlpha)
 
 //---
    return(true);
@@ -5120,26 +5067,11 @@ bool CNeuronFreDFOCL::Load(const int file_handle)
      }
 
 //---
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
+   dFileReadUInt(file_handle,iWindow)
 
-   iWindow=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iCount)
 
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iCount=uint(FileReadInteger(file_handle));
-
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iFFTin=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iFFTin)
 
    if(FileIsEnding(file_handle))
      {
@@ -5298,14 +5230,12 @@ bool CNeuronATFNetOCL::Init(uint numOutputs,
 
       if(!temp.Init(0,4+l,OpenCL,patch[2],32,heads,iVariables,count,optimization,batch))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
 
       if(!caAttention.Add(temp))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
      }
    int total=3;
@@ -5323,15 +5253,13 @@ bool CNeuronATFNetOCL::Init(uint numOutputs,
 
       if(!temp.Init(0,4+layers+l,OpenCL,window,window,(total-l)*iForecast,iVariables,optimization,batch))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
       temp.SetActivationFunction(TANH);
 
       if(!caProjection.Add(temp))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
       window=(total-l)*iForecast;
      }
@@ -6459,17 +6387,9 @@ bool CNeuronS3::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(cWeights.Activation()!=None)
-      if(!DeActivation(cWeights.getOutput(),cWeights.getGradient(),cWeights.getGradient(),cWeights.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cWeights)
 
-   if(NeuronOCL.Activation()!=None)
-      if(!DeActivation(NeuronOCL.getOutput(),NeuronOCL.getGradient(),NeuronOCL.getGradient(),NeuronOCL.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(NeuronOCL)
 
 //---
    return(true);
@@ -6514,15 +6434,9 @@ bool CNeuronS3::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iWindow),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,int(iSegments),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iSegments)
 
 //---
    return(true);
@@ -6549,19 +6463,9 @@ bool CNeuronS3::Load(const int file_handle)
      }
 
 //---
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
+   dFileReadUInt(file_handle,iWindow)
 
-   iWindow=uint(FileReadInteger(file_handle));
-
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iSegments=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,iSegments)
 
 //---
    if(cProbability.Neurons()!=iSegments)
@@ -6895,10 +6799,7 @@ bool CNeuronTPMEncoder::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(bTSinRow))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,bTSinRow)
 
 //---
    return(true);
@@ -8875,25 +8776,13 @@ bool CNeuronTEMPOOCL::Save(const int file_handle)
      }
 
 //--- constants
-   if(FileWriteInteger(file_handle,int(iVariables))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iVariables)
 
-   if(FileWriteInteger(file_handle,int(iSequence))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iSequence)
 
-   if(FileWriteInteger(file_handle,int(iForecast))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iForecast)
 
-   if(FileWriteInteger(file_handle,int(iFFT))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iFFT)
 
 //--- trend
    if(!cPLR.Save(file_handle))
@@ -9878,10 +9767,7 @@ bool CNeuronTrajLLMOCL::Save(const int file_handle)
 
    int total=int(caMamba.Size());
 
-   if(FileWriteInteger(file_handle,total)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,total)
 
    for(int i=0;i<total;i++)
       if(!caMamba[i].Save(file_handle))
@@ -10656,10 +10542,7 @@ bool CNeuronUniTraj::Save(const int file_handle)
 //---
    dFileWriteUInt(file_handle,iVariables)
 
-   if(FileWriteFloat(file_handle,fDropout)<sizeof(float))
-     {
-      ReturnFalse
-     }
+   dFileWriteFloat(file_handle,fDropout)
 
 //---
    if(!cHistoryMask.Save(file_handle))
@@ -12351,25 +12234,13 @@ bool CNeuronHiVTOCL::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iVariables))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iVariables)
 
-   if(FileWriteInteger(file_handle,int(iHistory))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iHistory)
 
-   if(FileWriteInteger(file_handle,int(iForecast))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iForecast)
 
-   if(FileWriteInteger(file_handle,int(iNumTraj))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iNumTraj)
 
 //---
    if(!cDataTAD.Save(file_handle))
@@ -13256,17 +13127,11 @@ bool CNeuronPointNetOCL::Save(const int file_handle)
 
    if(!(!cTNet1||!cTNet2))
      {
-      if(FileWriteInteger(file_handle,1)<INT_VALUE)
-        {
-         ReturnFalse
-        }
+      dFileWriteUInt(file_handle,1)
 
       int units=int(cTurned1.Neurons()/MathSqrt(cTNet1.Neurons()));
 
-      if(FileWriteInteger(file_handle,units)<INT_VALUE)
-        {
-         ReturnFalse
-        }
+      dFileWriteUInt(file_handle,units)
 
       if(!cTNet1.Save(file_handle))
         {
@@ -13279,10 +13144,9 @@ bool CNeuronPointNetOCL::Save(const int file_handle)
         }
      }
    else
-      if(FileWriteInteger(file_handle,0)<INT_VALUE)
-        {
-         ReturnFalse
-        }
+     {
+      dFileWriteUInt(file_handle,0)
+     }
 
 //---
    for(int i=0;i<2;i++)
@@ -13794,15 +13658,9 @@ bool CNeuronPointNet2Local::Save(const int file_handle)
      }
 
 //--- save constants
-   if(FileWriteFloat(file_handle,fRadius)<sizeof(float))
-     {
-      ReturnFalse
-     }
+   dFileWriteFloat(file_handle,fRadius)
 
-   if(FileWriteInteger(file_handle,iUnits)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iUnits)
 
 //--- save objects
    uint total=cFeatureNet.Size();
@@ -14184,10 +14042,7 @@ bool CNeuronPointNet2OCL::Save(const int file_handle)
 
    bool use_tnet=bool(!!cTNetG);
 
-   if(FileWriteInteger(file_handle,int(use_tnet))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,use_tnet)
 
    if(use_tnet)
      {
@@ -17480,8 +17335,7 @@ bool CNeuronChimera::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_in,window_in,optimization,iBatch)||
       !cResidual.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -17490,8 +17344,7 @@ bool CNeuronChimera::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units_in,units_in,units_out,window_in,1,optimization,iBatch)||
       !cResidual.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
 
@@ -17503,8 +17356,7 @@ bool CNeuronChimera::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,window_in,units_out,optimization,iBatch)||
       !cResidual.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -17513,8 +17365,7 @@ bool CNeuronChimera::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_in,window_in,window_out,units_out,1,optimization,iBatch)||
       !cResidual.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
 
@@ -17850,8 +17701,7 @@ bool CNeuronMoT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,iUnits,iWindow,optimization,iBatch)||
       !cUnitarSubGraphsTokenizer.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -17860,8 +17710,7 @@ bool CNeuronMoT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,3,1,1,iUnits,iWindow,optimization,iBatch)||
       !cUnitarSubGraphsTokenizer.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
 
@@ -17873,8 +17722,7 @@ bool CNeuronMoT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,iWindow,iUnits,optimization,iBatch)||
       !cUnitarSubGraphsTokenizer.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -18222,8 +18070,7 @@ bool CNeuronChimeraPlus::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,2*units_out,window_out,optimization,iBatch)||
       !cDiscretizationPlus.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -18232,8 +18079,7 @@ bool CNeuronChimeraPlus::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*units_out,2*units_out,units_out,window_out,1,optimization,iBatch)||
       !cDiscretizationPlus.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
    index++;
@@ -18243,8 +18089,7 @@ bool CNeuronChimeraPlus::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,window_out,units_out,optimization,iBatch)||
       !cDiscretizationPlus.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -19409,8 +19254,7 @@ bool CNeuronMoE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window,window,window_out*experts,units_count,1,optimization,iBatch)||
       !cExperts.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    transp=new CNeuronTransposeRCDOCL();
@@ -19420,8 +19264,7 @@ bool CNeuronMoE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_count,experts,window_out,optimization,iBatch)||
       !cExperts.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
    index++;
@@ -19431,8 +19274,7 @@ bool CNeuronMoE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_out,window_out,window_out,units_count,experts,optimization,iBatch)||
       !cExperts.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
    transp=new CNeuronTransposeRCDOCL();
@@ -19442,8 +19284,7 @@ bool CNeuronMoE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,experts,units_count,window_out,optimization,iBatch)||
       !cExperts.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -19798,15 +19639,9 @@ bool CNeuronChanelMask::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iUnits))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iUnits)
 
-   if(FileWriteInteger(file_handle,int(iFFTdimension))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iFFTdimension)
 
 //---
    return(true);
@@ -20103,11 +19938,7 @@ bool CNeuronDUET::calcInputGradients(CNeuronBaseOCL*prevLayer)
       ReturnFalse
      }
 
-   if(cQKV.Activation()!=None)
-      if(!DeActivation(cQKV.getOutput(),cQKV.getGradient(),cQKV.getGradient(),cQKV.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cQKV)
 
    if(!cExperts.CalcHiddenGradients(cQKV.AsObject())||
       !DeActivation(cExperts.getOutput(),cExperts.getPrevOutput(),cPooling.getGradient(),cExperts.Activation())||
@@ -20164,15 +19995,9 @@ bool CNeuronDUET::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,iWindowKey)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindowKey)
 
-   if(FileWriteInteger(file_handle,iHeads)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iHeads)
 
 //---
    if(!cTranspose.Save(file_handle))
@@ -21426,24 +21251,21 @@ bool CNeuronCATCH::WeightsUpdate(CNeuronBaseOCL*source,float tau)
    CNeuronCATCH *Source=source;
 
    for(uint i=0;i<caProjection.Size();i++)
-      if(!caProjection[i].WeightsUpdate(GetPointer(Source.caProjection[i]),tau))
-        {
-         ReturnFalse
-        }
+     {
+      dWeightsUpdate(caProjection[i],Source,tau)
+     }
 
 //---
    for(uint i=0;i<caChannelFusion.Size();i++)
-      if(!caChannelFusion[i].WeightsUpdate(GetPointer(Source.caChannelFusion[i]),tau))
-        {
-         ReturnFalse
-        }
+     {
+      dWeightsUpdate(caChannelFusion[i],Source,tau)
+     }
 
 //---
    for(uint i=0;i<caLinearHead.Size();i++)
-      if(!caLinearHead[i].WeightsUpdate(GetPointer(Source.caLinearHead[i]),tau))
-        {
-         ReturnFalse
-        }
+     {
+      dWeightsUpdate(caLinearHead[i],Source,tau)
+     }
 
 //---
    return(true);
@@ -21830,16 +21652,12 @@ bool CNeuronSkillsEncoder::WeightsUpdate(CNeuronBaseOCL*source,float tau)
 
    CNeuronSkillsEncoder *Source=source;
 
-   if(!cCrossObservAttention.WeightsUpdate(GetPointer(Source.cCrossObservAttention),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cCrossObservAttention,Source,tau)
 
    for(uint i=0;i<cSkillsProjection.Size();i++)
-      if(!cSkillsProjection[i].WeightsUpdate(GetPointer(Source.cSkillsProjection[i]),tau))
-        {
-         ReturnFalse
-        }
+     {
+      dWeightsUpdate(cSkillsProjection[i],Source,tau)
+     }
 
 //---
    return(true);
@@ -22359,10 +22177,9 @@ bool CNeuronMultiWindowsConvWPadOCL::Save(const int file_handle)
      }
 
    for(int i=0;i<(int)aiWindows.Size();i++)
-      if(FileWriteInteger(file_handle,(int)aiWindows[i])<INT_VALUE)
-        {
-         ReturnFalse
-        }
+     {
+      dFileWriteUInt(file_handle,aiWindows[i])
+     }
 
 //---
    return(true);
@@ -22510,11 +22327,7 @@ bool CNeuronConcatDiff::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(NeuronOCL.Activation()!=None)
-      if(!DeActivation(NeuronOCL.getOutput(),NeuronOCL.getGradient(),NeuronOCL.getGradient(),NeuronOCL.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(NeuronOCL)
 
 //---
    return(true);
@@ -23213,11 +23026,7 @@ bool CNeuronTimeFoundPatching::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(cPatchingAgr.Activation()!=None)
-      if(!DeActivation(cPatchingAgr.getOutput(),cPatchingAgr.getGradient(),cPatchingAgr.getGradient(),cPatchingAgr.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cPatchingAgr)
 
    if(!cPatchingAgr.CalcHiddenGradients(cProof.AsObject()))
      {
@@ -24037,8 +23846,7 @@ bool CNeuronTimeMoEAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
             !cLayers.Add(attention)
            )
            {
-            DeleteObj(attention)
-            ReturnFalse
+            DeleteObjAndFalse(attention)
            }
          layer++;
         }
@@ -24049,8 +23857,7 @@ bool CNeuronTimeMoEAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
          !cLayers.Add(cross)
         )
         {
-         DeleteObj(cross)
-         ReturnFalse
+         DeleteObjAndFalse(cross)
         }
       layer++;
       MoE=new CNeuronTimeMoESparseExperts();
@@ -24060,8 +23867,7 @@ bool CNeuronTimeMoEAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
          !cLayers.Add(MoE)
         )
         {
-         DeleteObj(MoE)
-         ReturnFalse
+         DeleteObjAndFalse(MoE)
         }
       layer++;
      }
@@ -26365,20 +26171,11 @@ bool CNeuronPeriodNorm::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iCount))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCount)
 
-   if(FileWriteInteger(file_handle,int(iPeriod))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iPeriod)
 
-   if(FileWriteInteger(file_handle,int(iVariables))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iVariables)
 
 //---
    return(true);
@@ -26480,8 +26277,7 @@ bool CNeuronMoEConv::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(experts,index,OpenCL,window,window,2*experts,units,1,optimization,iBatch)||
       !acProbability.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -26491,8 +26287,7 @@ bool CNeuronMoEConv::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(experts,index,OpenCL,2*experts,2*experts,experts,units,1,optimization,iBatch)||
       !acProbability.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -26502,8 +26297,7 @@ bool CNeuronMoEConv::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dout.Init(0,index,OpenCL,conv.Neurons(),dropout,optimization,iBatch)||
       !acProbability.Add(dout))
      {
-      DeleteObj(dout)
-      ReturnFalse
+      DeleteObjAndFalse(dout)
      }
    index++;
    softmax=new CNeuronSparseSoftMax;
@@ -26512,8 +26306,7 @@ bool CNeuronMoEConv::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !softmax.Init(0,index,OpenCL,units,experts,topK,optimization,iBatch)||
       !acProbability.Add(softmax))
      {
-      DeleteObj(softmax)
-      ReturnFalse
+      DeleteObjAndFalse(softmax)
      }
    softmax.SetHeads(units);
 
@@ -26860,8 +26653,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !dwconv.Init(0,index,OpenCL,dimension,bottleneck,5,2,units_out,1,optimization,iBatch)||
       !cBottleneck.Add(dwconv))
      {
-      DeleteObj(dwconv)
-      ReturnFalse
+      DeleteObjAndFalse(dwconv)
      }
    index++;
    uint windows[]={3*bottleneck};
@@ -26871,8 +26663,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !padconv.Init(0,index,OpenCL,windows,bottleneck,bottleneck,units_out,1,optimization,iBatch)||
       !cBottleneck.Add(padconv))
      {
-      DeleteObj(padconv)
-      ReturnFalse
+      DeleteObjAndFalse(padconv)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -26881,8 +26672,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !conv.Init(0,index,OpenCL,bottleneck,bottleneck,bottleneck,units_out,1,optimization,iBatch)||
       !cBottleneck.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -26893,8 +26683,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !neuron.Init(0,index,OpenCL,conv.Neurons()*scales,optimization,iBatch)||
       !cExcitation.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -26904,8 +26693,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !excitation.Init(0,index,OpenCL,bottleneck,units_out,scales,(bottleneck+1)/2,optimization,iBatch)||
       !cExcitation.Add(excitation))
      {
-      DeleteObj(excitation)
-      ReturnFalse
+      DeleteObjAndFalse(excitation)
      }
    index++;
    transpose=new CNeuronTransposeOCL();
@@ -26914,8 +26702,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !transpose.Init(0,index,OpenCL,bottleneck*units_out,scales,optimization,iBatch)||
       !cExcitation.Add(transpose))
      {
-      DeleteObj(transpose)
-      ReturnFalse
+      DeleteObjAndFalse(transpose)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -26924,8 +26711,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !conv.Init(0,index,OpenCL,scales,scales,1,transpose.GetCount(),1,optimization,iBatch)||
       !cExcitation.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -26936,8 +26722,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !neuron.Init(0,index,OpenCL,conv.Neurons(),optimization,iBatch)||
       !cProjection.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
 
@@ -26953,8 +26738,7 @@ bool CNeuronMultiScaleDifference::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !dwconv.Init(0,index,OpenCL,bottleneck,2*bottleneck,5,1,units_out,1,optimization,iBatch)||
       !cProjection.Add(dwconv))
      {
-      DeleteObj(dwconv)
-      ReturnFalse
+      DeleteObjAndFalse(dwconv)
      }
 
 //---
@@ -27223,10 +27007,7 @@ bool CNeuronMultiScaleDifference::Save(const int file_handle)
 //---
    uint size=iaShifts.Size();
 
-   if(FileWriteInteger(file_handle,size,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,size)
 
    for(uint i=0;i<size;i++)
      {
@@ -35146,20 +34927,11 @@ bool CNeuronMomADMPI::WeightsUpdate(CNeuronBaseOCL*source,float tau)
       ReturnFalse
      }
 
-   if(!cTTM.WeightsUpdate(GetPointer(src.cTTM),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cTTM,src,tau)
 
-   if(!cPolicyMarket.WeightsUpdate(GetPointer(src.cPolicyMarket),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cPolicyMarket,src,tau)
 
-   if(!cTTMHistory.WeightsUpdate(GetPointer(src.cTTMHistory),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cTTMHistory,src,tau)
 
 //---
    return(true);
@@ -35903,25 +35675,13 @@ bool CNeuronVLADriverRAGMPI::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,RAG_MPI_SERIALIZATION_VERSION,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,RAG_MPI_SERIALIZATION_VERSION)
 
-   if(FileWriteInteger(file_handle,int(iMarketEmbeddingSize),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iMarketEmbeddingSize)
 
-   if(FileWriteInteger(file_handle,int(iRAGTokenCount),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iRAGTokenCount)
 
-   if(FileWriteInteger(file_handle,int(iRAGTokenWidth),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iRAGTokenWidth)
 
    if(!cMarketEmbedding.Save(file_handle))
      {
@@ -41156,12 +40916,7 @@ bool CNeuronUncAD::Load(const int file_handle)
       ReturnFalse
      }
 
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iInputDim=(uint)FileReadInteger(file_handle,INT_VALUE);
+   dFileReadUInt(file_handle,iInputDim)
    iAgentUnits=(uint)FileReadInteger(file_handle,INT_VALUE);
    iContextUnits=(uint)FileReadInteger(file_handle,INT_VALUE);
    iEmbedSize=(uint)FileReadInteger(file_handle,INT_VALUE);
@@ -41321,29 +41076,25 @@ bool CNeuronMomAD::DetachTauEFromMPI(void)
    if(!output||!gradient)
      {
       DeleteObj(output)
-      DeleteObj(gradient)
-      ReturnFalse
+      DeleteObjAndFalse(gradient)
      }
 
    if(!output.BufferInit(output_total,0)||
       !gradient.BufferInit(gradient_total,0))
      {
       DeleteObj(output)
-      DeleteObj(gradient)
-      ReturnFalse
+      DeleteObjAndFalse(gradient)
      }
 
    if(!cTauEWeighted.SetOutput(output,false))
      {
       DeleteObj(output)
-      DeleteObj(gradient)
-      ReturnFalse
+      DeleteObjAndFalse(gradient)
      }
 
    if(!cTauEWeighted.SetGradient(gradient,false))
      {
-      DeleteObj(gradient)
-      ReturnFalse
+      DeleteObjAndFalse(gradient)
      }
    bTauELinked=false;
 
@@ -41972,7 +41723,7 @@ bool CNeuronScenarioForecast::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
      {
       PrintFormat("%s: invalid launch contract S=%u TopK=%u H=%u D=%u V=%u",__FUNCTION__,scenarios,top_k,horizon,dimension,variables);
 
-      return(false);
+      ReturnFalse
      }
 
    iVariables=variables;
@@ -42100,8 +41851,9 @@ bool CNeuronScenarioForecast::BindResponsibilitiesKernel(CBufferFloat*target_sou
   {
    if(!OpenCL||!target_source||!observation_by_scenario||target_source.GetIndex()<0||
       observation_by_scenario.GetIndex()<0||observation_by_scenario.Total()<int(iScenarios))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const int kernel=def_k_ScenarioResponsibilities;
 
    setBuffer(kernel,def_k_sr_target,cTarget.GetIndex())
@@ -42226,8 +41978,9 @@ bool CNeuronScenarioForecast::ResetEpochDiagnostics(void)
   {
    if(!ValidateLaunchConfiguration(OpenCL,iScenarios,iHorizon,iDimension,iVariables)||
       !BindResponsibilitiesKernel(GetPointer(cTarget),GetPointer(cDiagnosticPartials)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const int kernel=def_k_ScenarioResponsibilities;
    setArgument(kernel,def_k_sr_phase,(int)4)
    uint offset[1]={0};
@@ -43183,7 +42936,9 @@ bool CNeuronScenarioForecastPriceOCL::ValidatePriceContract(void)const
 bool CNeuronScenarioForecastPriceOCL::InitPriceBridge(void)
   {
    if(!OpenCL||!ValidatePriceContract())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint state=iVariables*iDimension;
    const uint target=state*iHorizon;
@@ -43197,10 +42952,14 @@ bool CNeuronScenarioForecastPriceOCL::InitPriceBridge(void)
    for(uint i=0;i<6;i++)
      {
       if(buffers[i].GetIndex()>=0&&!buffers[i].BufferFree())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!buffers[i].BufferInit(sizes[i],0.0f)||!buffers[i].BufferCreate(OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    return(ValidatePriceBridge());
@@ -43258,8 +43017,9 @@ bool CNeuronScenarioForecastPriceOCL::DispatchPriceBridge(CNeuronBaseOCL*source,
    if(!ValidatePriceBridge()||phase>3||
       (phase!=3&&(!source||source.GetOpenCL()!=OpenCL||
                       source.Neurons()!=(int)(iVariables*iDimension))))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint kernel=def_k_DPCCForecastPriceBridge;
    setBuffer(kernel,0,m_priceGradient.GetIndex())
@@ -43285,8 +43045,9 @@ bool CNeuronScenarioForecastPriceOCL::DispatchPriceBridge(CNeuronBaseOCL*source,
 
    if(!m_bridgeControl.BufferRead()||!MathIsValidNumber(m_bridgeControl[0])||
       !MathIsValidNumber(m_bridgeControl[1])||m_bridgeControl[0]!=0.0f)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(phase==0)
       m_priceActive=(m_bridgeControl[1]>0.0f);
@@ -43333,7 +43094,9 @@ bool CNeuronScenarioForecastPriceOCL::Init(uint numOutputs,uint myIndex,COpenCLM
 bool CNeuronScenarioForecastPriceOCL::SetPricePhase(const uint phase)
   {
    if(m_frameState!=defForecastPriceFrameFree||phase<defForecastPriceLatentPrepare||phase>defForecastPriceVerify)
-      return(false);
+     {
+      ReturnFalse
+     }
    m_pricePhase=phase;
    TrainMode(phase==defForecastPriceLatentPrepare||phase==defForecastPriceJoint);
 
@@ -43535,7 +43298,9 @@ bool CNeuronScenarioForecastPriceOCL::updateInputWeights(CNeuronBaseOCL*source)
 bool CNeuronScenarioForecastPriceOCL::UpdateInputWeights(CObject*source,CBufferFloat*second)
   {
    if(second||CheckPointer(source)==POINTER_INVALID)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_pricePhase==defForecastPriceLatentPrepare||m_pricePhase==defForecastPriceJoint)
      {
@@ -43559,7 +43324,9 @@ bool CNeuronScenarioForecastPriceOCL::UpdateInputWeightsSecond(CObject*source,CN
 bool CNeuronScenarioForecastPriceOCL::UpdateInputState(CObject*source,CBufferFloat*second)
   {
    if(m_pricePhase==defForecastPriceLatentPrepare||m_pricePhase==defForecastPriceJoint)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CancelTrainingFrame());
   }
@@ -43699,14 +43466,17 @@ bool CNeuronScenarioForecastPriceOCL::Load(const int file_handle)
 bool CNeuronScenarioForecastPriceOCL::Load(const int file_handle,COpenCLMy*open_cl)
   {
    if(file_handle==INVALID_HANDLE||CheckPointer(open_cl)==POINTER_INVALID||m_frameState!=defForecastPriceFrameFree)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong position=FileTell(file_handle);
    const ulong size=FileSize(file_handle);
 
    if(position>size||size-position<sizeof(uint)||
       FileReadInteger(file_handle)!=defNeuronScenarioForecastPriceOCL)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    AttachOpenCL(open_cl);
 
    return(Load(file_handle));
@@ -43800,22 +43570,24 @@ bool CNeuronScenarioForecastPriceOCL::WeightsUpdate(CNeuronBaseOCL*source,float 
    if(CheckPointer(source)==POINTER_INVALID||source.Type()!=defNeuronScenarioForecastPriceOCL||
       m_frameState!=defForecastPriceFrameFree||!ValidatePriceContract()||
       source.GetOpenCL()!=OpenCL||!MathIsValidNumber(tau)||tau<0||tau>1)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronScenarioForecastPriceOCL *price_source=source;
 
    if(price_source.m_frameState!=defForecastPriceFrameFree||!price_source.ValidatePriceContract()||
       price_source.iScenarios!=iScenarios||price_source.iTopK!=iTopK||
       price_source.iHorizon!=iHorizon||price_source.iDimension!=iDimension||
       price_source.iVariables!=iVariables)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronScenarioForecast::WeightsUpdate(source,tau))
      {
       m_frameState=defForecastPriceFrameFailed;
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -43826,13 +43598,15 @@ bool CNeuronScenarioForecastPriceOCL::WeightsUpdate(CNeuronBaseOCL*source,float 
 bool CNeuronScenarioForecastPriceOCL::Clear(void)
   {
    if(m_frameState!=defForecastPriceFrameFree||!ValidatePriceContract())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronScenarioForecast::Clear())
      {
       m_frameState=defForecastPriceFrameFailed;
 
-      return(false);
+      ReturnFalse
      }
 
    return(CancelTrainingFrame());
@@ -43843,7 +43617,9 @@ bool CNeuronScenarioForecastPriceOCL::Clear(void)
 bool CNeuronScenarioForecastPriceOCL::InferenceRuntimeSidecar(const int handle,const bool restore)
   {
    if(m_frameState!=defForecastPriceFrameFree||bTrain||!ValidatePriceContract())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const bool codebook_enabled=bCodebookUpdate;
    bCodebookUpdate=false;
@@ -45175,7 +44951,9 @@ bool CNeuronScenarioDecoderOCL::BindPriceAnchor(const double anchor,const double
 bool CNeuronScenarioDecoderOCL::GetPriceAnchor(double&anchor,double&scale,ulong&decision_id)const
   {
    if(!m_price_mode||m_failed||!m_public_valid||!m_price_anchor_bound)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    anchor=m_price_anchor;
    scale=m_price_scale;
@@ -45259,13 +45037,16 @@ bool CNeuronScenarioDecoderOCL::PreparePriceLoss(CNeuronScenarioForecastPriceOCL
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(provider))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- publish only the normalized price gradient after full rho and numeric admission.
    if(!DispatchRhoLoss(target_normalized,rho,rho_sum_tolerance,prepare_gradient,
                        loss,lambda_price,huber_delta))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    m_price_error="";
 
    return(true);
@@ -45325,7 +45106,7 @@ bool CNeuronScenarioDecoderOCL::BuildNativeScenarios(CBufferFloat*destination,co
      {
       m_price_error="INVALID_PRICE_PRECISION";
 
-      return(false);
+      ReturnFalse
      }
    m_price_error="";
 
@@ -45398,7 +45179,9 @@ bool CNeuronScenarioDecoderOCL::LoadPrice(const int file_handle)
       return(Fail(DPCC_CONTRACT_MISMATCH,true));
 
    if(!InitOwned(0,0,OpenCL,GetPointer(desc),false))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_failed=true;
 
    if(FileReadInteger(file_handle,INT_VALUE)!=Type()||!CNeuronBaseOCL::Load(file_handle))
@@ -45422,7 +45205,9 @@ bool CNeuronScenarioDecoderOCL::LoadPrice(const int file_handle)
    m_failed=false;
 
    if(!Clear())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_admitted_shape=m_shape;
    m_shape_admitted=true;
@@ -45660,8 +45445,9 @@ bool CNeuronScenarioDecoderOCL::DescribeAdmission(CLayerDescription*desc,SDPCCSh
       if(ArraySize(desc.windows)!=0||ArraySize(desc.heads)!=0||desc.layers!=2||
          desc.step!=1||desc.variables!=1||desc.batch!=1||
          desc.activation!=None||desc.optimization!=ADAM)
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       shape.K=desc.units[0];
       shape.V=desc.units[1];
@@ -45675,8 +45461,9 @@ bool CNeuronScenarioDecoderOCL::DescribeAdmission(CLayerDescription*desc,SDPCCSh
          shape.Embedding==0||tokens>INT_MAX||width>INT_MAX||tokens*width>INT_MAX||
          tokens*4>INT_MAX||tokens*shape.Embedding>INT_MAX||
          (ulong)shape.Embedding*(width+1)>INT_MAX||(ulong)4*(shape.Embedding+1)>INT_MAX)
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       return(desc.count==tokens*4&&desc.window==width&&desc.window_out==shape.Embedding);
      }
@@ -45685,8 +45472,9 @@ bool CNeuronScenarioDecoderOCL::DescribeAdmission(CLayerDescription*desc,SDPCCSh
       ArraySize(desc.units)!=5||ArraySize(desc.heads)!=1||desc.windows[0]!=2||
       desc.window!=6||desc.window_out!=13||desc.layers!=0||
       desc.activation!=None||desc.optimization!=ADAM||desc.batch==0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    shape.K=desc.windows[1];
    shape.V=desc.windows[2];
@@ -46029,13 +45817,19 @@ bool CNeuronScenarioDecoderOCL::AdamPreflight(CNeuronConvOCL*child,CBufferFloat*
 bool CNeuronScenarioDecoderOCL::CheckParameters(CNeuronConvOCL*child)
   {
    if(!Activate(child.GetWeightsConv(),m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Activate(child.GetFirstMomentumConv(),m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Activate(child.GetSecondMomentumConv(),m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -46045,12 +45839,16 @@ bool CNeuronScenarioDecoderOCL::CheckParameters(CNeuronConvOCL*child)
 bool CNeuronScenarioDecoderOCL::ExternalSource(CNeuronBaseOCL*source)const
   {
    if(!source||source==GetPointer(this)||!source.getOutput()||!source.getGradient())
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *source_neuron=source.getOutput();
    CBufferFloat *input_gradient=source.getGradient();
 
    if(source_neuron==input_gradient||source_neuron.GetIndex()==input_gradient.GetIndex())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *owned[]={Output,PrevOutput,Gradient,m_first.getOutput(),m_first.getGradient(),
                             m_last.getOutput(),m_last.getGradient(),m_first.GetWeightsConv(),
@@ -46062,21 +45860,24 @@ bool CNeuronScenarioDecoderOCL::ExternalSource(CNeuronBaseOCL*source)const
    for(uint i=0;i<(uint)ArraySize(owned);i++)
       if(source_neuron==owned[i]||input_gradient==owned[i]||
          source_neuron.GetIndex()==owned[i].GetIndex()||input_gradient.GetIndex()==owned[i].GetIndex())
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    for(uint i=0;i<8;i++)
       if(source_neuron==m_work[i]||input_gradient==m_work[i]||
          source_neuron.GetIndex()==m_work[i].GetIndex()||input_gradient.GetIndex()==m_work[i].GetIndex())
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    for(uint i=0;i<4;i++)
       if(source_neuron==m_loss_work[i]||input_gradient==m_loss_work[i]||
          source_neuron.GetIndex()==m_loss_work[i].GetIndex()||
          input_gradient.GetIndex()==m_loss_work[i].GetIndex())
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -46098,7 +45899,7 @@ bool CNeuronScenarioDecoderOCL::feedForward(CNeuronBaseOCL*source)
      {
       m_status=DPCC_CONTRACT_MISMATCH;
 
-      return(false);
+      ReturnFalse
      }
    m_public_valid=false;
 
@@ -46109,19 +45910,27 @@ bool CNeuronScenarioDecoderOCL::feedForward(CNeuronBaseOCL*source)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!Pack(source.getOutput(),m_work[0],0))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!AffinePreflight(m_first,m_work[0],m_width,m_hidden))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_first.FeedForwardBuffer(m_work[0]))
       return(Fail(DPCC_OPENCL_ERROR));
 
    if(!Activate(m_first.getOutput(),m_work[1],m_price_mode?TANH:GELU))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!AffinePreflight(m_last,m_work[1],m_hidden,4))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_last.FeedForwardBuffer(m_work[1]))
       return(Fail(DPCC_OPENCL_ERROR));
@@ -46129,12 +45938,16 @@ bool CNeuronScenarioDecoderOCL::feedForward(CNeuronBaseOCL*source)
    if(m_price_mode)
      {
       if(!DecodePricePath())
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
      {
       if(!Activate(m_last.getOutput(),Output,None))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    m_source=source;
    m_source_output=source.getOutput();
@@ -46163,22 +45976,30 @@ bool CNeuronScenarioDecoderOCL::calcInputGradients(CNeuronBaseOCL*source)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- reverse the saved output parameterization before the shared affine chain.
    if(m_price_mode)
      {
       if(!ReversePricePath())
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
      {
       if(!Activate(Gradient,m_last.getGradient(),None))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    if(!AffineGradient(m_last,m_last.getGradient(),m_work[2],m_hidden,4))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint kernel=def_k_DPCCActivationGradient;
    setBuffer(kernel,0,m_first.getOutputIndex())
@@ -46192,13 +46013,19 @@ bool CNeuronScenarioDecoderOCL::calcInputGradients(CNeuronBaseOCL*source)
    kernelExecute(kernel,offset,size)
 
    if(!Reduce(size[0]))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!AffineGradient(m_first,m_first.getGradient(),m_work[3],m_width,m_hidden))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Pack(m_work[3],source.getGradient(),1))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_phase=2;
    m_status=DPCC_OK;
 
@@ -46220,13 +46047,19 @@ bool CNeuronScenarioDecoderOCL::updateInputWeights(CNeuronBaseOCL*source)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!AdamPreflight(m_first,m_work[0],m_width,m_hidden))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!AdamPreflight(m_last,m_work[1],m_hidden,4))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_first.UpdateInputWeightsBuffer(m_work[0]))
       return(Fail(DPCC_OPENCL_ERROR,true));
@@ -46260,7 +46093,9 @@ bool CNeuronScenarioDecoderOCL::CompleteFrozen(CNeuronBaseOCL*source)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_phase=0;
    m_source=NULL;
@@ -46539,7 +46374,9 @@ ulong CNeuronScenarioDecoderOCL::ContractSignature(void)const
 bool CNeuronScenarioDecoderOCL::AppendParameterFingerprint(ulong&fingerprint)
   {
    if(m_failed||!m_configured||!ValidateOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    HashComposition(fingerprint);
    DPCCRolloutHashWord(m_update_count,fingerprint);
@@ -46547,10 +46384,14 @@ bool CNeuronScenarioDecoderOCL::AppendParameterFingerprint(ulong&fingerprint)
    DPCCRolloutHashWord(m_last.NativeOptimizerStep(),fingerprint);
 
    if(!m_first.AppendParameterFingerprint(fingerprint))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_last.AppendParameterFingerprint(fingerprint))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -47148,7 +46989,9 @@ bool CNeuronScenarioDecoderOCL::BuildNativeBankRhoLoss(CBufferFloat*target_nativ
      }
 
    if(!CheckSourceSnapshot(m_source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- work6 has capacity >= K*H*4; only its first H4 values are consumed.
 //--- it is not a retained activation and parameter preflight overwrites it later.
@@ -47211,7 +47054,9 @@ bool CNeuronScenarioDecoderOCL::BuildBankRhoLoss(CBufferFloat*target_normalized,
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(m_source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(DispatchRhoLoss(target_normalized,responsibilities,rho_sum_tolerance,prepare_gradient,loss));
   }
@@ -47278,10 +47123,14 @@ bool CNeuronScenarioDecoderOCL::BuildForecastNativeRhoLoss(CNeuronScenarioForeca
      }
 
    if(!CheckSourceSnapshot(m_source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CheckForecastLossSnapshot(provider))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- the existing loss refuses model-owned scratch targets; keep this H4 candidate detached.
 //--- its scoped owner releases the device slot on every return while OpenCL remains alive.
@@ -47389,20 +47238,30 @@ bool CNeuronScenarioDecoderOCL::BuildForecastRhoLoss(CNeuronScenarioForecast*pro
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CheckSourceSnapshot(m_source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CheckForecastLossSnapshot(provider))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- validate both detached targets even when frozen codebook skips reading delta.
    if(!Activate(target_normalized,m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Activate(full_latent,m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Activate(delta_latent,m_work[6],None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- a fresh two-target call is mandatory; previous LastTargetAccepted never authorizes this loss.
    if(!provider.BuildResponsibilities(full_latent,delta_latent))
@@ -47412,10 +47271,14 @@ bool CNeuronScenarioDecoderOCL::BuildForecastRhoLoss(CNeuronScenarioForecast*pro
       return(Fail(DPCC_INVALID_INPUT));
 
    if(!CheckForecastLossSnapshot(provider))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CheckSourceSnapshot(m_source))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(DispatchRhoLoss(target_normalized,rho,rho_sum_tolerance,prepare_gradient,loss));
   }
@@ -47537,7 +47400,9 @@ bool CNeuronScenarioCrossAttention::ValidPolicyForecast(CNeuronBaseOCL*source)co
 bool CNeuronScenarioCrossAttention::CaptureEvaluationState(SLayerReadState&state)
   {
    if(!bCritic||!CNeuronMSRes::CaptureEvaluationState(state))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CNeuronBaseOCL *children[]={cQueryProjection.AsObject(),cQueryGradient.AsObject(),cWz.AsObject(),cWu.AsObject(),
                                  cTokenSum.AsObject(),cTokenPE.AsObject(),cTokensTranspose.AsObject(),cKV.AsObject(),cKVGradK.AsObject(),
@@ -47547,7 +47412,9 @@ bool CNeuronScenarioCrossAttention::CaptureEvaluationState(SLayerReadState&state
 
    for(int i=0;i<ArraySize(children);i++)
       if(!children[i].CaptureEvaluationState(state))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -47557,7 +47424,9 @@ bool CNeuronScenarioCrossAttention::CaptureEvaluationState(SLayerReadState&state
 bool CNeuronScenarioCrossAttention::RestoreEvaluationState(SLayerReadState&state)
   {
    if(!bCritic||!CNeuronMSRes::RestoreEvaluationState(state))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CNeuronBaseOCL *children[]={cQueryProjection.AsObject(),cQueryGradient.AsObject(),cWz.AsObject(),cWu.AsObject(),
                                  cTokenSum.AsObject(),cTokenPE.AsObject(),cTokensTranspose.AsObject(),cKV.AsObject(),cKVGradK.AsObject(),
@@ -47567,7 +47436,9 @@ bool CNeuronScenarioCrossAttention::RestoreEvaluationState(SLayerReadState&state
 
    for(int i=0;i<ArraySize(children);i++)
       if(!children[i].RestoreEvaluationState(state))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -47580,8 +47451,9 @@ bool CNeuronScenarioCrossAttention::ForwardRowsReadOnly(CBufferFloat*source,cons
   {
    if((ulong)iScenarios*iVariables*iHorizon*iDimension>(ulong)UINT_MAX/sizeof(float)||
       (ulong)rows*iQueries*iScenarios*iDimension>(ulong)UINT_MAX/sizeof(float))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint steps=iVariables*iHorizon;
    const uint tokens=iScenarios*steps;
@@ -47594,8 +47466,9 @@ bool CNeuronScenarioCrossAttention::ForwardRowsReadOnly(CBufferFloat*source,cons
       !NNQValid(OpenCL,log_u,tokens)||!NNQValid(OpenCL,pi,iScenarios)||
       z.Total()!=(int)(tokens*width)||log_u.Total()!=(int)tokens||pi.Total()!=(int)iScenarios||
       !NNQValid(OpenCL,output,(ulong)rows*iQueries*width)||!NNQValid(OpenCL,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *query=work.Take(rows*(uint)cQueryProjection.Neurons());
    CBufferFloat *wz=work.Take(tokens*width);
@@ -47609,7 +47482,9 @@ bool CNeuronScenarioCrossAttention::ForwardRowsReadOnly(CBufferFloat*source,cons
    CBufferFloat *combined=work.Take(rows*iQueries*width);
 
    if(!query||!wz||!wu||!sum||!keys||!attention||!lse||!projection||!residual||!combined)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *validate[]={pi,pi,flags};
    uint         counts[]={iScenarios};
@@ -47622,8 +47497,9 @@ bool CNeuronScenarioCrossAttention::ForwardRowsReadOnly(CBufferFloat*source,cons
       !cWu.ForwardRowsReadOnly(log_u,1,state,work,wu,flags)||
       !NNQMap(OpenCL,wz,wu,sum,flags,1,tokens*width,0,0,0,0,1)||
       !cTokenPE.ForwardRowsReadOnly(sum,1,state,work,keys,flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={query,keys,pi,attention,lse,flags};
    uint         values[]={iQueries,iScenarios,steps,width};
@@ -47634,8 +47510,9 @@ bool CNeuronScenarioCrossAttention::ForwardRowsReadOnly(CBufferFloat*source,cons
       !cOutputProjection.ForwardRowsReadOnly(attention,rows,state,work,projection,flags)||
       !cQueryResidual.ForwardRowsReadOnly(query,rows,state,work,residual,flags)||
       !NNQMap(OpenCL,projection,residual,combined,flags,rows,iQueries*width,iQueries*width,iQueries*width,0,0,1))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronMSRes::ForwardRowsReadOnly(combined,rows,state,work,output,flags));
   }
@@ -47709,15 +47586,21 @@ CLayerDescription*CNeuronScenarioCrossAttentionPriceOCL::GetLayerInfo(void)
 bool CNeuronScenarioCrossAttentionPriceOCL::SaveNative(const int file_handle)
   {
    if(file_handle==INVALID_HANDLE||!bCritic)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong start=FileTell(file_handle);
 
    if(!CNeuronScenarioCrossAttention::Save(file_handle))
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong end=FileTell(file_handle);
 
    if(!FileSeek(file_handle,(long)start,SEEK_SET))
-      return(false);
+     {
+      ReturnFalse
+     }
    const bool written=(FileWriteInteger(file_handle,defNeuronScenarioCrossAttention)==INT_VALUE);
    const bool restored=FileSeek(file_handle,(long)end,SEEK_SET);
 
@@ -47729,13 +47612,16 @@ bool CNeuronScenarioCrossAttentionPriceOCL::SaveNative(const int file_handle)
 bool CNeuronScenarioCrossAttentionPriceOCL::Save(const int file_handle)
   {
    if(file_handle==INVALID_HANDLE||!bCritic)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileWriteInteger(file_handle,Type())!=INT_VALUE)
-      return(false);
+     {
+      ReturnFalse
+     }
 
-   if(FileWriteInteger(file_handle,defScenarioCrossAttentionPriceABI)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,defScenarioCrossAttentionPriceABI)
 
    return(SaveNative(file_handle));
   }
@@ -47745,18 +47631,23 @@ bool CNeuronScenarioCrossAttentionPriceOCL::Save(const int file_handle)
 bool CNeuronScenarioCrossAttentionPriceOCL::LoadNative(const int file_handle,COpenCLMy*open_cl)
   {
    if(file_handle==INVALID_HANDLE||CheckPointer(open_cl)==POINTER_INVALID||iVariables!=0)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong position=FileTell(file_handle);
    const ulong size=FileSize(file_handle);
 
    if(position>size||size-position<sizeof(uint)||
       FileReadInteger(file_handle)!=defNeuronScenarioCrossAttention)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    AttachOpenCL(open_cl);
 
    if(!CNeuronScenarioCrossAttention::Load(file_handle)||!bCritic)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(ValidateScenarioOwnedTreeChecked());
   }
@@ -47774,8 +47665,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::Load(const int file_handle)
 
    if(position>size||size-position<sizeof(uint)||
       FileReadInteger(file_handle)!=defScenarioCrossAttentionPriceABI)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(LoadNative(file_handle,OpenCL));
   }
@@ -47785,12 +47677,16 @@ bool CNeuronScenarioCrossAttentionPriceOCL::Load(const int file_handle)
 bool CNeuronScenarioCrossAttentionPriceOCL::Load(const int file_handle,COpenCLMy*open_cl)
   {
    if(file_handle==INVALID_HANDLE||CheckPointer(open_cl)==POINTER_INVALID)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong position=FileTell(file_handle);
    const ulong size=FileSize(file_handle);
 
    if(position>size||size-position<sizeof(uint)||FileReadInteger(file_handle)!=Type())
-      return(false);
+     {
+      ReturnFalse
+     }
    AttachOpenCL(open_cl);
 
    return(Load(file_handle));
@@ -48185,8 +48081,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::ForwardRowsReadOnly(CBufferFloat*sou
   {
    if((ulong)iScenarios*iVariables*iHorizon*iDimension>(ulong)UINT_MAX/sizeof(float)||
       (ulong)rows*iQueries*iScenarios*iDimension>(ulong)UINT_MAX/sizeof(float))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint steps=iVariables*iHorizon;
    const uint tokens=iScenarios*steps;
@@ -48199,8 +48096,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::ForwardRowsReadOnly(CBufferFloat*sou
       !NNQValid(OpenCL,log_u,tokens)||!NNQValid(OpenCL,pi,iScenarios)||
       z.Total()!=(int)(tokens*width)||log_u.Total()!=(int)tokens||pi.Total()!=(int)iScenarios||
       !NNQValid(OpenCL,output,(ulong)rows*iQueries*width)||!NNQValid(OpenCL,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *query=work.Take(rows*(uint)cQueryProjection.Neurons());
    CBufferFloat *wz=work.Take(tokens*width);
@@ -48214,7 +48112,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::ForwardRowsReadOnly(CBufferFloat*sou
    CBufferFloat *combined=work.Take(rows*iQueries*width);
 
    if(!query||!wz||!wu||!sum||!keys||!attention||!lse||!projection||!residual||!combined)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *validate[]={pi,pi,flags};
    uint         counts[]={iScenarios};
@@ -48227,8 +48127,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::ForwardRowsReadOnly(CBufferFloat*sou
       !cWu.ForwardRowsReadOnly(log_u,1,state,work,wu,flags)||
       !NNQMap(OpenCL,wz,wu,sum,flags,1,tokens*width,0,0,0,0,1)||
       !cTokenPE.ForwardRowsReadOnly(sum,1,state,work,keys,flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={query,keys,pi,attention,lse,flags};
    uint         values[]={iQueries,iScenarios,steps,width};
@@ -48239,8 +48140,9 @@ bool CNeuronScenarioCrossAttentionPriceOCL::ForwardRowsReadOnly(CBufferFloat*sou
       !cOutputProjection.ForwardRowsReadOnly(attention,rows,state,work,projection,flags)||
       !cQueryResidual.ForwardRowsReadOnly(query,rows,state,work,residual,flags)||
       !NNQMap(OpenCL,projection,residual,combined,flags,rows,iQueries*width,iQueries*width,iQueries*width,0,0,1))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronMSRes::ForwardRowsReadOnly(combined,rows,state,work,output,flags));
   }

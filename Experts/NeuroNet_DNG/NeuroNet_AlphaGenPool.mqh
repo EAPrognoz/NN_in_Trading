@@ -420,10 +420,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 #endif
    ulong eval_started=GetMicrosecondCount();
 
-   if(!OpenCL.Execute(def_k_AGPoolEvaluateBatch,1,eval_offset,eval_global,eval_local))
-     {
-      ReturnFalse
-     }
+   kernelExecuteLoc(def_k_AGPoolEvaluateBatch,eval_offset,eval_global,eval_local)
 
    if(first_row==0)
       PrintFormat("AlphaGen parallel formula evaluation: groups=%d lanes=%d enqueue_us=%I64u",count,lanes,GetMicrosecondCount()-eval_started);
@@ -469,6 +466,7 @@ bool CAlphaGenPool::CommitSearchBatch(CBufferFloat*market,CBufferFloat*candidate
 #endif
       ResetLastError();
       ulong started=GetMicrosecondCount();
+      //--- Keep the enqueue status and timing for the candidate diagnostic.
       bool  queued=OpenCL.Execute(def_k_AGPoolCommitBatch,1,offset,global,local);
       int   enqueue_error=GetLastError();
       ulong enqueue_us=GetMicrosecondCount()-started;
@@ -596,6 +594,7 @@ bool CAlphaGenPool::SignalStep(CBufferFloat*market,const int mode,const bool fir
    uint evaluation_offset[]={0};
    uint evaluation_global[]={evaluation_lanes*(uint)m_iCapacity};
    uint evaluation_local[]={evaluation_lanes};
+//--- Preserve the device error and memory limits before logging.
    if(!OpenCL.Execute(def_k_AGPoolEvaluateHistory,1,evaluation_offset,evaluation_global,evaluation_local))
      {
       int error=GetLastError();
@@ -812,7 +811,8 @@ bool CAlphaGenPool::Load(const int file_handle)
            }
          bool zero_id=true;
 
-         for(int k=1;k<5;k++)if(banks.At(record+k)!=0)zero_id=false;
+         for(int k=1;k<5;k++)
+            if(banks.At(record+k)!=0)zero_id=false;
          if(zero_id)
            {
             ReturnFalse
@@ -846,9 +846,11 @@ bool CAlphaGenPool::Load(const int file_handle)
             bool same_id=true;
             bool same_formula=banks.At(other)==(float)length;
 
-            for(int k=1;k<5;k++)if(banks.At(record+k)!=banks.At(other+k))same_id=false;
+            for(int k=1;k<5;k++)
+               if(banks.At(record+k)!=banks.At(other+k))same_id=false;
             for(int k=0;k<length&&same_formula;k++)
-               if(banks.At(record+5+k)!=banks.At(other+5+k))same_formula=false;
+               if(banks.At(record+5+k)!=banks.At(other+5+k))
+                  same_formula=false;
             if(same_id||same_formula)
               {
                ReturnFalse

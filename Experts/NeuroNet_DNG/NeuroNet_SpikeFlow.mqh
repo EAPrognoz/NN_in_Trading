@@ -678,8 +678,7 @@ bool CNeuronSpikingBrain::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units,window,optimization,iBatch)||
       !caSpatialAttention.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    line_att=new CNeuronGateLineAttention();
@@ -688,8 +687,7 @@ bool CNeuronSpikingBrain::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !line_att.Init(0,index,OpenCL,window,units,emb_dimension,experts,optimization,iBatch)||
       !caSpatialAttention.Add(line_att))
      {
-      DeleteObj(line_att)
-      ReturnFalse
+      DeleteObjAndFalse(line_att)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -698,8 +696,7 @@ bool CNeuronSpikingBrain::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,window,units,optimization,iBatch)||
       !caSpatialAttention.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
 
@@ -722,8 +719,7 @@ bool CNeuronSpikingBrain::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !moe.Init(0,index,OpenCL,units,window,2*window,experts,dropout,sparse_dimension,optimization,iBatch)||
       !caFFN.Add(moe))
      {
-      DeleteObj(moe)
-      ReturnFalse
+      DeleteObjAndFalse(moe)
      }
    moe.SetActivationFunction(SoftPlus);
    index++;
@@ -733,8 +729,7 @@ bool CNeuronSpikingBrain::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*window,2*window,window,units,1,optimization,iBatch)||
       !caFFN.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
    if(!Clear())
@@ -1518,8 +1513,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !conv.Init(0,index,OpenCL,chanels_in,chanels_in,group_size*groups,units_in,1,optimization,iBatch)||
       !cBottleneck.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -1529,8 +1523,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cBottleneck.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    index++;
@@ -1540,8 +1533,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !spike.Init(0,index,OpenCL,norm.Neurons(),optimization,iBatch)||
       !cBottleneck.Add(spike))
      {
-      DeleteObj(spike)
-      ReturnFalse
+      DeleteObjAndFalse(spike)
      }
 
 //--- feature Extraction
@@ -1560,8 +1552,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !mwconv.Init(0,index,OpenCL,windows,group_size,1,units_in,optimization,iBatch)||
       !cBottleneck.Add(mwconv))
      {
-      DeleteObj(mwconv)
-      ReturnFalse
+      DeleteObjAndFalse(mwconv)
      }
    mwconv.SetActivationFunction(SoftPlus);
    index++;
@@ -1571,8 +1562,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !norm.Init(0,index,OpenCL,mwconv.Neurons(),iBatch,optimization)||
       !cBottleneck.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    index++;
@@ -1582,8 +1572,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !spike.Init(0,index,OpenCL,norm.Neurons(),optimization,iBatch)||
       !cBottleneck.Add(spike))
      {
-      DeleteObj(spike)
-      ReturnFalse
+      DeleteObjAndFalse(spike)
      }
 
 //--- projection out
@@ -1594,8 +1583,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !conv.Init(0,index,OpenCL,group_size*groups,group_size*groups,chanels_out,units_in,1,optimization,iBatch)||
       !cBottleneck.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -1605,8 +1593,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cBottleneck.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
 
@@ -1619,8 +1606,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !spike.Init(0,index,OpenCL,norm.Neurons(),optimization,iBatch)||
       !cBottleneck.Add(spike))
      {
-      DeleteObj(spike)
-      ReturnFalse
+      DeleteObjAndFalse(spike)
      }
 
 //--- projection units
@@ -1631,8 +1617,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !transp.Init(0,index,OpenCL,units_in,chanels_out,optimization,iBatch)||
       !cBottleneck.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -1641,8 +1626,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !conv.Init(0,index,OpenCL,units_in,units_in,units_out,chanels_out,1,optimization,iBatch)||
       !cBottleneck.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -1652,8 +1636,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cBottleneck.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    index++;
@@ -1663,8 +1646,7 @@ bool CNeuronSpikeResNeXtBottleneck::Init(uint numOutputs,uint myIndex,COpenCLMy*
       !transp.Init(0,index,OpenCL,chanels_out,units_out,optimization,iBatch)||
       !cBottleneck.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
 
 //---
@@ -1877,8 +1859,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
          !conv.Init(0,index,OpenCL,chanels_in,chanels_in,chanels_out,units_in,1,optimization,iBatch)||
          !cBottleneck.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
       index++;
@@ -1895,8 +1876,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
             !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
             !cBottleneck.Add(norm))
            {
-            DeleteObj(norm)
-            ReturnFalse
+            DeleteObjAndFalse(norm)
            }
          norm.SetActivationFunction(None);
          index++;
@@ -1906,8 +1886,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
             !spike.Init(0,index,OpenCL,norm.Neurons(),optimization,iBatch)||
             !cBottleneck.Add(spike))
            {
-            DeleteObj(spike)
-            ReturnFalse
+            DeleteObjAndFalse(spike)
            }
          index++;
         }
@@ -1917,8 +1896,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
          !transp.Init(0,index,OpenCL,units_in,chanels_out,optimization,iBatch)||
          !cBottleneck.Add(transp))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
       index++;
       conv=new CNeuronConvOCL();
@@ -1927,8 +1905,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
          !conv.Init(0,index,OpenCL,units_in,units_in,units_out,chanels_out,1,optimization,iBatch)||
          !cBottleneck.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
       index++;
@@ -1938,8 +1915,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
          !transp.Init(0,index,OpenCL,chanels_out,units_out,optimization,iBatch)||
          !cBottleneck.Add(transp))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
       index++;
      }
@@ -1950,8 +1926,7 @@ bool CNeuronSpikeResNeXtResidual::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !norm.Init(0,index,OpenCL,Neurons(),iBatch,optimization)||
       !cBottleneck.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
 
@@ -2025,8 +2000,7 @@ bool CNeuronSpikeResNeXtBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       !neuron.Init(0,index,OpenCL,Neurons(),optimization,iBatch)||
       !cG.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
 
@@ -2046,8 +2020,7 @@ bool CNeuronSpikeResNeXtBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       !norm.Init(0,index,OpenCL,Neurons(),iBatch,optimization)||
       !cG.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
 
 //---
@@ -4479,8 +4452,7 @@ bool CNeuronSTEFlowNetEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
                         dimension_k,optimization,iBatch)||
          !cRecurrentLine.Add(conv_res))
         {
-         DeleteObj(conv_res)
-         ReturnFalse
+         DeleteObjAndFalse(conv_res)
         }
       index++;
       neuron=new CNeuronBaseOCL();
@@ -4489,8 +4461,7 @@ bool CNeuronSTEFlowNetEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !neuron.Init(0,index,OpenCL,units[i+1]*(chanels[i+1]*stack_size),optimization,iBatch)||
          !cRecurrentLine.Add(neuron))
         {
-         DeleteObj(neuron)
-         ReturnFalse
+         DeleteObjAndFalse(neuron)
         }
 
       if(i==layers)
@@ -4506,8 +4477,7 @@ bool CNeuronSTEFlowNetEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
             !gru.Init(0,index,OpenCL,units[i+1],chanels[i+1]+stack_size,chanels[i+1],optimization,iBatch)||
             !cRecurrentLine.Add(gru))
            {
-            DeleteObj(gru)
-            ReturnFalse
+            DeleteObjAndFalse(gru)
            }
         }
 
@@ -4519,8 +4489,7 @@ bool CNeuronSTEFlowNetEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !correl.Init(0,index,OpenCL,stack_size,chanels[i+1],units[i+1],optimization,iBatch)||
          !cCorrelation.Add(correl))
         {
-         DeleteObj(correl)
-         ReturnFalse
+         DeleteObjAndFalse(correl)
         }
 
       //---
@@ -4535,8 +4504,7 @@ bool CNeuronSTEFlowNetEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
                         dimension_k,optimization,iBatch)||
          !cFlow.Add(conv_res))
         {
-         DeleteObj(conv_res)
-         ReturnFalse
+         DeleteObjAndFalse(conv_res)
         }
      }
 
@@ -4986,8 +4954,7 @@ bool CNeuronSTEFlowNetResidualBlock::Init(uint numOutputs,uint myIndex,COpenCLMy
       !conv.Init(0,index,OpenCL,chanels,chanels,units,units,group_size,groups,optimization,iBatch)||
       !cBlock.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
    for(int i=0;i<2;i++)
@@ -4999,8 +4966,7 @@ bool CNeuronSTEFlowNetResidualBlock::Init(uint numOutputs,uint myIndex,COpenCLMy
          !residual.Init(0,index,OpenCL,chanels,chanels,units,units,group_size,groups,optimization,iBatch)||
          !cBlock.Add(residual))
         {
-         DeleteObj(residual)
-         ReturnFalse
+         DeleteObjAndFalse(residual)
         }
      }
 
@@ -5272,8 +5238,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
                      dimension_k,optimization,iBatch)||
       !cMainLine.Add(conv_res))
      {
-      DeleteObj(conv_res)
-      ReturnFalse
+      DeleteObjAndFalse(conv_res)
      }
    index++;
    conv=new CNeuronConvOCL();
@@ -5282,8 +5247,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       !conv.Init(0,index,OpenCL,chanels[1],chanels[1],chanels[1],units[1],1,optimization,iBatch)||
       !cMainLine.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -5293,8 +5257,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cMainLine.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    uint ch_in=chanels[0];
@@ -5310,8 +5273,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !sa.Init(0,index,OpenCL,norm.Neurons(),optimization,iBatch)||
          !cMainLine.Add(sa))
         {
-         DeleteObj(sa)
-         ReturnFalse
+         DeleteObjAndFalse(sa)
         }
 
    //--- flow
@@ -5324,8 +5286,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
                         dimension_k,optimization,iBatch)||
          !cFlow.Add(conv_res))
         {
-         DeleteObj(conv_res)
-         ReturnFalse
+         DeleteObjAndFalse(conv_res)
         }
       index++;
       ch_in=2*chanels[i];
@@ -5352,8 +5313,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !concat.Init(0,index,OpenCL,ch_in*units[i],optimization,iBatch)||
          !cFlow.Add(concat))
         {
-         DeleteObj(concat)
-         ReturnFalse
+         DeleteObjAndFalse(concat)
         }
       concat.SetActivationFunction(None);
 
@@ -5366,8 +5326,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
                         dimension_k,optimization,iBatch)||
          !cMainLine.Add(conv_res))
         {
-         DeleteObj(conv_res)
-         ReturnFalse
+         DeleteObjAndFalse(conv_res)
         }
       index++;
       conv=new CNeuronConvOCL();
@@ -5376,8 +5335,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !conv.Init(0,index,OpenCL,chanels[i+1],chanels[i+1],chanels[i+1],units[i+1],1,optimization,iBatch)||
          !cMainLine.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
       index++;
@@ -5387,8 +5345,7 @@ bool CNeuronSTEFlowNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
          !cMainLine.Add(norm))
         {
-         DeleteObj(norm)
-         ReturnFalse
+         DeleteObjAndFalse(norm)
         }
       norm.SetActivationFunction(None);
      }
@@ -6957,8 +6914,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,chanels[i],chanels[i+1],units[i],units[i+1],group_size,groups,optimization,iBatch)||
          !cEncoder.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       index++;
       resblock=new CNeuronSpikeResNeXtBlock();
@@ -6967,8 +6923,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,chanels[i],chanels[i+1],units[i],units[i+1],group_size,groups,optimization,iBatch)||
          !cContext.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       index++;
      }
@@ -6980,8 +6935,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !gru.Init(0,index,OpenCL,units[layers],chanels[layers],chanels[layers],optimization,iBatch)||
       !cContext.Add(gru))
      {
-      DeleteObj(gru)
-      ReturnFalse
+      DeleteObjAndFalse(gru)
      }
    index++;
 
@@ -6992,8 +6946,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !correlation.Init(0,index,OpenCL,stack_size,chanels[layers],units[layers],levels,optimization,iBatch)||
       !cCorrelation.Add(correlation))
      {
-      DeleteObj(correlation)
-      ReturnFalse
+      DeleteObjAndFalse(correlation)
      }
    index++;
    resblock=new CNeuronSpikeResNeXtBlock();
@@ -7002,8 +6955,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !resblock.Init(0,index,OpenCL,correlation.Neurons()/units[layers],chanels[layers],units[layers],units[layers],group_size,groups,optimization,iBatch)||
       !cCorrelation.Add(resblock))
      {
-      DeleteObj(resblock)
-      ReturnFalse
+      DeleteObjAndFalse(resblock)
      }
    index++;
 
@@ -7038,8 +6990,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,Neurons(),optimization,iBatch)||
       !cG.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
 
@@ -7057,8 +7008,7 @@ bool CNeuronRAFT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,Neurons(),iBatch,optimization)||
       !cG.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
 
 //---
@@ -7764,8 +7714,7 @@ bool CNeuronTMAMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mw_conv.Init(0,index,OpenCL,windows,2*window_out,units,1,optimization,iBatch)||
       !cEncoder.Add(mw_conv))
      {
-      DeleteObj(mw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(mw_conv)
      }
    mw_conv.SetActivationFunction(SoftPlus);
    index++;
@@ -7775,8 +7724,7 @@ bool CNeuronTMAMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !normal.Init(0,index,OpenCL,mw_conv.Neurons(),iBatch,optimization)||
       !cEncoder.Add(normal))
      {
-      DeleteObj(normal)
-      ReturnFalse
+      DeleteObjAndFalse(normal)
      }
    index++;
 
@@ -7788,8 +7736,7 @@ bool CNeuronTMAMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mw_conv.Init(0,index,OpenCL,temp,window_out,units,1,optimization,iBatch)||
       !cEncoder.Add(mw_conv))
      {
-      DeleteObj(mw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(mw_conv)
      }
    mw_conv.SetActivationFunction(SoftPlus);
    index++;
@@ -7799,8 +7746,7 @@ bool CNeuronTMAMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !normal.Init(0,index,OpenCL,mw_conv.Neurons(),iBatch,optimization)||
       !cEncoder.Add(normal))
      {
-      DeleteObj(normal)
-      ReturnFalse
+      DeleteObjAndFalse(normal)
      }
 
 //---
@@ -8025,8 +7971,7 @@ bool CNeuronTMAMPA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,2*Neurons(),optimization,iBatch)||
       !cProjection.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -8038,8 +7983,7 @@ bool CNeuronTMAMPA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*window,2*window,window,units*segments,1,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -8049,8 +7993,7 @@ bool CNeuronTMAMPA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cProjection.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    index++;
@@ -8062,8 +8005,7 @@ bool CNeuronTMAMPA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window,window,2*window,units*segments,1,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -8073,8 +8015,7 @@ bool CNeuronTMAMPA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*window,2*window,window,units*segments,1,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
 
@@ -8358,8 +8299,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,chanels[i],chanels[i+1],units[i],units[i+1],group_size,groups,optimization,iBatch)||
          !cEncoder.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       index++;
       resblock=new CNeuronSpikeResNeXtBlock();
@@ -8368,8 +8308,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,chanels[i],chanels[i+1],units[i],units[i+1],group_size,groups,optimization,iBatch)||
          !cContext.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       index++;
      }
@@ -8381,8 +8320,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !gru.Init(0,index,OpenCL,units[layers],chanels[layers],chanels[layers],optimization,iBatch)||
       !cContext.Add(gru))
      {
-      DeleteObj(gru)
-      ReturnFalse
+      DeleteObjAndFalse(gru)
      }
    index++;
 
@@ -8401,8 +8339,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !correlation.Init(0,index,OpenCL,segments,segment_size,chanels[layers],units[layers],levels,optimization,iBatch)||
       !cCorrelation.Add(correlation))
      {
-      DeleteObj(correlation)
-      ReturnFalse
+      DeleteObjAndFalse(correlation)
      }
    index++;
    neuron=new CNeuronBaseOCL();
@@ -8411,8 +8348,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,correlation.Neurons()+cStatesStack.Neurons(),optimization,iBatch)||
       !cCorrelation.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    index++;
      {
@@ -8423,8 +8359,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !mfe.Init(0,index,OpenCL,segments*units[layers],temp,chanels[layers],optimization,iBatch)||
          !cCorrelation.Add(mfe))
         {
-         DeleteObj(mfe)
-         ReturnFalse
+         DeleteObjAndFalse(mfe)
         }
      }
    index++;
@@ -8434,8 +8369,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transpose.Init(0,index,OpenCL,units[layers],segments,chanels[layers],optimization,iBatch)||
       !cCorrelation.Add(transpose))
      {
-      DeleteObj(transpose)
-      ReturnFalse
+      DeleteObjAndFalse(transpose)
      }
    index++;
 
@@ -8447,8 +8381,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !mpa.Init(0,index,OpenCL,chanels[layers],window_key,segments,units[layers],heads,optimization,iBatch)||
          !cCorrelation.Add(mpa))
         {
-         DeleteObj(mpa)
-         ReturnFalse
+         DeleteObjAndFalse(mpa)
         }
       index++;
      }
@@ -8458,8 +8391,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transpose.Init(0,index,OpenCL,segments,units[layers],chanels[layers],optimization,iBatch)||
       !cCorrelation.Add(transpose))
      {
-      DeleteObj(transpose)
-      ReturnFalse
+      DeleteObjAndFalse(transpose)
      }
    index++;
 
@@ -8494,8 +8426,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,Neurons(),optimization,iBatch)||
       !cG.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
 
@@ -8513,8 +8444,7 @@ bool CNeuronTMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,Neurons(),iBatch,optimization)||
       !cG.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
 
 //---
@@ -9546,8 +9476,7 @@ bool CNeuronFERENet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !st_gru.Init(0,index,OpenCL,units,windows,chanels[1],optimization,iBatch)||
       !cFlow.Add(st_gru))
      {
-      DeleteObj(st_gru)
-      ReturnFalse
+      DeleteObjAndFalse(st_gru)
      }
 
 //---
@@ -9561,8 +9490,7 @@ bool CNeuronFERENet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !gru.Init(0,index,OpenCL,units,chanels[i],chanels[i+1],optimization,iBatch)||
          !cFlow.Add(gru))
         {
-         DeleteObj(gru)
-         ReturnFalse
+         DeleteObjAndFalse(gru)
         }
      }
 
@@ -10209,8 +10137,7 @@ bool CNeuronEVMGRFlowNet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !fgd.Init(0,index,OpenCL,units,main_dimension,flow_dimension,chanels[layers-i-1],optimization,iBatch)||
          !cDecoder.Add(fgd))
         {
-         DeleteObj(fgd)
-         ReturnFalse
+         DeleteObjAndFalse(fgd)
         }
 
       if(i==(layers-1))
@@ -10227,8 +10154,7 @@ bool CNeuronEVMGRFlowNet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !concat.Init(0,index,OpenCL,fgd.Neurons()+d.Neurons(),optimization,iBatch)||
             !cDecoder.Add(concat))
            {
-            DeleteObj(concat)
-            ReturnFalse
+            DeleteObjAndFalse(concat)
            }
         }
       else
@@ -10239,8 +10165,7 @@ bool CNeuronEVMGRFlowNet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !concat.Init(0,index,OpenCL,fgd.Neurons()+d.Neurons()+encoder.Neurons(),optimization,iBatch)||
             !cDecoder.Add(concat))
            {
-            DeleteObj(concat)
-            ReturnFalse
+            DeleteObjAndFalse(concat)
            }
         }
       index++;
@@ -10253,8 +10178,7 @@ bool CNeuronEVMGRFlowNet::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,fgd.Neurons(),iBatch,optimization)||
       !cDecoder.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
 
 //---
@@ -10934,8 +10858,7 @@ bool CNeuronMSRes::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !block.Init(0,0,OpenCL,window,window,2*window,units,variables,optimization,iBatch)||
       !cFlow.Add(block))
      {
-      DeleteObj(block)
-      ReturnFalse
+      DeleteObjAndFalse(block)
      }
    block=new CNeuronSpikeConvBlock();
 
@@ -10943,8 +10866,7 @@ bool CNeuronMSRes::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !block.Init(0,1,OpenCL,2*window,2*window,window,units,variables,optimization,iBatch)||
       !cFlow.Add(block))
      {
-      DeleteObj(block)
-      ReturnFalse
+      DeleteObjAndFalse(block)
      }
 
 //---
@@ -11283,8 +11205,7 @@ bool CNeuronSpikeQKAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
       !neuron.Init(0,index,OpenCL,cK.Neurons(),optimization,iBatch)||
       !cProject.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    index++;
    CNeuronSpikeConvBlock *conv=new CNeuronSpikeConvBlock();
@@ -11293,8 +11214,7 @@ bool CNeuronSpikeQKAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
       !conv.Init(0,index,OpenCL,dimension_k*heads,dimension_k*heads,window,units,1,optimization,iBatch)||
       !cProject.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //---
@@ -11908,8 +11828,7 @@ bool CNeuronSDformerUBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !sdsa.Init(0,index,OpenCL,units,windows[0],heads[0],dimension_k,optimization,iBatch)||
          !cEncoder.Add(sdsa))
         {
-         DeleteObj(sdsa)
-         ReturnFalse
+         DeleteObjAndFalse(sdsa)
         }
       index++;
      }
@@ -11921,8 +11840,7 @@ bool CNeuronSDformerUBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !spm.Init(0,index,OpenCL,2*windows[0],2*windows[0],2*windows[1],(units+1)/2,1,optimization,iBatch)||
       !cEncoder.Add(spm))
      {
-      DeleteObj(spm)
-      ReturnFalse
+      DeleteObjAndFalse(spm)
      }
    index++;
 
@@ -11934,8 +11852,7 @@ bool CNeuronSDformerUBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       if(!neck||
          !neck.Init(0,index,OpenCL,units,windows[1],1,optimization,iBatch))
         {
-         DeleteObj(neck)
-         ReturnFalse
+         DeleteObjAndFalse(neck)
         }
       cNeck=neck;
      }
@@ -11965,8 +11882,7 @@ bool CNeuronSDformerUBlock::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !neck.Init(0,index,OpenCL,units,new_windows,new_heads,
                     new_layers,dimension_k,optimization,iBatch))
         {
-         DeleteObj(neck)
-         ReturnFalse
+         DeleteObjAndFalse(neck)
         }
       cNeck=neck;
      }
@@ -12175,8 +12091,7 @@ bool CNeuronSDformerUBlock::Load(const int file_handle)
          if(!msres||
             !msres.Init(0,cEncoder.Total(),OpenCL,3,2,1,optimization,iBatch))
            {
-            DeleteObj(msres)
-            ReturnFalse
+            DeleteObjAndFalse(msres)
            }
          cNeck=msres;
          break;
@@ -12187,8 +12102,7 @@ bool CNeuronSDformerUBlock::Load(const int file_handle)
             !ublock.Init(0,cEncoder.Total(),OpenCL,3,new_windows,new_heads,
                          new_layers,3,optimization,iBatch))
            {
-            DeleteObj(ublock)
-            ReturnFalse
+            DeleteObjAndFalse(ublock)
            }
          cNeck=ublock;
          break;
@@ -12425,8 +12339,7 @@ bool CNeuronSDformerFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !conv.Init(0,index,OpenCL,windows[i],windows[i],windows[i+1],units,1,optimization,iBatch)||
          !cFlow.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       index++;
      }
@@ -12442,8 +12355,7 @@ bool CNeuronSDformerFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !msres.Init(0,index,OpenCL,units,windows[layers[0]],1,optimization,iBatch)||
          !cFlow.Add(msres))
         {
-         DeleteObj(msres)
-         ReturnFalse
+         DeleteObjAndFalse(msres)
         }
       index++;
      }
@@ -12824,8 +12736,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_in,window_in,optimization,iBatch)||
       !cProjectionX_Time.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -12834,8 +12745,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units_in,units_in,iUnitsOut,window_in,1,optimization,iBatch)||
       !cProjectionX_Time.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -12844,8 +12754,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,window_in,iUnitsOut,optimization,iBatch)||
       !cProjectionX_Time.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -12854,8 +12763,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_in,window_in,iWindowOut,iUnitsOut,1,optimization,iBatch)||
       !cProjectionX_Time.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //--- projection Variables
@@ -12868,8 +12776,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_in,window_in,iUnitsOut,units_in,1,optimization,iBatch)||
       !cProjectionX_Variable.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -12878,8 +12785,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_in,iUnitsOut,optimization,iBatch)||
       !cProjectionX_Variable.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -12888,8 +12794,7 @@ bool CNeuronSpike2DSSMOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units_in,units_in,iWindowOut,iUnitsOut,1,optimization,iBatch)||
       !cProjectionX_Variable.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //--- hiddenState
@@ -13915,8 +13820,7 @@ bool CNeuronSpikeSTSSM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*patch_dimension,patch_dimension,patch_dimension,stack_size-1,variables,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -13925,8 +13829,7 @@ bool CNeuronSpikeSTSSM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*patch_dimension,patch_dimension,ssm_dimension,stack_size-2,variables,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //---
@@ -13943,8 +13846,7 @@ bool CNeuronSpikeSTSSM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !ssm.Init(0,index,OpenCL,ssm_dimension,ssm_dimension,(stack_size-2)*variables,optimization,iBatch)||
          !cSSM.Add(ssm))
         {
-         DeleteObj(ssm)
-         ReturnFalse
+         DeleteObjAndFalse(ssm)
         }
      }
 
@@ -14306,8 +14208,7 @@ bool CNeuronESTMEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                    ssm_dimension,variables[i],optimization,iBatch)||
          !cFlow.Add(ssm))
         {
-         DeleteObj(ssm)
-         ReturnFalse
+         DeleteObjAndFalse(ssm)
         }
       index++;
 
@@ -14319,8 +14220,7 @@ bool CNeuronESTMEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !transp.Init(0,index,OpenCL,variables[i],dimension[i],optimization,iBatch)||
             !cFlow.Add(transp))
            {
-            DeleteObj(transp)
-            ReturnFalse
+            DeleteObjAndFalse(transp)
            }
          index++;
          conv=new CNeuronSpikeConvBlock();
@@ -14330,8 +14230,7 @@ bool CNeuronESTMEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                        dimension[i],1,optimization,iBatch)||
             !cFlow.Add(conv))
            {
-            DeleteObj(conv)
-            ReturnFalse
+            DeleteObjAndFalse(conv)
            }
          index++;
          transp=new CNeuronTransposeOCL();
@@ -14340,8 +14239,7 @@ bool CNeuronESTMEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !transp.Init(0,index,OpenCL,dimension[i],variables[i+1],optimization,iBatch)||
             !cFlow.Add(transp))
            {
-            DeleteObj(transp)
-            ReturnFalse
+            DeleteObjAndFalse(transp)
            }
          index++;
         }
@@ -14355,8 +14253,7 @@ bool CNeuronESTMEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                     variables[i+1],1,optimization,iBatch)||
          !cFlow.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       index++;
      }
@@ -15164,8 +15061,7 @@ bool CNeuronSATMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !mwconv.Init(0,index,OpenCL,windows,dimension,variables,1,optimization,iBatch)||
          !cWarp.Add(mwconv))
         {
-         DeleteObj(mwconv)
-         ReturnFalse
+         DeleteObjAndFalse(mwconv)
         }
       mwconv.SetActivationFunction(None);
      }
@@ -15176,8 +15072,7 @@ bool CNeuronSATMA::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,mwconv.Neurons(),iBatch,optimization)||
       !cWarp.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
    index++;
@@ -15513,8 +15408,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,dimension*variables,iBatch,optimization)||
       !cPrepare.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    index++;
    stack=new CNeuronCreateFlow();
@@ -15523,8 +15417,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !stack.Init(0,index,OpenCL,stack_size,dimension,embed_size,variables,optimization,iBatch)||
       !cPrepare.Add(stack))
      {
-      DeleteObj(stack)
-      ReturnFalse
+      DeleteObjAndFalse(stack)
      }
 
 //---
@@ -15542,8 +15435,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mwconv.Init(0,index,OpenCL,windows,embed_size,embed_size,stack_size,variables,optimization,iBatch)||
       !cEncoder.Add(mwconv))
      {
-      DeleteObj(mwconv)
-      ReturnFalse
+      DeleteObjAndFalse(mwconv)
      }
    mwconv.SetActivationFunction(None);
    mwconv=new CNeuronMultiWindowsConvWPadOCL();
@@ -15553,8 +15445,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mwconv.Init(0,index,OpenCL,windows,embed_size,embed_size,stack_size,variables,optimization,iBatch)||
       !cContext.Add(mwconv))
      {
-      DeleteObj(mwconv)
-      ReturnFalse
+      DeleteObjAndFalse(mwconv)
      }
    mwconv.SetActivationFunction(None);
    uint mult=windows.Size();
@@ -15567,8 +15458,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,mult*stack_size,embed_size,variables,optimization,iBatch)||
          !cEncoder.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       index++;
       resblock=new CNeuronMSRes();
@@ -15577,8 +15467,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !resblock.Init(0,index,OpenCL,mult*stack_size,embed_size,variables,optimization,iBatch)||
          !cContext.Add(resblock))
         {
-         DeleteObj(resblock)
-         ReturnFalse
+         DeleteObjAndFalse(resblock)
         }
       mult=(mult+1)/2;
       index++;
@@ -15588,8 +15477,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !conv.Init(0,index,OpenCL,2*embed_size,2*embed_size,embed_size,mult*stack_size,variables,optimization,iBatch)||
          !cEncoder.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       index++;
       conv=new CNeuronSpikeConvBlock();
@@ -15598,8 +15486,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !conv.Init(0,index,OpenCL,2*embed_size,2*embed_size,embed_size,mult*stack_size,variables,optimization,iBatch)||
          !cContext.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
      }
 
@@ -15611,8 +15498,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !correlation.Init(0,index,OpenCL,embed_size,stack_size,variables,embed_size,optimization,iBatch)||
       !cEncoder.Add(correlation))
      {
-      DeleteObj(correlation)
-      ReturnFalse
+      DeleteObjAndFalse(correlation)
      }
    index++;
    satma=new CNeuronSATMA();
@@ -15621,8 +15507,7 @@ bool CNeuronBAT::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !satma.Init(0,index,OpenCL,embed_size,stack_size,variables,(embed_size+3)/4,4,optimization,iBatch)||
       !cEncoder.Add(satma))
      {
-      DeleteObj(satma)
-      ReturnFalse
+      DeleteObjAndFalse(satma)
      }
    index++;
 
@@ -16166,8 +16051,7 @@ bool CNeuronSpikeSCM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad.Init(0,index,OpenCL,windows,window,(window_out+3)/4,units_count,variables,optimization,iBatch)||
       !cScale.Add(pad))
      {
-      DeleteObj(pad)
-      ReturnFalse
+      DeleteObjAndFalse(pad)
      }
    pad.SetActivationFunction(None);
    index++;
@@ -16177,8 +16061,7 @@ bool CNeuronSpikeSCM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,pad.GetFilters(),pad.GetFilters(),(window_out+1)/2,units_count,variables,optimization,iBatch)||
       !cScale.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    windows[0]=conv.GetFilters()*3;
@@ -16188,8 +16071,7 @@ bool CNeuronSpikeSCM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad.Init(0,index,OpenCL,windows,conv.GetFilters(),conv.GetFilters(),units_count,variables,optimization,iBatch)||
       !cScale.Add(pad))
      {
-      DeleteObj(pad)
-      ReturnFalse
+      DeleteObjAndFalse(pad)
      }
    pad.SetActivationFunction(None);
    index++;
@@ -16199,8 +16081,7 @@ bool CNeuronSpikeSCM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,pad.GetFilters(),pad.GetFilters(),window_out,units_count,variables,optimization,iBatch)||
       !cScale.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -17031,8 +16912,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,window,window_out,3,1,units_count,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17043,8 +16923,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,window_out,2*window_out,3,2,u,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17055,8 +16934,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,2*window_out,4*window_out,3,2,u,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17066,8 +16944,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,4*window_out,8*window_out,3,1,u,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    u*=2;
    index++;
@@ -17078,8 +16955,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,4*window_out,4*window_out,3,1,u,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    u*=2;
    index++;
@@ -17090,8 +16966,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,window_out,window_out,5,1,units_count,variables,optimization,iBatch)||
       !cFeatExtracts.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
 
 //---
@@ -17103,8 +16978,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,5*window_out*units_count*variables,optimization,iBatch)||
       !cProjects.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -17116,8 +16990,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,5*window_out,5*window_out,2*window_out,units_count,variables,optimization,iBatch)||
       !cProjects.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    neuron=new CNeuronBaseOCL();
@@ -17127,8 +17000,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,5*window_out*units_count*variables,optimization,iBatch)||
       !cProjects.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -17139,8 +17011,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,5*window_out,5*window_out,window_out,units_count,variables,optimization,iBatch)||
       !cProjects.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17150,8 +17021,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,4*window_out,window_out,3,2,units_count,variables,optimization,iBatch)||
       !cProjectsOut.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17161,8 +17031,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,2*window_out,window_out,3,2,units_count,variables,optimization,iBatch)||
       !cProjectsOut.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
 
 //---
@@ -17174,8 +17043,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,7*window_out*units_count*variables,optimization,iBatch)||
       !cAFFs.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -17186,8 +17054,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,7*window_out,7*window_out,window_out,units_count,variables,optimization,iBatch)||
       !cAFFs.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17197,8 +17064,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,window_out,window_out,3,1,units_count,variables,optimization,iBatch)||
       !cAFFs.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -17208,8 +17074,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,14*window_out,14*window_out,2*window_out,(units_count+1)/2,variables,optimization,iBatch)||
       !cAFFs.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    pad_conv=new CNeuronSpikeDepthWiseConv();
@@ -17219,8 +17084,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !pad_conv.Init(0,index,OpenCL,2*window_out,2*window_out,3,1,(units_count+1)/2,variables,optimization,iBatch)||
       !cAFFs.Add(pad_conv))
      {
-      DeleteObj(pad_conv)
-      ReturnFalse
+      DeleteObjAndFalse(pad_conv)
      }
    pad_conv.SetActivationFunction(None);
 
@@ -17234,8 +17098,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !fam.Init(0,index,OpenCL,pad_conv.GetFilters(),pad_conv.GetUnits(),variables,optimization,iBatch)||
       !cFAMs.Add(fam))
      {
-      DeleteObj(fam)
-      ReturnFalse
+      DeleteObjAndFalse(fam)
      }
    index++;
    fam=new CNeuronSpikeFAM();
@@ -17246,8 +17109,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !fam.Init(0,index,OpenCL,pad_conv.GetFilters(),pad_conv.GetUnits(),variables,optimization,iBatch)||
       !cFAMs.Add(fam))
      {
-      DeleteObj(fam)
-      ReturnFalse
+      DeleteObjAndFalse(fam)
      }
 
 //---
@@ -17259,8 +17121,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !scm.Init(0,index,OpenCL,2*window,2*window_out,(units_count+1)/2,variables,optimization,iBatch)||
       !cSCMs.Add(scm))
      {
-      DeleteObj(scm)
-      ReturnFalse
+      DeleteObjAndFalse(scm)
      }
    u=scm.GetUnits();
    index++;
@@ -17271,8 +17132,7 @@ bool CNeuronSpikeMDC::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !scm.Init(0,index,OpenCL,4*window,4*window_out,(u+1)/2,variables,optimization,iBatch)||
       !cSCMs.Add(scm))
      {
-      DeleteObj(scm)
-      ReturnFalse
+      DeleteObjAndFalse(scm)
      }
 
 //---
@@ -18620,8 +18480,7 @@ bool CNeuronBATvADM::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !amd.Init(0,index,OpenCL,embed_size,stack_size,variables,optimization,iBatch)||
       !cPrepare.Add(amd))
      {
-      DeleteObj(amd)
-      ReturnFalse
+      DeleteObjAndFalse(amd)
      }
 
 //---
@@ -18673,8 +18532,7 @@ bool CNeuronCDCSelfCorrector::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
                     iUnits,iVariables,optimization,iBatch)||
          !cEstimator.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
       index++;
@@ -18686,8 +18544,7 @@ bool CNeuronCDCSelfCorrector::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
          !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
          !cEstimator.Add(norm))
         {
-         DeleteObj(norm)
-         ReturnFalse
+         DeleteObjAndFalse(norm)
         }
       norm.SetActivationFunction(None);
       index++;
@@ -18697,8 +18554,7 @@ bool CNeuronCDCSelfCorrector::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
          !concat.Init(0,index,OpenCL,inp_window*iUnits*iVariables,optimization,iBatch)||
          !cEstimator.Add(concat))
         {
-         DeleteObj(concat)
-         ReturnFalse
+         DeleteObjAndFalse(concat)
         }
       index++;
       concat.SetActivationFunction(None);
@@ -18712,8 +18568,7 @@ bool CNeuronCDCSelfCorrector::Init(uint numOutputs,uint myIndex,COpenCLMy*open_c
                  iUnits,iVariables,optimization,iBatch)||
       !cEstimator.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //---
@@ -19373,8 +19228,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,dimension*variables,iBatch,optimization)||
       !cPrepare.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    index++;
    stack=new CNeuronCreateFlow();
@@ -19383,8 +19237,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !stack.Init(0,index,OpenCL,stack_size,dimension,embed_size,variables,optimization,iBatch)||
       !cPrepare.Add(stack))
      {
-      DeleteObj(stack)
-      ReturnFalse
+      DeleteObjAndFalse(stack)
      }
    index++;
    adm=new CNeuronSpikeADM();
@@ -19393,8 +19246,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !adm.Init(0,index,OpenCL,embed_size,stack_size,variables,optimization,iBatch)||
       !cPrepare.Add(adm))
      {
-      DeleteObj(adm)
-      ReturnFalse
+      DeleteObjAndFalse(adm)
      }
    index++;
 
@@ -19453,8 +19305,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                        units_out,variables,optimization,iBatch)||
          !cEncoder[i].Add(padconv))
         {
-         DeleteObj(padconv)
-         ReturnFalse
+         DeleteObjAndFalse(padconv)
         }
       padconv.SetActivationFunction(SoftPlus);
       index++;
@@ -19464,8 +19315,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !norm.Init(0,index,OpenCL,padconv.Neurons(),iBatch,optimization)||
          !cEncoder[i].Add(norm))
         {
-         DeleteObj(norm)
-         ReturnFalse
+         DeleteObjAndFalse(norm)
         }
       norm.SetActivationFunction(None);
       index++;
@@ -19480,8 +19330,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                           units_out,variables,optimization,iBatch)||
             !cEncoder[i].Add(padconv))
            {
-            DeleteObj(padconv)
-            ReturnFalse
+            DeleteObjAndFalse(padconv)
            }
          padconv.SetActivationFunction(SoftPlus);
          index++;
@@ -19491,8 +19340,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !norm.Init(0,index,OpenCL,padconv.Neurons(),iBatch,optimization)||
             !cEncoder[i].Add(norm))
            {
-            DeleteObj(norm)
-            ReturnFalse
+            DeleteObjAndFalse(norm)
            }
          norm.SetActivationFunction(None);
          index++;
@@ -19504,8 +19352,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                     variables,optimization,iBatch)||
          !cEncoder[i].Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       index++;
 
@@ -19537,8 +19384,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                        units_out,variables,optimization,iBatch)||
          !cDecoder[i].Add(padconv))
         {
-         DeleteObj(padconv)
-         ReturnFalse
+         DeleteObjAndFalse(padconv)
         }
       padconv.SetActivationFunction(SoftPlus);
       index++;
@@ -19548,8 +19394,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !norm.Init(0,index,OpenCL,padconv.Neurons(),iBatch,optimization)||
          !cDecoder[i].Add(norm))
         {
-         DeleteObj(norm)
-         ReturnFalse
+         DeleteObjAndFalse(norm)
         }
       norm.SetActivationFunction(None);
       index++;
@@ -19561,8 +19406,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                        units_out,variables,optimization,iBatch)||
          !cDecoder[i].Add(padconv))
         {
-         DeleteObj(padconv)
-         ReturnFalse
+         DeleteObjAndFalse(padconv)
         }
       padconv.SetActivationFunction(SoftPlus);
       index++;
@@ -19572,8 +19416,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !norm.Init(0,index,OpenCL,padconv.Neurons(),iBatch,optimization)||
          !cDecoder[i].Add(norm))
         {
-         DeleteObj(norm)
-         ReturnFalse
+         DeleteObjAndFalse(norm)
         }
       norm.SetActivationFunction(None);
       index++;
@@ -19588,8 +19431,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                           units_in,variables,optimization,iBatch)||
             !cDecoder[i].Add(padconv))
            {
-            DeleteObj(padconv)
-            ReturnFalse
+            DeleteObjAndFalse(padconv)
            }
          padconv.SetActivationFunction(SoftPlus);
          index++;
@@ -19599,8 +19441,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !norm.Init(0,index,OpenCL,padconv.Neurons(),iBatch,optimization)||
             !cDecoder[i].Add(norm))
            {
-            DeleteObj(norm)
-            ReturnFalse
+            DeleteObjAndFalse(norm)
            }
          norm.SetActivationFunction(None);
          index++;
@@ -19612,8 +19453,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                     variables,optimization,iBatch)||
          !cDecoder[i].Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       index++;
 
@@ -19625,8 +19465,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !cdc.Init(0,index,OpenCL,window_in,inside_dimensions,window_in,units_in,variables,optimization,iBatch)||
             !cDecoder[i].Add(cdc))
            {
-            DeleteObj(cdc)
-            ReturnFalse
+            DeleteObjAndFalse(cdc)
            }
         }
       index++;
@@ -19648,8 +19487,7 @@ bool CNeuronSpikeEEMFLow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,window_in*units_in*variables,optimization,iBatch)||
       !cDecoder[3].Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    neuron.Clear();
@@ -20058,10 +19896,7 @@ bool CNeuronSpikeEEMFLow::Save(const int file_handle)
          ReturnFalse
         }
 
-   if(FileWriteInteger(file_handle,iMaxDisplacement,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iMaxDisplacement)
 
 //---
    return(true);
@@ -20368,8 +20203,7 @@ bool CNeuronCorrelationEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open
       !neuron.Init(0,index,OpenCL,cWarpCorrs.Neurons()+cWarpInps.Neurons(),optimization,iBatch)||
       !cProjection.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -20379,8 +20213,7 @@ bool CNeuronCorrelationEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open
       !res_block.Init(0,index,OpenCL,units,2*bottleneck,1,optimization,iBatch)||
       !cProjection.Add(res_block))
      {
-      DeleteObj(res_block)
-      ReturnFalse
+      DeleteObjAndFalse(res_block)
      }
 
 //---
@@ -20568,10 +20401,7 @@ bool CNeuronCorrelationEncoder::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,iMaxDisplacement,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iMaxDisplacement)
 
 //---
    if(!cWarpCorrs.Save(file_handle))
@@ -20790,8 +20620,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,dimension_in,iBatch,optimization)||
       !cPrepare.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    index++;
    stack=new CNeuronCreateFlow();
@@ -20800,8 +20629,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !stack.Init(0,index,OpenCL,units_in,dimension_in,dimension_in,1,optimization,iBatch)||
       !cPrepare.Add(stack))
      {
-      DeleteObj(stack)
-      ReturnFalse
+      DeleteObjAndFalse(stack)
      }
    index++;
    adm=new CNeuronSpikeADM();
@@ -20810,8 +20638,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !adm.Init(0,index,OpenCL,dimension_in,units_in,1,optimization,iBatch)||
       !cPrepare.Add(adm))
      {
-      DeleteObj(adm)
-      ReturnFalse
+      DeleteObjAndFalse(adm)
      }
    index++;
 
@@ -20823,8 +20650,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,dimension_in,dimension_in,5,2,units,1,optimization,iBatch)||
       !cFeatureEncoder[0].Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
    units=(units+1)/2;
@@ -20834,8 +20660,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,dimension_in,bottleneck,5,2,units,1,optimization,iBatch)||
       !cFeatureEncoder[0].Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
 
@@ -20854,8 +20679,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,bottleneck,2*bottleneck,5,2,units,1,optimization,iBatch)||
       !cFeatureEncoder[1].Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
 
@@ -20871,8 +20695,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,2*bottleneck,2*bottleneck,5,1,units,1,optimization,iBatch)||
       !cCorrelationUpsampling.Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
 
@@ -20884,8 +20707,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,dimension_in,dimension_in,10,2,units,1,optimization,iBatch)||
       !cConextEncoder.Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
    units=(units+1)/2;
@@ -20895,8 +20717,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,dimension_in,bottleneck,10,2,units,1,optimization,iBatch)||
       !cConextEncoder.Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
 
@@ -20907,8 +20728,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,4*bottleneck,optimization,iBatch)||
       !cFlow.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    neuron.SetActivationFunction(None);
    index++;
@@ -20918,8 +20738,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !excitation.Init(0,index,OpenCL,bottleneck,units,4,(bottleneck+1)/2,optimization,iBatch)||
       !cFlow.Add(excitation))
      {
-      DeleteObj(excitation)
-      ReturnFalse
+      DeleteObjAndFalse(excitation)
      }
    index++;
    conv=new CNeuronSpikeConvBlock();
@@ -20928,8 +20747,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,4*bottleneck,4*bottleneck,bottleneck,units,1,optimization,iBatch)||
       !cFlow.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    dw_conv=new CNeuronSpikeDepthWiseConv();
@@ -20938,8 +20756,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dw_conv.Init(0,index,OpenCL,bottleneck,bottleneck,3,1,units,1,optimization,iBatch)||
       !cFlow.Add(dw_conv))
      {
-      DeleteObj(dw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(dw_conv)
      }
    index++;
    gru=new CNeuronSpikeConvGRU2D();
@@ -20948,8 +20765,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !gru.Init(0,index,OpenCL,units,bottleneck,bottleneck,optimization,iBatch)||
       !cFlow.Add(gru))
      {
-      DeleteObj(gru)
-      ReturnFalse
+      DeleteObjAndFalse(gru)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -20958,8 +20774,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units,bottleneck,optimization,iBatch)||
       !cFlow.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
    conv=CNeuronSpikeConvBlock();
@@ -20968,8 +20783,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,units,units,units_out,bottleneck,1,optimization,iBatch)||
       !cFlow.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
    transp=new CNeuronTransposeOCL();
@@ -20978,8 +20792,7 @@ bool CNeuronEDCFlow::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,bottleneck,units_out,optimization,iBatch)||
       !cFlow.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
 
 //---
@@ -21905,8 +21718,7 @@ bool CNeuronSpikeMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mw_conv.Init(0,index,OpenCL,windows,2*window_out,units,1,optimization,iBatch)||
       !cEncoder.Add(mw_conv))
      {
-      DeleteObj(mw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(mw_conv)
      }
    mw_conv.SetActivationFunction(None);
    index++;
@@ -21916,8 +21728,7 @@ bool CNeuronSpikeMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !normal.Init(0,index,OpenCL,mw_conv.Neurons(),iBatch,optimization)||
       !cEncoder.Add(normal))
      {
-      DeleteObj(normal)
-      ReturnFalse
+      DeleteObjAndFalse(normal)
      }
    index++;
    activat=new CNeuronSpikeActivation();
@@ -21926,8 +21737,7 @@ bool CNeuronSpikeMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !activat.Init(0,index,OpenCL,normal.Neurons(),optimization,iBatch)||
       !cEncoder.Add(activat))
      {
-      DeleteObj(activat)
-      ReturnFalse
+      DeleteObjAndFalse(activat)
      }
    index++;
 
@@ -21946,8 +21756,7 @@ bool CNeuronSpikeMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mw_conv.Init(0,index,OpenCL,temp,window_out,units,1,optimization,iBatch)||
       !cEncoder.Add(mw_conv))
      {
-      DeleteObj(mw_conv)
-      ReturnFalse
+      DeleteObjAndFalse(mw_conv)
      }
    mw_conv.SetActivationFunction(None);
    index++;
@@ -21957,8 +21766,7 @@ bool CNeuronSpikeMFE::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !normal.Init(0,index,OpenCL,mw_conv.Neurons(),iBatch,optimization)||
       !cEncoder.Add(normal))
      {
-      DeleteObj(normal)
-      ReturnFalse
+      DeleteObjAndFalse(normal)
      }
 
 //---
@@ -22434,10 +22242,7 @@ bool CNeuronSpikeMHCrossAttention::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iHeads),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iHeads)
 
    if(!cQ_Embedding.Save(file_handle))
      {
@@ -23565,10 +23370,7 @@ bool CNeuronSTFlow::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iMaxDisplacement),INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iMaxDisplacement)
 
 //--- create Flow
    if(!cNorm.Save(file_handle))
@@ -23634,12 +23436,7 @@ bool CNeuronSTFlow::Load(const int file_handle)
      }
 
 //---
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   iMaxDisplacement=uint(FileReadInteger(file_handle,INT_VALUE));
+   dFileReadUInt(file_handle,iMaxDisplacement)
 
 //--- shifts
    int count=0;
@@ -29404,8 +29201,9 @@ bool CNeuronSpikeActivation::ForwardRowsReadOnly(CBufferFloat*source,const uint 
    if(state.Context()!=OpenCL||work.Context()!=OpenCL||!NNQValid(OpenCL,source,(ulong)rows*width)||
       !NNQValid(OpenCL,previous,width)||!NNQValid(OpenCL,levels,width)||!NNQValid(OpenCL,gates,width)||
       !NNQValid(OpenCL,output,(ulong)rows*width)||!NNQValid(OpenCL,flags,rows)||!next)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={source,previous,levels,gates,output,next,flags};
    uint         values[]={width};
@@ -29441,8 +29239,9 @@ bool CNeuronSpikeConvBlock::ForwardRowsReadOnly(CBufferFloat*source,const uint r
 
    if(!spike||!conv||!cActivation.ForwardRowsReadOnly(source,rows,state,work,spike,flags)||
       !cConv.ForwardRowsReadOnly(spike,rows,state,work,conv,flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronBatchNormOCL::ForwardRowsReadOnly(conv,rows,state,work,output,flags));
   }
@@ -29452,11 +29251,15 @@ bool CNeuronSpikeConvBlock::ForwardRowsReadOnly(CBufferFloat*source,const uint r
 bool CNeuronMSRes::CaptureEvaluationState(SLayerReadState&state)
   {
    if(!CNeuronBaseOCL::CaptureEvaluationState(state)||!state.PutInt(cFlow.Total()))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<cFlow.Total();i++)
       if(!cFlow[i]||!cFlow[i].CaptureEvaluationState(state))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -29468,11 +29271,15 @@ bool CNeuronMSRes::RestoreEvaluationState(SLayerReadState&state)
    long count=0;
 
    if(!CNeuronBaseOCL::RestoreEvaluationState(state)||!state.GetInt(count)||count!=cFlow.Total())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<cFlow.Total();i++)
       if(!cFlow[i]||!cFlow[i].RestoreEvaluationState(state))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -29485,18 +29292,24 @@ bool CNeuronMSRes::ForwardRowsReadOnly(CBufferFloat*source,const uint rows,const
    CBufferFloat *previous=source;
 
    if(state.Context()!=OpenCL||work.Context()!=OpenCL||cFlow.Total()!=2)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<cFlow.Total();i++)
      {
       CNeuronSpikeConvBlock *block=dynamic_cast<CNeuronSpikeConvBlock*>(cFlow[i]);
 
       if(!block)
-         return(false);
+        {
+         ReturnFalse
+        }
       CBufferFloat *next=work.Take(rows*(uint)block.Neurons());
 
       if(!next||!block.ForwardRowsReadOnly(previous,rows,state,work,next,flags))
-         return(false);
+        {
+         ReturnFalse
+        }
       previous=next;
      }
 

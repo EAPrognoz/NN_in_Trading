@@ -60,16 +60,24 @@ public:
    CNeuronAlphaGenPolicyLSTMOCL(void);
    void Seed(const uint seed);
 
-   //--- RecurrentWeightsIndex - Return the recurrent weights index
+//+------------------------------------------------------------------+
+//| RecurrentWeightsIndex - Return the recurrent weights index       |
+//+------------------------------------------------------------------+
    int  RecurrentWeightsIndex(void)
      {
       return(m_cWeightsLSTM.GetIndex());
      }
 #ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| RecurrentGradientIndex - Return the recurrent gradient buffer... |
+//+------------------------------------------------------------------+
    int RecurrentGradientIndex(void)
      {
       return(m_iWeightsGradient);
      }
+//+------------------------------------------------------------------+
+//| RecurrentWeightCount - Count recurrent parameters                |
+//+------------------------------------------------------------------+
    int RecurrentWeightCount(void)
      {
       return(m_cWeightsLSTM.Total());
@@ -169,9 +177,7 @@ protected:
    CBufferFloat m_cClipStats;
    CBufferFloat m_cTradeMean;
    int          m_iAccepted;
-   bool         ClipTradeGradient(bool accept,bool finish);
 #endif
-   bool         ApplyAdam(bool prepared);
 
 public:
    CNeuronAlphaGenTradingPolicyOCL(void);
@@ -190,6 +196,11 @@ public:
    bool         ResetAnchor(void);
    bool         Save(const int handle);
    bool         Load(const int handle,COpenCLMy*context);
+protected:
+#ifdef NN_ALPHAEVAL
+   bool ClipTradeGradient(bool accept,bool finish);
+#endif
+   bool ApplyAdam(bool prepared);
   };
 
 #endif

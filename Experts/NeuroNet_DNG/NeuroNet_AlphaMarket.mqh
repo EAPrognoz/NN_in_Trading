@@ -1,6 +1,7 @@
 //+------------------------------------------------------------------+
 //|                                         NeuroNet_AlphaMarket.mqh |
 //|                                                     NeuroNet_DNG |
+//|                           https://www.mql5.com/ru/articles/26450 |
 //+------------------------------------------------------------------+
 #ifndef NEURONET_ALPHA_MARKET_MQH
 #define NEURONET_ALPHA_MARKET_MQH

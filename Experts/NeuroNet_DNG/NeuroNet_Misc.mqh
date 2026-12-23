@@ -667,10 +667,7 @@ bool CNeuronConcatenate::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,i_SecondInputs)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,i_SecondInputs)
 
    if(!ConcWeights.Save(file_handle))
      {
@@ -886,14 +883,12 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
       if(!transp.Init(0,0,OpenCL,inputs_count,i_Variables,optimization,iBatch))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
 
       if(!caTranspose.Add(transp))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
       transp=new CNeuronTransposeOCL();
 
@@ -904,14 +899,12 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
       if(!transp.Init(0,1,OpenCL,i_Variables,inputs_count,optimization,iBatch))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
 
       if(!caTranspose.Add(transp))
         {
-         DeleteObj(transp)
-         ReturnFalse
+         DeleteObjAndFalse(transp)
         }
 
       if(!SetOutput(transp.getOutput())||
@@ -928,15 +921,13 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
    if(!conv.Init(0,0,OpenCL,inputs_count,inputs_count,total,1,i_Variables,optimization,iBatch))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SIGMOID);
 
    if(!caConvolutions.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //---
@@ -948,15 +939,13 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
       if(!conv.Init(0,i+1,OpenCL,ia_Windows[i],ia_Windows[i],(i<(layers-1)?ia_Windows[i+1]:1),i_Count,i_Variables,optimization,iBatch))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SIGMOID);
 
       if(!caConvolutions.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
 
       if(!caConvOutputs.Add(conv.getOutput())||
@@ -974,14 +963,12 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
    if(!comul.Init(0,0,OpenCL,total,optimization,iBatch))
      {
-      DeleteObj(comul)
-      ReturnFalse
+      DeleteObjAndFalse(comul)
      }
 
    if(!caMLP.Add(comul))
      {
-      DeleteObj(comul)
-      ReturnFalse
+      DeleteObjAndFalse(comul)
      }
 
    if(layers==1)
@@ -993,14 +980,12 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
 
    if(!conv.Init(0,0,OpenCL,total/i_Variables,total/i_Variables,inputs_count,1,i_Variables,optimization,iBatch))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
    if(!caMLP.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
    if(!b_NeedTranspose)
@@ -1024,8 +1009,7 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
    if(!buf.BufferInit(total,0)||!buf.BufferCreate(OpenCL)||
       !caTemp.Add(buf))
      {
-      DeleteObj(buf)
-      ReturnFalse
+      DeleteObjAndFalse(buf)
      }
    buf=new CBufferFloat();
 
@@ -1037,8 +1021,7 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
    if(!buf.BufferInit(total,0)||!buf.BufferCreate(OpenCL)||
       !caTemp.Add(buf))
      {
-      DeleteObj(buf)
-      ReturnFalse
+      DeleteObjAndFalse(buf)
      }
    buf=new CBufferFloat();
 
@@ -1050,8 +1033,7 @@ bool CNeuronCSCMOCL::Init(uint numOutputs,
    if(!buf.BufferInit(total,0)||!buf.BufferCreate(OpenCL)||
       !caTemp.Add(buf))
      {
-      DeleteObj(buf)
-      ReturnFalse
+      DeleteObjAndFalse(buf)
      }
 
 //---
@@ -1435,20 +1417,11 @@ bool CNeuronCSCMOCL::Save(const int file_handle)
      }
 
 //--- save constants
-   if(FileWriteInteger(file_handle,int(i_Variables))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,i_Variables)
 
-   if(FileWriteInteger(file_handle,int(i_Count))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,i_Count)
 
-   if(FileWriteInteger(file_handle,int(b_NeedTranspose))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,b_NeedTranspose)
 
 //--- objects
    if(!ia_Windows.Save(file_handle))
@@ -1466,10 +1439,7 @@ bool CNeuronCSCMOCL::Save(const int file_handle)
      }
    int layers=caConvolutions.Total();
 
-   if(FileWriteInteger(file_handle,layers)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,layers)
 
    for(int i=0;i<layers;i++)
      {
@@ -1509,8 +1479,7 @@ bool CNeuronCSCMOCL::Load(const int file_handle)
    if(!temp.BufferInit(Neurons(),0)||!temp.BufferCreate(OpenCL)||
       !SetOutput(temp,false))
      {
-      DeleteObj(temp)
-      ReturnFalse
+      DeleteObjAndFalse(temp)
      }
    temp=new CBufferFloat();
 
@@ -1522,8 +1491,7 @@ bool CNeuronCSCMOCL::Load(const int file_handle)
    if(!temp.BufferInit(Neurons(),0)||!temp.BufferCreate(OpenCL)||
       !SetGradient(temp,false))
      {
-      DeleteObj(temp)
-      ReturnFalse
+      DeleteObjAndFalse(temp)
      }
 
 //---
@@ -1533,19 +1501,9 @@ bool CNeuronCSCMOCL::Load(const int file_handle)
      }
 
 //--- load constants
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
+   dFileReadUInt(file_handle,i_Variables)
 
-   i_Variables=uint(FileReadInteger(file_handle));
-
-   if(FileIsEnding(file_handle))
-     {
-      ReturnFalse
-     }
-
-   i_Count=uint(FileReadInteger(file_handle));
+   dFileReadUInt(file_handle,i_Count)
 
    if(FileIsEnding(file_handle))
      {
@@ -1583,8 +1541,7 @@ bool CNeuronCSCMOCL::Load(const int file_handle)
             !LoadInsideLayer(file_handle,transp)||
             !caTranspose.Add(transp))
            {
-            DeleteObj(transp)
-            ReturnFalse
+            DeleteObjAndFalse(transp)
            }
         }
      }
@@ -1608,8 +1565,7 @@ bool CNeuronCSCMOCL::Load(const int file_handle)
          !caConvolutions.Add(conv)
         )
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
 
       if(i>0)
@@ -1774,8 +1730,7 @@ bool CNeuronDiffusion::Init(uint numOutputs,
 
       if(!temp.Init(0,3,OpenCL,window,window_key,heads,(units_count+1)/2,layers,inside_block-1,optimization,iBatch))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
       cNeck=temp;
      }
@@ -1790,8 +1745,7 @@ bool CNeuronDiffusion::Init(uint numOutputs,
 
       if(!temp.Init(0,3,OpenCL,window,window,window,(units_count+1)/2,optimization,iBatch))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
       cNeck=temp;
      }
@@ -2216,15 +2170,9 @@ bool CNeuronHyperProjection::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iWindow))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,int(iUnits))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iUnits)
 
 //---
    return(true);
@@ -2292,8 +2240,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !transp.Init(0,0,OpenCL,iUnits,iWindows,optimization,iBatch)||
       !cHyperCentroids.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction(None);
 
@@ -2304,8 +2251,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !conv.Init(0,1,OpenCL,iUnits,iUnits,iCentroids,iWindows,1,optimization,iBatch)||
       !cHyperCentroids.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(TANH);
 
@@ -2316,8 +2262,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !conv.Init(0,2,OpenCL,iCentroids,iCentroids,iCentroids,1,iWindows,optimization,iBatch)||
       !cHyperCentroids.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
 
@@ -2328,8 +2273,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !transp.Init(0,3,OpenCL,iWindows,iCentroids,optimization,iBatch)||
       !cHyperCentroids.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -2340,8 +2284,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !conv.Init(0,4,OpenCL,iWindows,iWindows,iWindows,iCentroids,1,optimization,iBatch)||
       !cHyperCurvatures.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(TANH);
 
@@ -2352,8 +2295,7 @@ bool CNeuronHyperboloids::Init(uint numOutputs,
       !conv.Init(0,5,OpenCL,iWindows,iWindows,1,1,iCentroids,optimization,iBatch)||
       !cHyperCurvatures.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
 
@@ -2706,20 +2648,11 @@ bool CNeuronHyperboloids::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iWindows))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindows)
 
-   if(FileWriteInteger(file_handle,int(iUnits))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iUnits)
 
-   if(FileWriteInteger(file_handle,int(iCentroids))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCentroids)
 
 //---
    return(true);
@@ -2830,8 +2763,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !lorenz.Init(0,layer,OpenCL,window,units_count,optimization,iBatch)||
       !cLayers.Add(lorenz))
      {
-      DeleteObj(lorenz)
-      ReturnFalse
+      DeleteObjAndFalse(lorenz)
      }
    layer++;
 
@@ -2842,8 +2774,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !rmat.Init(0,layer,OpenCL,window+1,window_key,units_count,heads,layers,optimization,iBatch)||
       !cLayers.Add(rmat))
      {
-      DeleteObj(rmat)
-      ReturnFalse
+      DeleteObjAndFalse(rmat)
      }
    layer++;
 
@@ -2854,8 +2785,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !conv.Init(0,layer,OpenCL,window+1,window+1,2*window,units_count,1,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    layer++;
    conv.SetActivationFunction(TANH);
@@ -2867,8 +2797,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !conv.Init(0,layer,OpenCL,2*window,2*window,3,units_count,1,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    layer++;
 
@@ -2879,8 +2808,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !logmap.Init(0,layer,OpenCL,3,units_count,centroids,optimization,iBatch)||
       !cLayers.Add(logmap))
      {
-      DeleteObj(logmap)
-      ReturnFalse
+      DeleteObjAndFalse(logmap)
      }
    layer++;
 
@@ -2891,8 +2819,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !diff.Init(0,layer,OpenCL,3,window_key,heads,units_count*centroids,2,layers,optimization,iBatch)||
       !cLayers.Add(diff))
      {
-      DeleteObj(diff)
-      ReturnFalse
+      DeleteObjAndFalse(diff)
      }
    layer++;
 
@@ -2903,8 +2830,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !pooling.Init(0,layer,OpenCL,3,units_count,centroids,optimization,iBatch)||
       !cLayers.Add(pooling))
      {
-      DeleteObj(pooling)
-      ReturnFalse
+      DeleteObjAndFalse(pooling)
      }
    layer++;
 
@@ -2915,8 +2841,7 @@ bool CNeuronHypDiff::Init(uint numOutputs,
       !conv.Init(0,layer,OpenCL,3,3,window,units_count,1,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //---
@@ -3308,8 +3233,7 @@ bool CNeuronAdaBN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window,window,bn_size,units_count,variables,optimization,iBatch)||
       !cExperts.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(LReLU);
 
@@ -3321,8 +3245,7 @@ bool CNeuronAdaBN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !mwconv.Init(0,index,OpenCL,bottlenecks,window_out,units_count,variables,optimization,iBatch)||
       !cExperts.Add(mwconv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    mwconv.SetActivationFunction(LReLU);
    transp=new CNeuronTransposeRCDOCL();
@@ -3332,8 +3255,7 @@ bool CNeuronAdaBN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units_count*variables,bottlenecks.Size(),window_out,optimization,iBatch)||
       !cExperts.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
    index++;
@@ -3343,8 +3265,7 @@ bool CNeuronAdaBN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window_out,window_out,window,units_count*variables,bottlenecks.Size(),optimization,iBatch)||
       !cExperts.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
    transp=new CNeuronTransposeRCDOCL();
@@ -3354,8 +3275,7 @@ bool CNeuronAdaBN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,bottlenecks.Size(),units_count*variables,window,optimization,iBatch)||
       !cExperts.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -3587,20 +3507,11 @@ bool CNeuronTempEmbedding::Save(const int file_handle)
 
    for(uint i=0;i<caEmbeddings.Size();i++)
      {
-      if(FileWriteInteger(file_handle,(int)aiEmbeddingDim[i])<INT_VALUE)
-        {
-         ReturnFalse
-        }
+      dFileWriteUInt(file_handle,aiEmbeddingDim[i])
 
-      if(FileWriteInteger(file_handle,(int)aiFrames[i])<INT_VALUE)
-        {
-         ReturnFalse
-        }
+      dFileWriteUInt(file_handle,aiFrames[i])
 
-      if(FileWriteInteger(file_handle,(int)aiPeriod[i])<INT_VALUE)
-        {
-         ReturnFalse
-        }
+      dFileWriteUInt(file_handle,aiPeriod[i])
      }
 
 //---
@@ -3693,8 +3604,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !transp.Init(0,index,OpenCL,scales,units*dimension,optimization,iBatch)||
       !cExcitation.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
 
@@ -3705,8 +3615,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !conv.Init(0,index,OpenCL,scales,scales,1,dimension*units,1,optimization,iBatch)||
       !cExcitation.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -3717,8 +3626,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !conv.Init(0,index,OpenCL,dimension,dimension,bottleneck,units,1,optimization,iBatch)||
       !cExcitation.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -3729,8 +3637,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !conv.Init(0,index,OpenCL,bottleneck,bottleneck,scales*dimension,units,1,optimization,iBatch)||
       !cExcitation.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    index++;
 
@@ -3741,8 +3648,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !softmax.Init(0,index,OpenCL,conv.Neurons(),optimization,iBatch)||
       !cExcitation.Add(softmax))
      {
-      DeleteObj(softmax)
-      ReturnFalse
+      DeleteObjAndFalse(softmax)
      }
    softmax.SetHeads(dimension*units);
    index++;
@@ -3754,8 +3660,7 @@ bool CNeuronMultiScaleExcitation::Init(uint numOutputs,uint myIndex,COpenCLMy*op
       !transp.Init(0,index,OpenCL,units*dimension,scales,optimization,iBatch)||
       !cExcitation.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    index++;
 
@@ -4011,11 +3916,15 @@ bool CNeuronBayesianSampler::FeedForwardChecked(CNeuronBaseOCL*NeuronOCL,
 
 //--- preserve the externally prepared local draw without regeneration.
    if(!ValidateCheckedScratch(NeuronOCL,numeric_flags,numeric_ones,numeric_scalar))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- dispatch the caller-supplied draw and reduce its complete output prefix.
    if(!VAEFeedForward(NeuronOCL,numeric_flags))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- finalize the checked Bayesian sampler dispatch.
    return(ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,
@@ -4140,13 +4049,13 @@ bool CNeuronBayesianLinearOCL::CreateTemporary(void)
 
       if(!s.Init(0,0,OpenCL,w+b,optimization,iBatch))
         {
-         delete s;
+         DeleteObj(s)
          ReturnFalseEx("Bayesian temporary: random sampler initialization")
         }
 
       if(!cRandomSamplers.Add(s))
         {
-         delete s;
+         DeleteObj(s)
          ReturnFalseEx("Bayesian temporary: random sampler registry")
         }
       s.SetKLDMult(0.0f);
@@ -4339,61 +4248,79 @@ bool CNeuronBayesianLinearOCL::BuildPosteriorChecked(CBufferFloat*numeric_flags,
       CBufferFloat *posterior=cPosterior.getOutput();
 
       if(!cached_weights||!cached_bias||!posterior)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!MatMul(numeric_ones,cached_weights,posterior,1,1,weights,1,false,
                  0,0,0,numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,weights,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
          return(true);
 
       if(!MatMul(numeric_ones,cached_bias,posterior,1,1,bias,1,false,
                  0,0,weights,numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,bias,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
          return(true);
 
       if(!MatMul(numeric_ones,cached_weights,posterior,1,1,weights,1,false,
                  0,weights,weights+bias,numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,weights,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
          return(true);
 
       if(!MatMul(numeric_ones,cached_bias,posterior,1,1,bias,1,false,
                  0,bias,2*weights+bias,numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,bias,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       return(true);
      }
 
 //--- refresh both trainable parameter groups before concatenation.
    if(!cWeights.FeedForwardChecked(numeric_flags,numeric_ones,numeric_scalar,rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
       return(true);
 
    if(!cBias.FeedForwardChecked(numeric_flags,numeric_ones,numeric_scalar,rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
       return(true);
@@ -4401,8 +4328,9 @@ bool CNeuronBayesianLinearOCL::BuildPosteriorChecked(CBufferFloat*numeric_flags,
 //--- concatenate the existing posterior layout without changing its ABI.
    if(!Concat(cWeights.getOutput(),cBias.getOutput(),cPosterior.getOutput(),
               iVariables*iInputs*iOutputs,iVariables*iOutputs,2))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- finalize the checked posterior assembly.
    return(true);
@@ -4545,29 +4473,37 @@ bool CNeuronBayesianLinearOCL::AffineChecked(CNeuronBaseOCL*n,CVAE*s,CNeuronBase
    rejected=false;
 
    if(!n||!s||!r)
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- read the raw sampled posterior weights directly from its prefix.
    uint w=iVariables*iInputs*iOutputs;
 
    if(!MatMul(n.getOutput(),s.getOutput(),r.getOutput(),1,iInputs,iOutputs,
               iVariables,true,0,0,0,numeric_flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,(uint)r.Neurons(),rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
       return(true);
 
    if(!SumVecMatrix(s.getOutput(),r.getOutput(),r.getOutput(),iOutputs,iVariables,
                     w,0,0,1.0f,0,numeric_flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,(uint)r.Neurons(),rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- finalize the checked affine transformation.
    return(true);
@@ -4716,7 +4652,9 @@ bool CNeuronBayesianLinearOCL::FeedForwardChecked(CNeuronBaseOCL*n,
    rejected=false;
 
    if(!n||!n.getOutput())
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- derive bounded checked spans before any sampling or kernel dispatch.
    const ulong source_total=ulong(iVariables)*iInputs;
@@ -4749,20 +4687,24 @@ bool CNeuronBayesianLinearOCL::FeedForwardChecked(CNeuronBaseOCL*n,
       numeric_scalar.GetIndex()==cPosterior.getOutput().GetIndex()||
       numeric_scalar.GetIndex()==cSampleWeights.getOutput().GetIndex()||
       numeric_scalar.GetIndex()==cSampleBias.getOutput().GetIndex())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ValidateCheckedScratch(n.getOutput(),Output,(uint)scratch_total,numeric_flags,numeric_ones,
                               numeric_scalar))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- invalidate retained stochastic state until the complete checked forward succeeds.
    bSamplesGradientReady=false;
    bSamplesPrepared=false;
 
    if(!BuildPosteriorChecked(numeric_flags,numeric_ones,numeric_scalar,rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
       return(true);
@@ -4772,14 +4714,17 @@ bool CNeuronBayesianLinearOCL::FeedForwardChecked(CNeuronBaseOCL*n,
 
    if(!mean||!mean.FeedForwardChecked(cPosterior.AsObject(),numeric_flags,numeric_ones,
                                       numeric_scalar,rejected))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
       return(true);
 
    if(!AffineChecked(n,mean,GetPointer(this),numeric_flags,numeric_ones,numeric_scalar,rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected||!bTrain||!bRegularizersEnabled)
       return(true);
@@ -4790,15 +4735,20 @@ bool CNeuronBayesianLinearOCL::FeedForwardChecked(CNeuronBaseOCL*n,
       CVAE *sample=cRandomSamplers.At(i);
 
       if(!sample)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!SetSample(sample))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!sample.FeedForwardChecked(cPosterior.AsObject(),numeric_flags,numeric_ones,
                                     numeric_scalar,rejected))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
          return(true);
@@ -4997,16 +4947,20 @@ bool CNeuronBayesianLinearOCL::ForwardSamplesBatchChecked(CBufferFloat*batch_inp
       numeric_flags.GetIndex()==batch_input.GetIndex()||numeric_flags.GetIndex()==output.GetIndex()||
       numeric_ones.GetIndex()==batch_input.GetIndex()||numeric_ones.GetIndex()==output.GetIndex()||
       numeric_scalar.GetIndex()==batch_input.GetIndex()||numeric_scalar.GetIndex()==output.GetIndex())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ValidateCheckedScratch(batch_input,output,(uint)scratch_total,numeric_flags,numeric_ones,
                               numeric_scalar))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!BuildPosteriorChecked(numeric_flags,numeric_ones,numeric_scalar,rejected))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rejected)
      {
@@ -5021,15 +4975,20 @@ bool CNeuronBayesianLinearOCL::ForwardSamplesBatchChecked(CBufferFloat*batch_inp
       CVAE *sample=cRandomSamplers.At(i);
 
       if(!sample)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!MatMul(batch_input,sample.getOutput(),output,int(rows_per_group),int(iInputs),
                  int(iOutputs),int(iVariables),true,0,0,(uint)(ulong(i)*sample_total),numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,(uint)sample_total,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
         {
@@ -5041,11 +5000,14 @@ bool CNeuronBayesianLinearOCL::ForwardSamplesBatchChecked(CBufferFloat*batch_inp
       if(!SumVecMatrix(sample.getOutput(),output,output,iOutputs,iVariables,
                        (uint)weight_total,(uint)(ulong(i)*sample_total),(uint)(ulong(i)*sample_total),
                        1.0f,rows_per_group,numeric_flags))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,(uint)sample_total,rejected))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(rejected)
         {
@@ -5472,7 +5434,9 @@ bool CNeuronBayesianLinearOCL::SupportsOpenCLChecked(void)const
 bool CNeuronBayesianLinearOCL::SetOpenCLChecked(COpenCLMy*obj)
   {
    if(CheckPointer(obj)==POINTER_INVALID||!SupportsOpenCLChecked())
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- valid same-context calls also discard stale sampled-gradient state.
    bSamplesGradientReady=false;

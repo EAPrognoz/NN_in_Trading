@@ -489,7 +489,7 @@ bool CAlphaQCMOpenCL::ValidateTradingLocalMemory(const int hidden)
    const int backward=def_k_AGLSTMBackward;
    if(m_required[backward]!="")
      {
-      // The trading policy has one input feature. Match the donor's dynamic tile.
+      //--- The trading policy has one input feature. Match the donor's dynamic tile.
       const long state=(long)hidden*6*sizeof(float);
       const long columns=MathMin((long)hidden+1,(m_local_memory-state)/(4*sizeof(float)));
       backward_bytes=state+columns*4*sizeof(float);

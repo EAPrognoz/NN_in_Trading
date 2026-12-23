@@ -236,7 +236,7 @@ inline void AGFormulaEvaluate(__global const float*market,
            }
         }
      }
-   barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+   BarrierAll
 
    if(!(*syntax_state))
      {
@@ -267,7 +267,7 @@ inline void AGFormulaEvaluate(__global const float*market,
             validity[depth*w+i]=isfinite(x)?AG_OK:AG_INVALID;
            }
          depth++;
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          continue;
         }
 
@@ -289,7 +289,7 @@ inline void AGFormulaEvaluate(__global const float*market,
             if(!isfinite(stack[p]))
                validity[p]=AG_INVALID;
            }
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          continue;
         }
 
@@ -318,7 +318,7 @@ inline void AGFormulaEvaluate(__global const float*market,
             validity[l]=(float)s;
            }
          depth--;
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
          continue;
         }
       int pair=(token==AG_CORR||token==AG_COV);
@@ -328,7 +328,7 @@ inline void AGFormulaEvaluate(__global const float*market,
       //--- reuse the interval row after every lane has read its value.
       int staged=(depth-1)*w;
 
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       for(int i=lane;i<w;i+=lanes)
         {
@@ -430,14 +430,14 @@ inline void AGFormulaEvaluate(__global const float*market,
          stack[staged+i]=x;
          validity[staged+i]=(float)s;
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
 
       for(int i=lane;i<w;i+=lanes)
         {
          stack[slot*w+i]=stack[staged+i];
          validity[slot*w+i]=validity[staged+i];
         }
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
       depth-=pair?2:1;
      }
 
@@ -863,7 +863,7 @@ __kernel void AGLSTMForward(__global const float*input,const int length,
 //--- keep recurrent state and gates within this work group.
    for(int j=lane;j<2*hidden;j+=lanes)
       state[j]=anchor[j];
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(int t=0;t<length;t++)
      {
@@ -885,7 +885,7 @@ __kernel void AGLSTMForward(__global const float*input,const int length,
             sum+=weights[row*width+k]*state[k-inputs];
          partial[index]=sum;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int row=lane;row<4*hidden;row+=lanes)
         {
@@ -897,7 +897,7 @@ __kernel void AGLSTMForward(__global const float*input,const int length,
          state[2*hidden+row]=gate;
          tape[base+2*hidden+row]=gate;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int j=lane;j<hidden;j+=lanes)
         {
@@ -911,7 +911,7 @@ __kernel void AGLSTMForward(__global const float*input,const int length,
          tape[base+j]=h;
          output[t*hidden+j]=h;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
   }
 //+------------------------------------------------------------------+
@@ -936,7 +936,7 @@ __kernel void AGLSTMBackward(__global const float*input,const int length,
 
    for(int i=lane;i<hidden*6;i+=lanes)
       scratch[i]=0.0f;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(int t=length-1;t>=first;t--)
      {
@@ -960,7 +960,7 @@ __kernel void AGLSTMBackward(__global const float*input,const int length,
          scratch[5*hidden+j]=dc*i*(1.0f-g*g);
          scratch[hidden+j]=dc*f;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       //--- contiguous columns cooperate within one local tile.
       for(int start=0;start<inputs+hidden;start+=tile_columns)
@@ -977,7 +977,7 @@ __kernel void AGLSTMBackward(__global const float*input,const int length,
                sum+=scratch[2*hidden+row]*weights[row*width+k];
             partial[index]=sum;
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
 
          for(int column=lane;column<columns;column+=lanes)
            {
@@ -990,12 +990,12 @@ __kernel void AGLSTMBackward(__global const float*input,const int length,
             else
                scratch[k-inputs]=d;
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
         }
 
       for(int row=lane;row<4*hidden;row+=lanes)
          gate_gradient[(size_t)t*4*hidden+row]=scratch[2*hidden+row];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
   }
 //+------------------------------------------------------------------+
@@ -1056,7 +1056,7 @@ __kernel void AGSequence(__global const float*input,__global float*output,
          output[j]=z;
       else
         {
-         // d z_last / d h_t includes the mean and variance terms.
+         //--- d z_last / d h_t includes the mean and variance terms.
          const float gain=input[j]*inv;
          for(int t=0;t<length;t++)
            {
@@ -1293,7 +1293,7 @@ __kernel void AGNumeric(__global const float*input,const int count,
    for(size_t i=get_global_id(0);i<(size_t)count_d;i+=get_global_size(0))
       bad|=!isfinite(d[i]);
    invalid[lane]=bad;
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    for(int active=lanes;active>1;active=(active+1)/2)
      {
@@ -1301,7 +1301,7 @@ __kernel void AGNumeric(__global const float*input,const int count,
 
       if(lane<active-split)
          invalid[lane]|=invalid[lane+split];
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
      }
 
    if(lane==0)
@@ -1444,7 +1444,7 @@ inline void AGSearchRecur(__global const float*input,const int inputs,
       partial[lane]=sum;
 
       if(lanes>1)
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
 
       if(part==0&&row<4*hidden)
         {
@@ -1461,7 +1461,7 @@ inline void AGSearchRecur(__global const float*input,const int inputs,
         }
 
       if(lanes>1)
-         barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+         BarrierAll
      }
 
    for(int j=lane;j<hidden;j+=lanes)
@@ -1473,7 +1473,7 @@ inline void AGSearchRecur(__global const float*input,const int inputs,
      }
 
    if(lanes>1)
-      barrier(CLK_GLOBAL_MEM_FENCE);
+      BarrierGlob
   }
 //+------------------------------------------------------------------+
 //| AGSearchGenerate - AGSearchGenerate -                            |
@@ -1533,7 +1533,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
          sum[j-4*hidden]=0.0f;
 
    if(lanes>1)
-      barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+      BarrierAll
 
    for(int t=0;t<maximum;t++)
      {
@@ -1545,7 +1545,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
       const int  input_token=active?selected_token:AG_BOS;
 
       if(lanes>1)
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
 
       for(int j=lane;j<dimension;j+=lanes)
         {
@@ -1559,7 +1559,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
             row[4+token]=AGMaskToken(result+1,t,stride,cfg,mask_work,token);
 
       if(lanes>1)
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
       AGSearchRecur(embedded,dimension,first_lstm,hidden,first,gates,partial);
       AGSearchRecur(first,hidden,second_lstm,hidden,second,gates,partial);
 
@@ -1567,7 +1567,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
          sum[j]+=second[j];
 
       if(lanes>1)
-         barrier(CLK_GLOBAL_MEM_FENCE);
+         BarrierGlob
 
       for(int unit=lane;unit<=AG_VOCABULARY;unit+=lanes)
         {
@@ -1580,7 +1580,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
         }
 
       if(lanes>1)
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
 
       if(active&&lane==0)
         {
@@ -1638,7 +1638,7 @@ __kernel void AGSearchGenerate(__global const float*cfg,
         }
 
       if(lanes>1)
-         barrier(CLK_LOCAL_MEM_FENCE|CLK_GLOBAL_MEM_FENCE);
+         BarrierAll
 
       //--- keep completed outputs while all lanes finish the fixed barrier sequence.
      }
@@ -1852,7 +1852,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
            }
         }
      }
-   barrier(CLK_LOCAL_MEM_FENCE);
+   BarrierLoc
 
    if(!(*syntax_state))
      {
@@ -1883,7 +1883,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
             validity[depth*w+i]=isfinite(x)?AG_OK:AG_INVALID;
            }
          depth++;
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
          continue;
         }
 
@@ -1905,7 +1905,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
             if(!isfinite(stack[p]))
                validity[p]=AG_INVALID;
            }
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
          continue;
         }
 
@@ -1934,7 +1934,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
             validity[l]=(float)s;
            }
          depth--;
-         barrier(CLK_LOCAL_MEM_FENCE);
+         BarrierLoc
          continue;
         }
       int pair=(token==AG_CORR||token==AG_COV);
@@ -1944,7 +1944,7 @@ void AGFormulaEvaluateLocal(__global const float*market,
       //--- reuse the interval row after every lane has read its value.
       int staged=(depth-1)*w;
 
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int i=lane;i<w;i+=lanes)
         {
@@ -2046,14 +2046,14 @@ void AGFormulaEvaluateLocal(__global const float*market,
          stack[staged+i]=x;
          validity[staged+i]=(float)s;
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
 
       for(int i=lane;i<w;i+=lanes)
         {
          stack[slot*w+i]=stack[staged+i];
          validity[slot*w+i]=validity[staged+i];
         }
-      barrier(CLK_LOCAL_MEM_FENCE);
+      BarrierLoc
       depth-=pair?2:1;
      }
 

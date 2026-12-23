@@ -1,26 +1,28 @@
 //+------------------------------------------------------------------+
 //|                                                  StudyOnline.mq5 |
 //|                                                        AlphaEval |
+//|                                                     NeuroNet_DNG |
+//|                           https://www.mql5.com/ru/articles/26450 |
 //+------------------------------------------------------------------+
 #define ALPHAGEN_TEST_DIAGNOSTICS
 //+------------------------------------------------------------------+
 //| Input parameters                                                 |
 //+------------------------------------------------------------------+
-input bool OpenCLWriteTrace=false;
+input bool     OpenCLWriteTrace=false;
 #define ALPHAGEN_TRACE_WRITES OpenCLWriteTrace
-input bool PPOProfile=false;
+input bool     PPOProfile=false;
 #define ALPHAGEN_PPO_PROFILE PPOProfile
-input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
+input int      TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
 #define ALPHAGEN_TRADE_BACKWARD_BARS TradeBackwardBars
-input int TradeMiniBatch=8;       // Valid examples per trading Adam step (1 to 128)
+input int      TradeMiniBatch=8;       // Valid examples per trading Adam step (1 to 128)
 #define ALPHAGEN_TRADE_MINI_BATCH TradeMiniBatch
-input bool ClipTradeExample=false; // Limit the L2 norm before mini-batch averaging
+input bool     ClipTradeExample=false; // Limit the L2 norm before mini-batch averaging
 #define ALPHAGEN_CLIP_TRADE_EXAMPLE ClipTradeExample
-input bool CutReversalGAE=true;   // Stop GAE carry on a direct position reversal
+input bool     CutReversalGAE=true;    // Stop GAE carry on a direct position reversal
 #define ALPHAGEN_CUT_REVERSAL CutReversalGAE
-input bool WideActor=false; // Use 128 shared units in the final hidden layer of new models
+input bool     WideActor=false;        // Use 128 shared units in the final hidden layer of new models
 #define ALPHAEVAL_WIDE_ACTOR WideActor
-input datetime FirstBar=0; // Earliest H1 bar eligible in the tester
+input datetime FirstBar=0;             // Earliest H1 bar eligible in the tester
 #include "Trajectory.mqh"
 //+------------------------------------------------------------------+
 //| OnInit - Start the selected application                          |

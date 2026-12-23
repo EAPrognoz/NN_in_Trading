@@ -125,8 +125,8 @@ inline int AQNormalize(__global const float *x,__global const float *status,cons
    return(result);
   }
 
-// skip remaps columns during eviction. The committed Z cache is compacted
-// only after both ridge solves have succeeded.
+//--- skip remaps columns during eviction. The committed Z cache is compacted
+//--- only after both ridge solves have succeeded.
 inline int AQRidge(__global const float *z,__global const float *target,int n,int p,int skip,
                    __global const float *cfg,__global float *matrix,__global float *weights,
                    __global float *raw,__global float *valid,__global float *normalized,
@@ -143,31 +143,38 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
         {
          __global const float *a=z+(i+(skip>=0&&i>=skip))*n;
          __global const float *b=j==p?target:z+(j+(skip>=0&&j>=skip))*n;
-         for(int k=lane%width;k<n;k+=width)dot+=a[k]*b[k];
+         for(int k=lane%width;k<n;k+=width)
+            dot+=a[k]*b[k];
         }
        dot=AQTileReduce(dot,width,0,reduce)/n;
       if(i<p&&lane%width==0)
         {
-         if(j==p)rhs[i]=dot;
-         else if(j<=i)matrix[i*p+j]=dot+(i==j?cfg[AG_CFG_RIDGE]:0.0f);
+         if(j==p)
+            rhs[i]=dot;
+         else if(j<=i)
+            matrix[i*p+j]=dot+(i==j?cfg[AG_CFG_RIDGE]:0.0f);
         }
      }
    BarrierGlob
-   // Right-looking Cholesky. Only the pivot order is serial.
+//--- Right-looking Cholesky. Only the pivot order is serial.
    for(int k=0;k<p;k++)
      {
       float diag=matrix[k*p+k];
       BarrierGlob
-      if(!isfinite(diag)||diag<=0)return(AQ_POOL_NUMERIC_ERROR);
+      if(!isfinite(diag)||diag<=0)
+         return(AQ_POOL_NUMERIC_ERROR);
       diag=sqrt(diag);
-      if(lane==0)matrix[k*p+k]=diag;
-      for(int i=k+1+lane;i<p;i+=lanes)matrix[i*p+k]/=diag;
+      if(lane==0)
+         matrix[k*p+k]=diag;
+      for(int i=k+1+lane;i<p;i+=lanes)
+         matrix[i*p+k]/=diag;
       BarrierGlob
       int tail=p-k-1;
       for(int cell=lane;cell<tail*tail;cell+=lanes)
         {
          int i=k+1+cell/tail,j=k+1+cell%tail;
-         if(j<=i)matrix[i*p+j]-=matrix[i*p+k]*matrix[j*p+k];
+         if(j<=i)
+            matrix[i*p+j]-=matrix[i*p+k]*matrix[j*p+k];
         }
       BarrierGlob
      }
@@ -175,18 +182,24 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
    for(int k=0;k<p;k++)
      {
       float x=rhs[k]/matrix[k*p+k];
-      if(!isfinite(x))return(AQ_POOL_NUMERIC_ERROR);
-      if(lane==0)weights[k]=x;
-      for(int i=k+1+lane;i<p;i+=lanes)rhs[i]-=matrix[i*p+k]*x;
+      if(!isfinite(x))
+         return(AQ_POOL_NUMERIC_ERROR);
+      if(lane==0)
+         weights[k]=x;
+      for(int i=k+1+lane;i<p;i+=lanes)
+         rhs[i]-=matrix[i*p+k]*x;
       BarrierGlob
      }
    for(int k=p-1;k>=0;k--)
      {
       float x=weights[k]/matrix[k*p+k];
       BarrierGlob
-      if(!isfinite(x))return(AQ_POOL_NUMERIC_ERROR);
-      if(lane==0)weights[k]=x;
-      for(int i=lane;i<k;i+=lanes)weights[i]-=matrix[k*p+i]*x;
+      if(!isfinite(x))
+         return(AQ_POOL_NUMERIC_ERROR);
+      if(lane==0)
+         weights[k]=x;
+      for(int i=lane;i<k;i+=lanes)
+         weights[i]-=matrix[k*p+i]*x;
       BarrierGlob
      }
 
@@ -206,12 +219,15 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
 
    BarrierGlob
    int status=AQNormalize(raw,valid,n,cfg,normalized,stats,lanes,true,false,false,reduce);
-   if(status!=AG_OK&&status!=AG_SKIP)return(status);
+   if(status!=AG_OK&&status!=AG_SKIP)
+      return(status);
    float dot=0;
    if(status==AG_OK)
-      for(int i=lane;i<n;i+=lanes)dot+=normalized[i]*target[i];
+      for(int i=lane;i<n;i+=lanes)
+         dot+=normalized[i]*target[i];
    dot=AGPoolReduce(dot,reduce,0)/n;
-   if(!isfinite(dot))return(AQ_POOL_NUMERIC_ERROR);
+   if(!isfinite(dot))
+      return(AQ_POOL_NUMERIC_ERROR);
    if(lane==0)
      {
       metric[0]=AG_OK;metric[1]=dot;metric[2]=status==AG_OK;
@@ -225,7 +241,8 @@ __kernel void AQCMPoolEvaluatePrepared(__global const float *market,__global con
                                        __global float *values,int first,int packed)
   {
    int group=get_group_id(0),column=first+group;
-   if(!packed&&column>=(int)banks[0])return;
+   if(!packed&&column>=(int)banks[0])
+      return;
    int w=cfg[AG_CFG_W],t=cfg[AG_CFG_MAX_TOKENS];
    int stride=packed?4+AG_VOCABULARY:1;
    __global const float *record=packed?banks+(size_t)column*(1+(size_t)t*stride):
@@ -275,7 +292,7 @@ inline void AQCompactRows(__global float *data,const int width,const int rows)
   }
 
 //+------------------------------------------------------------------+
-//| AQRefreshFailure - Record the first invalid row for readback      |
+//| AQRefreshFailure - Record the first invalid row for readback     |
 //+------------------------------------------------------------------+
 inline void AQRefreshFailure(__global float *work,const int stage,const int result,
                              const int factor,const int offset,const int n,
@@ -297,9 +314,9 @@ inline void AQRefreshFailure(__global float *work,const int stage,const int resu
    work[3]=(float)row;
   }
 
-// Modes 0/2 refresh, 1 commits one candidate. Modes 3/4 reuse a
-// confirmed fit on the same logical window, with/without a publication pin.
-// fit = confirmed IC, aggregate usable, candidate changed.
+//--- Modes 0/2 refresh, 1 commits one candidate. Modes 3/4 reuse a
+//--- confirmed fit on the same logical window, with/without a publication pin.
+//--- fit = confirmed IC, aggregate usable, candidate changed.
 __kernel void AQCMPoolOrdered(__global const float *market,__global const float *cfg,
                               __global float *banks,__global float *work,__global float *rings,
                               __global float *control,__global float *fit,
@@ -313,7 +330,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    int w=cfg[AG_CFG_W],t=cfg[AG_CFG_MAX_TOKENS],cap=(int)cfg[AG_CFG_POOL]+1;
    int n=cfg[AG_CFG_IC_WINDOW],h=cfg[AG_CFG_HORIZON],offset=w-h-n;
    int size=AGPoolBankSize(cfg),stride=AGPoolStride(cfg);
-   // Recovery reads the frozen Active bank and the already evaluated warmup rows.
+//--- Recovery reads the frozen Active bank and the already evaluated warmup rows.
    const bool refit=mode==AQ_POOL_REFIT_ACTIVE;
    const int span=refit?index:w;
    __global float *source=banks+(refit?size:0);
@@ -328,7 +345,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
      {
       control[0]=AG_SKIP;control[1]=0;control[2]=0;control[3]=0;control[4]=0;
       control[6]=banks[0];control[7]=banks[size];fit[2]=0;
-      if(mode==2||mode==3||refit)banks[3*size+9]=0;
+      if(mode==2||mode==3||refit)
+         banks[3*size+9]=0;
      }
 
    BarrierGlob
@@ -336,13 +354,16 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
      {
       if(mode==3)
         {
-         if(fit[1]!=1||count<1||banks[9]!=1)return;
+         if(fit[1]!=1||count<1||banks[9]!=1)
+            return;
          AGPoolCopyGroup(banks,banks+3*size,size);
          int rs=AGPoolRingSize(cfg);
 
-         for(int i=lane;i<rs;i+=lanes)rings[rs+i]=0;
+         for(int i=lane;i<rs;i+=lanes)
+            rings[rs+i]=0;
         }
-      if(lane==0)control[0]=AG_OK;
+      if(lane==0)
+         control[0]=AG_OK;
       return;
      }
    AGPoolCopyGroup(source,scratch,size);
@@ -379,7 +400,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                                 width,active,true,true,reduce);
          if(refit)
            {
-            // The fit excludes the last horizon, but the signal must cover it.
+            //--- The fit excludes the last horizon, but the signal must cover it.
             const int required=(int)cfg[AG_CFG_NORM_WINDOW]+(int)cfg[AG_CFG_CONTEXT]-1;
             float missing=0;
             if(active)
@@ -405,7 +426,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
            }
         }
 
-      // Compact the tentative bank and normalized columns together before fitting.
+      //--- Compact the tentative bank and normalized columns together before fitting.
       if(status==AG_OK&&AGPoolReduce((float)invalid,reduce,0)>0)
         {
          BarrierGlob
@@ -448,7 +469,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
            {
             __global float *r=scratch+10+j*stride;
             int same=r[0]==length;
-            for(int k=0;same&&k<(int)length;k++)same=r[5+k]==candidate[1+k*token_stride];
+            for(int k=0;same&&k<(int)length;k++)
+               same=r[5+k]==candidate[1+k*token_stride];
             duplicate=fmax(duplicate,(float)same);
            }
          if(AGPoolReduce(duplicate,reduce,1)>0)
@@ -473,7 +495,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                AGPoolCopyValues(scratch+1,record+1,4);
               }
 
-            for(int k=lane;k<t;k+=lanes)record[5+k]=k<(int)length?candidate[1+k*token_stride]:AG_PAD;
+            for(int k=lane;k<t;k+=lanes)
+               record[5+k]=k<(int)length?candidate[1+k*token_stride]:AG_PAD;
             p++;
             BarrierGlob
            }
@@ -520,9 +543,11 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
      }
    if(status==AG_OK&&mode==1)
      {
-      if(lane==0)shared=AGPoolIncrement(scratch+1);
+      if(lane==0)
+         shared=AGPoolIncrement(scratch+1);
       BarrierAll
-      if(!shared)status=AG_TECHNICAL;
+      if(!shared)
+         status=AG_TECHNICAL;
      }
 
    if(status!=AG_OK)
@@ -545,7 +570,8 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
       AQCompactRows(z+remove*n,n,p-remove);
      }
 
-   for(int j=lane;j<p;j+=lanes)scratch[10+j*stride+12+t]=weights[j];
+   for(int j=lane;j<p;j+=lanes)
+      scratch[10+j*stride+12+t]=weights[j];
    if(lane==0)
      {
       scratch[0]=p;
@@ -554,7 +580,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
    BarrierGlob
    if(refit)
      {
-      // Stage only. The regular publication transaction advances the generation.
+      //--- Stage only. The regular publication transaction advances the generation.
       if(metric[2]!=1)
         {
          if(lane==0)
@@ -588,12 +614,13 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          return;
       AGPoolCopyGroup(scratch,banks+3*size,size);
       int rs=AGPoolRingSize(cfg);
-      for(int i=lane;i<rs;i+=lanes)rings[rs+i]=0;
+      for(int i=lane;i<rs;i+=lanes)
+         rings[rs+i]=0;
      }
   }
 
-// One group per bar. Validate each weighted factor, retaining the first
-// failing factor's status in stable bank order.
+//--- One group per bar. Validate each weighted factor, retaining the first
+//--- failing factor's status in stable bank order.
 __kernel void AQCMPoolScore(__global const float *cfg,__global const float *banks,
                             __global const float *values,__global float *scores,
                             int start,int span,int mode,int recover_invalid)
@@ -632,7 +659,7 @@ __kernel void AQCMPoolScore(__global const float *cfg,__global const float *bank
    int first=(int)AGPoolReduce(bad,reduce,2);
    if(recover_invalid)
      {
-      // An invalid factor may share a row with a failure that must still stop the run.
+      //--- An invalid factor may share a row with a failure that must still stop the run.
       const int first_blocking=(int)AGPoolReduce(blocking,reduce,2);
       if(first_blocking<count)
          first=first_blocking;
@@ -687,13 +714,14 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
            {
              scores[2*span]=0;
             control[0]=scores[span+first];
-            if(mode==2)banks[3*AGPoolBankSize(cfg)+9]=0;
+            if(mode==2)
+               banks[3*AGPoolBankSize(cfg)+9]=0;
            }
          return;
         }
       if(recover_invalid)
         {
-         // The ring and recurrent context require a contiguous suffix of closed bars.
+         //--- The ring and recurrent context require a contiguous suffix of closed bars.
          const int suffix=(int)AGPoolReduce(last_invalid,reduce,1)+1;
          if(lane==0)
             scores[2*span]=suffix+1;
@@ -710,7 +738,7 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
           BarrierGlob
          }
      }
-   // Positive markers encode the first usable row plus one across slices.
+//--- Positive markers encode the first usable row plus one across slices.
    const int marker=(int)scores[2*span];
    if(marker<=0)
       return;
@@ -732,9 +760,11 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          int full=ring[0]>=nw;
          BarrierGlob
 
-         if(!full)continue;
+         if(!full)
+            continue;
          AGPoolStandardizeRingGroup(ring+11,0,nw,cfg,ring+3,reduce);
-          if(lane==0)ring[10]=ring[8];
+          if(lane==0)
+             ring[10]=ring[8];
          BarrierGlob
           if(ring[10]==AG_TECHNICAL)
             {
@@ -757,8 +787,10 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          if(lane==0)
            {
             control[0]=AG_SKIP;control[4]=0;
-            if(mode>=2)ring[2]=0;
-            if(mode==3)control[5]=0;
+            if(mode>=2)
+               ring[2]=0;
+            if(mode==3)
+               control[5]=0;
            }
          BarrierGlob
          continue;
@@ -772,7 +804,8 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
                scores[2*span]=mode==1&&row==start?0:-1;
                 control[0]=isfinite(g)?AG_TECHNICAL:AQ_POOL_NUMERIC_ERROR;
                 control[4]=0;
-               if(mode==3)control[5]=0;
+               if(mode==3)
+                  control[5]=0;
               }
 
          return;
@@ -785,9 +818,11 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
          for(int base=0;base<nc-1;base+=lanes)
            {
             int i=base+lane;
-            if(i<nc-1)shifted[lane]=ring[11+nw+i+1];
+            if(i<nc-1)
+               shifted[lane]=ring[11+nw+i+1];
             BarrierAll
-            if(i<nc-1)ring[11+nw+i]=shifted[lane];
+            if(i<nc-1)
+               ring[11+nw+i]=shifted[lane];
             BarrierAll
            }
          count=nc-1;
@@ -797,7 +832,8 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
         {
          ring[11+nw+count]=g;signal[0]=g;ring[2]=count+1;
          control[0]=AG_OK;control[4]=mode>=2?(count+1>=nc):1;
-         if(mode==3)control[5]=control[4];
+         if(mode==3)
+            control[5]=control[4];
         }
       BarrierGlob
       AGPoolCopyGroup(ring+11+nw,context,count+1);
@@ -807,8 +843,8 @@ __kernel void AQCMPoolAdvance(__global const float *cfg,__global float *banks,
       control[0]=AG_INVALID;
   }
 
-// The same evaluator can use a global stack when the device cannot hold
-// the history kernel's minimum local tile (lookback + one new bar).
+//--- The same evaluator can use a global stack when the device cannot hold
+//--- the history kernel's minimum local tile (lookback + one new bar).
 __kernel void AQCMPoolHistoryGlobal(__global const float *market,__global const float *cfg,
                                     __global const float *banks,__global float *values,
                                     __global float *workspace,int first_formula,int mode,
@@ -817,7 +853,8 @@ __kernel void AQCMPoolHistoryGlobal(__global const float *market,__global const 
    int lane=get_local_id(0),lanes=get_local_size(0),group=get_group_id(0);
    int formula=first_formula+group;
    __global const float *bank=banks+(mode==2?3:1)*AGPoolBankSize(cfg);
-   if(formula>=(int)bank[0]||bank[9]!=1)return;
+   if(formula>=(int)bank[0]||bank[9]!=1)
+      return;
    int w=cfg[AG_CFG_W],t=cfg[AG_CFG_MAX_TOKENS],halo=cfg[AG_CFG_LOOKBACK];
    int stride=w*t+max(w*t,3*(t+1))+(AE_CHANNELS+2)*w;
    __global float *frame=workspace+(size_t)group*stride;

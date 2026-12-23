@@ -443,11 +443,7 @@ bool CNeuronAGCN::feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)
       ReturnFalse
      }
 
-   if(cEnEnT.Activation()!=None)
-      if(!Activation(cEnEnT.getOutput(),cEnEnT.getOutput(),cEnEnT.Activation()))
-        {
-         ReturnFalse
-        }
+   dActivation(cEnEnT)
 
    if(!cAadapt.FeedForward(cEnEnT.AsObject()))
      {
@@ -1426,11 +1422,7 @@ bool CNeuronGinAR::feedForward(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(cEnEnT.Activation()!=None)
-      if(!Activation(cEnEnT.getOutput(),cEnEnT.getOutput(),cEnEnT.Activation()))
-        {
-         ReturnFalse
-        }
+   dActivation(cEnEnT)
 
    if(!cApre.FeedForward(cEnEnT.AsObject()))
      {
@@ -2073,11 +2065,7 @@ bool CNeuronAdaptSpatialNorm::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(cEn.Activation()!=None)
-      if(!DeActivation(cEn.getOutput(),cEn.getGradient(),cEn.getGradient(),cEn.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cEn)
 
 //---
    return(true);
@@ -4568,15 +4556,9 @@ bool CChebPolinom::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,int(iDimension))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iDimension)
 
-   if(FileWriteInteger(file_handle,int(iSteps))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iSteps)
 
 //---
    return(true);
@@ -5026,11 +5008,7 @@ bool CNeuronHimNetGCRU::calcInputGradients(CNeuronBaseOCL*NeuronOCL,
       ReturnFalse
      }
 
-   if(NeuronOCL.Activation()!=None)
-      if(!DeActivation(NeuronOCL.getOutput(),NeuronOCL.getGradient(),NeuronOCL.getGradient(),NeuronOCL.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(NeuronOCL)
 
 //---
    if(!Embedding.CalcHiddenGradients(cHC_emb.AsObject()))
@@ -5747,8 +5725,7 @@ bool CNeuronHimNetSpatEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       !temp.Init(0,index,OpenCL,units,window,window_out,cheb_k,embed_dim,optimization,iBatch)||
       !cGRCUs.Add(temp))
      {
-      DeleteObj(temp)
-      ReturnFalse
+      DeleteObjAndFalse(temp)
      }
 
    for(uint i=1;i<layers;i++)
@@ -5760,8 +5737,7 @@ bool CNeuronHimNetSpatEncoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
          !temp.Init(0,index,OpenCL,units,window_out,window_out,cheb_k,2*embed_dim,optimization,iBatch)||
          !cGRCUs.Add(temp))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
      }
 
@@ -6714,8 +6690,7 @@ bool CNeuronHimNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !temp.Init(0,index,OpenCL,units,window,window_out,cheb_k,embed_dim,optimization,iBatch)||
       !cGRCUs.Add(temp))
      {
-      DeleteObj(temp)
-      ReturnFalse
+      DeleteObjAndFalse(temp)
      }
 
    for(uint i=1;i<layers;i++)
@@ -6727,8 +6702,7 @@ bool CNeuronHimNetDecoder::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !temp.Init(0,index,OpenCL,units,window_out,window_out,cheb_k,2*embed_dim,optimization,iBatch)||
          !cGRCUs.Add(temp))
         {
-         DeleteObj(temp)
-         ReturnFalse
+         DeleteObjAndFalse(temp)
         }
      }
 
@@ -7774,8 +7748,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,time_steps,time_steps,embedding_dim,variables,1,optimization,iBatch)||
       !cEmbedding.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
 
@@ -7789,8 +7762,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                     embedding_dim,variables,1,optimization,iBatch)||
          !cEmbedding.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
      }
@@ -7802,8 +7774,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cEmbedding.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
 
@@ -7829,8 +7800,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !gcru.Init(0,index,OpenCL,variables,embedding_dim,sparse_dimension,optimization,iBatch)||
          !cGCRU.Add(gcru))
         {
-         DeleteObj(gcru)
-         ReturnFalse
+         DeleteObjAndFalse(gcru)
         }
      }
 
@@ -7845,8 +7815,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                  forecast,variables,1,optimization,iBatch)||
       !cProjection.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
 
@@ -7860,8 +7829,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                     forecast,variables,1,optimization,iBatch)||
          !cProjection.Add(conv))
         {
-         DeleteObj(conv)
-         ReturnFalse
+         DeleteObjAndFalse(conv)
         }
       conv.SetActivationFunction(SoftPlus);
      }
@@ -7873,8 +7841,7 @@ bool CNeuronSAGDFN::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
       !cProjection.Add(norm))
      {
-      DeleteObj(norm)
-      ReturnFalse
+      DeleteObjAndFalse(norm)
      }
    norm.SetActivationFunction(None);
 
@@ -8448,8 +8415,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(experts,index,OpenCL,window,window,experts,units,1,optimization,iBatch)||
       !acProbability.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -8459,8 +8425,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !neuron.Init(0,index,OpenCL,experts,optimization,iBatch)||
       !acProbability.Add(neuron))
      {
-      DeleteObj(neuron)
-      ReturnFalse
+      DeleteObjAndFalse(neuron)
      }
    index++;
    dout=new CNeuronDropoutOCL();
@@ -8469,8 +8434,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !dout.Init(0,index,OpenCL,experts,dropout,optimization,iBatch)||
       !acProbability.Add(dout))
      {
-      DeleteObj(dout)
-      ReturnFalse
+      DeleteObjAndFalse(dout)
      }
    index++;
    softmax=new CNeuronSoftMaxOCL();
@@ -8479,8 +8443,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !softmax.Init(0,index,OpenCL,experts,optimization,iBatch)||
       !acProbability.Add(softmax))
      {
-      DeleteObj(softmax)
-      ReturnFalse
+      DeleteObjAndFalse(softmax)
      }
    softmax.SetHeads(1);
 
@@ -8494,8 +8457,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,window,window,2*emb_dimension,units,1,optimization,iBatch)||
       !acDataEmb.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(SoftPlus);
    index++;
@@ -8505,8 +8467,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,index,OpenCL,2*emb_dimension,2*emb_dimension,emb_dimension,units,1,optimization,iBatch)||
       !acDataEmb.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(None);
    index++;
@@ -8516,8 +8477,7 @@ bool CNeuronGraphons::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,index,OpenCL,units,emb_dimension,optimization,iBatch)||
       !acDataEmb.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    transp.SetActivationFunction((ENUM_ACTIVATION)conv.Activation());
 
@@ -8588,11 +8548,7 @@ bool CNeuronGraphons::feedForward(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(cGraphs.Activation()!=None)
-      if(!Activation(cGraphs.getOutput(),cGraphs.getOutput(),cGraphs.Activation()))
-        {
-         ReturnFalse
-        }
+   dActivation(cGraphs)
 
 //--- result
    if(!MatMul(acProbability[-1].getOutput(),cGraphs.getOutput(),Output,1,experts,units*units,1,false))
@@ -8959,10 +8915,7 @@ bool CNeuronSparseSoftMax::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iDimensionIn)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iDimensionIn)
 
 //---
    return(true);

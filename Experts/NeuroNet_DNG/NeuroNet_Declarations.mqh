@@ -139,10 +139,16 @@ public:
    //--- second moment in Adam optimization
    float vt;
 
+//+------------------------------------------------------------------+
+//| CConnection - Initialize the object state                        |
+//+------------------------------------------------------------------+
    /// Initialize the connection state.
    /// @param[in] w Initial weight.
    CConnection(float w) { weight=w; deltaWeight=0; mt=0; vt=0; }
 
+//+------------------------------------------------------------------+
+//| ~CConnection - Release the object state                          |
+//+------------------------------------------------------------------+
    /// Destroy the connection using automatic member cleanup.
    ~CConnection() {};
 
@@ -153,6 +159,9 @@ public:
    //--- load method @param[in] file_handle handle of file @return logical result of operation
    virtual bool Load(int const file_handle);
 
+//+------------------------------------------------------------------+
+//| Type - Identify the network layer type                           |
+//+------------------------------------------------------------------+
    /// Return the connection type identifier.
    /// @return The connection type.
    virtual int Type(void)const
@@ -170,10 +179,16 @@ public:
 class CArrayCon:public CArrayObj
   {
 public:
+//+------------------------------------------------------------------+
+//| CArrayCon - Initialize the object state                          |
+//+------------------------------------------------------------------+
    //--- CArrayCon - Use the default member initialization
    /// Constructor
                      CArrayCon(void){};
 
+//+------------------------------------------------------------------+
+//| ~CArrayCon - Release the object state                            |
+//+------------------------------------------------------------------+
    //--- ~CArrayCon - Use automatic member cleanup
    /// Destructor
    ~CArrayCon(void) {};
@@ -183,14 +198,18 @@ public:
    virtual bool CreateElement(int const index);
 
    //--- increase number of elements in array
-   //--- IncreaseTotal - Return the increase total
+//+------------------------------------------------------------------+
+//| IncreaseTotal - Return the increase total                        |
+//+------------------------------------------------------------------+
    virtual void IncreaseTotal()
      {
       m_data_total++;
      }
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defArrayConnects);
@@ -252,7 +271,9 @@ public:
    virtual bool Init(uint numOutputs,uint myIndex,ENUM_OPTIMIZATION optimization_type);
 
    //--- set the type of activation function (#ENUM_ACTIVATION)
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)
      {
       activation=value;
@@ -260,7 +281,9 @@ public:
 
    //---
    //--- set the output value
-   //--- setOutputVal - Set output val
+//+------------------------------------------------------------------+
+//| setOutputVal - Set output val                                    |
+//+------------------------------------------------------------------+
    virtual void setOutputVal(float val)
      {
       prevVal=outputVal;
@@ -268,35 +291,45 @@ public:
      }
 
    //--- return result of feed forward operations.@return Output value
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual float getOutputVal()
      {
       return(outputVal);
      }
 
    //--- return result of feed forward operations at previous iteration.@return Previous output value
-   //--- getPrevVal - Read the previous output values
+//+------------------------------------------------------------------+
+//| getPrevVal - Read the previous output values                     |
+//+------------------------------------------------------------------+
    virtual float getPrevVal()
      {
       return(prevVal);
      }
 
    //--- set gradient value to neuron.
-   //--- setGradient - Set gradient
+//+------------------------------------------------------------------+
+//| setGradient - Set gradient                                       |
+//+------------------------------------------------------------------+
    virtual void setGradient(float val)
      {
       gradient=val;
      }
 
    //--- return gradient of neuron.@return Gradient
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual float getGradient()
      {
       return(gradient);
      }
 
    //--- method to get access to array of connections.@return Pointer to connections array
-   //--- getConnections - Return the outgoing connections
+//+------------------------------------------------------------------+
+//| getConnections - Return the outgoing connections                 |
+//+------------------------------------------------------------------+
    virtual CArrayCon *getConnections()
      {
       return(Connections);
@@ -306,14 +339,18 @@ public:
    virtual float activationFunctionDerivative(float x);
 
    //--- calculate derivative of Sigmoid function.@param x Input data@return Derivative
-   //--- SigmoidFunctionDerivative - Return sigmoid function derivative
+//+------------------------------------------------------------------+
+//| SigmoidFunctionDerivative - Return sigmoid function derivative   |
+//+------------------------------------------------------------------+
    virtual float SigmoidFunctionDerivative(float x)
      {
       return(x*(1-x));
      }
 
    //--- calculate derivative of \f$tanh(x)\f$.@param x Input data@return Derivative
-   //--- TanhFunctionDerivative - Return the tanh function derivative
+//+------------------------------------------------------------------+
+//| TanhFunctionDerivative - Return the tanh function derivative     |
+//+------------------------------------------------------------------+
    virtual float TanhFunctionDerivative(float x)
      {
       return((1+x)*(1-x));
@@ -338,7 +375,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronBase);
@@ -346,21 +385,27 @@ public:
 protected:
    //---
    //--- feed Forward method.@param prevLayer Pointer to previos layer.
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CLayer*prevLayer)
      {
       ReturnFalse
      }
 
    //--- method to transfer gradient to previous layer. @param nextLayer Pointer to next layer.
-   //--- calcHiddenGradients - Reject the unsupported operation
+//+------------------------------------------------------------------+
+//| calcHiddenGradients - Reject the unsupported operation           |
+//+------------------------------------------------------------------+
    virtual bool calcHiddenGradients(CLayer*&nextLayer)
      {
       ReturnFalse
      }
 
    //--- method for updating weights.@param prevLayer Pointer to previos layer.
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CLayer*&prevLayer)
      {
       ReturnFalse
@@ -370,21 +415,27 @@ protected:
    virtual float activationFunction(float x);
 
    //--- calculating Sigmoid \f$\frac{1}{1+e^x}\f$.@param x Input data.@return Result of calculation
-   //--- SigmoidFunction - Return the sigmoid function
+//+------------------------------------------------------------------+
+//| SigmoidFunction - Return the sigmoid function                    |
+//+------------------------------------------------------------------+
    virtual float SigmoidFunction(float x)
      {
       return((float)MathPow(1+exp(-x),-1));
      }
 
    //--- calculating \f$tanh(x)\f$.@param x Input data.@return Result of calculation
-   //--- TanhFunction - Return the tanh function
+//+------------------------------------------------------------------+
+//| TanhFunction - Return the tanh function                          |
+//+------------------------------------------------------------------+
    virtual float TanhFunction(float x)
      {
       return((float)tanh(x));
      }
 
    //--- method for getting a pointer to the resulting neural layer. Not used in fully connected neural networks.@return Pointer to layer.
-   //--- getOutputLayer - Access the output layer
+//+------------------------------------------------------------------+
+//| getOutputLayer - Access the output layer                         |
+//+------------------------------------------------------------------+
    virtual CLayer *getOutputLayer(void)
      {
       return(NULL);
@@ -411,10 +462,16 @@ bool CNeuronBase::Load(int const file_handle)
 class CNeuron:public CNeuronBase
   {
 public:
+//+------------------------------------------------------------------+
+//| CNeuron - Initialize the object state                            |
+//+------------------------------------------------------------------+
    //--- CNeuron - Use the default member initialization
    /// Constructor
                      CNeuron(void){};
 
+//+------------------------------------------------------------------+
+//| ~CNeuron - Release the object state                              |
+//+------------------------------------------------------------------+
    //--- ~CNeuron - Release object resources
    /// Destructor
    ~CNeuron(void) { Connections.Shutdown(); }
@@ -427,7 +484,9 @@ public:
    virtual float sumDOW(CLayer*&nextLayer);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuron);
@@ -457,11 +516,6 @@ protected:
    int                  m_gradient_buffer;
    uint                 m_gradient_capacity;
    uint                 m_gradient_lanes;
-   bool GradientWorkspace(const uint count);
-   bool ReduceGradient(const int source,const uint first,const uint count);
-   int GradientArgument(const int kernel) const;
-   bool MeasureGradient(const int kernel,const int argument,const int dimensions,
-                        const uint&offset[],const uint&global[],const uint&local[]);
    CAlphaGenPPOProfile m_cPPOProfile;
 #ifdef ALPHAGEN_TEST_DIAGNOSTICS
    int   m_ag_trace_file;
@@ -477,6 +531,9 @@ public:
    bool Supports12(const string version,const string prefix) const;
    bool DeviceLimits(const int device,long &local_bytes,long &global_bytes,long &allocation);
 
+//+------------------------------------------------------------------+
+//| COpenCLMy - Initialize the object state                          |
+//+------------------------------------------------------------------+
    //--- COpenCLMy - Initialize the object state
    /// Constructor
                      COpenCLMy(CNet*owner=NULL):m_inference_owner(owner),m_gradient_buffer(INVALID_HANDLE),
@@ -486,7 +543,9 @@ public:
 #endif
                      {};
 
-   //--- Profile - Return the profile
+//+------------------------------------------------------------------+
+//| Profile - Return the profile                                     |
+//+------------------------------------------------------------------+
    CAlphaGenPPOProfile *Profile(void)
      {
       return(GetPointer(m_cPPOProfile));
@@ -506,44 +565,36 @@ public:
 
 #endif
    //--- The same context owns the temporary reduction buffer and its kernels.
-   void Shutdown(void)
-     {
-      m_gradient_buffer=INVALID_HANDLE;
-      m_gradient_capacity=0;
-      m_gradient_lanes=0;
-      COpenCL::Shutdown();
-     }
+   void Shutdown(void);
+//+------------------------------------------------------------------+
+//| Execute - Enqueue a kernel with the selected work size           |
+//+------------------------------------------------------------------+
    bool Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[])
      {
       uint local[];
       return(Execute(kernel,dimensions,offset,global,local));
      }
-   bool Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[],const uint&local[])
-     {
-      int argument=GradientArgument(kernel);
-      if(argument>=0&&!MeasureGradient(kernel,argument,dimensions,offset,global,local))
-        {
-         ReturnFalse
-        }
-      bool result=ArraySize(local)>0?COpenCL::Execute(kernel,dimensions,offset,global,local):
-                  COpenCL::Execute(kernel,dimensions,offset,global);
-#ifdef ALPHAGEN_TEST_DIAGNOSTICS
-      if(result)m_ag_last_kernel=kernel;
-#endif
-      return(result);
-     }
+   bool Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[],const uint&local[]);
    bool Initialize(const string program,const bool show_log=true);
 
-   //--- IsCollectingSelectiveKernels - Report inactive collection
+//+------------------------------------------------------------------+
+//| IsCollectingSelectiveKernels - Report inactive collection        |
+//+------------------------------------------------------------------+
    virtual bool IsCollectingSelectiveKernels(void) const { return(false); }
 
-   //--- RegisterSelectiveLayer - Accept registration without collection
+//+------------------------------------------------------------------+
+//| RegisterSelectiveLayer - Accept registration without collection  |
+//+------------------------------------------------------------------+
    virtual bool RegisterSelectiveLayer(const int type,const ENUM_OPTIMIZATION optimizer) { return(true); }
 #ifdef NN_OPENCL_DEFERRED_PILOT
-   //--- IsCollectingKernels - Report that kernel collection is inactive
+//+------------------------------------------------------------------+
+//| IsCollectingKernels - Report that kernel collection is inactive  |
+//+------------------------------------------------------------------+
    virtual bool IsCollectingKernels(void) const { return(false); }
 
-   //--- RequireDeferredKernel - Report no deferred kernels
+//+------------------------------------------------------------------+
+//| RequireDeferredKernel - Report no deferred kernels               |
+//+------------------------------------------------------------------+
    virtual bool RequireDeferredKernel(const int kernel_id) { return(false); }
 #endif
    template<typename T>
@@ -557,13 +608,17 @@ public:
    int AddBuffer(uint size_in_bytes,const uint flags);
 
    //---
-   //--- GetMaxLocalSize - Read the max local size
+//+------------------------------------------------------------------+
+//| GetMaxLocalSize - Read the max local size                        |
+//+------------------------------------------------------------------+
    long  GetMaxLocalSize(const int dimension)const
      {
       return(uLocalDimension.data[dimension]);
      }
 
-   //--- GetMaxWorkGroupSize - Read the max work group size
+//+------------------------------------------------------------------+
+//| GetMaxWorkGroupSize - Read the max work group size               |
+//+------------------------------------------------------------------+
    long  GetMaxWorkGroupSize(void)const
      {
       return(uMaxWorkGroup.data[0]);
@@ -575,7 +630,43 @@ public:
    //--- AlphaGenGroupSize - Implement AlphaGenGroupSize
    uint AlphaGenGroupSize(const int kernel,const uint maximum,const uint minimum);
 
+protected:
+   bool GradientWorkspace(const uint count);
+   bool ReduceGradient(const int source,const uint first,const uint count);
+   int GradientArgument(const int kernel) const;
+   bool MeasureGradient(const int kernel,const int argument,const int dimensions,
+                        const uint&offset[],const uint&global[],const uint&local[]);
   };
+//+------------------------------------------------------------------+
+//| Shutdown - Reset the gradient workspace and release OpenCL       |
+//+------------------------------------------------------------------+
+void COpenCLMy::Shutdown(void)
+  {
+   m_gradient_buffer=INVALID_HANDLE;
+   m_gradient_capacity=0;
+   m_gradient_lanes=0;
+   COpenCL::Shutdown();
+  }
+
+//+------------------------------------------------------------------+
+//| Execute - Measure gradients and enqueue the requested kernel     |
+//+------------------------------------------------------------------+
+bool COpenCLMy::Execute(const int kernel,const int dimensions,const uint&offset[],const uint&global[],const uint&local[])
+  {
+   int argument=GradientArgument(kernel);
+   if(argument>=0&&!MeasureGradient(kernel,argument,dimensions,offset,global,local))
+     {
+      ReturnFalse
+     }
+   bool result=ArraySize(local)>0?COpenCL::Execute(kernel,dimensions,offset,global,local):
+               COpenCL::Execute(kernel,dimensions,offset,global);
+#ifdef ALPHAGEN_TEST_DIAGNOSTICS
+   if(result)
+      m_ag_last_kernel=kernel;
+#endif
+   return(result);
+  }
+
 
 //+------------------------------------------------------------------+
 //| ~COpenCLMy - Release kernel and trace resources                  |
@@ -586,7 +677,8 @@ COpenCLMy::~COpenCLMy(void)
    if(m_ag_trace_file!=INVALID_HANDLE)
       FileClose(m_ag_trace_file);
 #endif
-   for(int i=0;i<m_kernels_total;i++)KernelFree(i);
+   for(int i=0;i<m_kernels_total;i++)
+      KernelFree(i);
   }
 
 //+------------------------------------------------------------------+
@@ -635,7 +727,8 @@ void COpenCLMy::TraceWrite(const string phase,const int buffer,const uint offset
    string kernel=m_ag_last_kernel>=0?GetKernelName(m_ag_last_kernel):"none";
    string line=StringFormat("%s seq=%I64u time=%s buffer=%d offset_bytes=%u array_start=%u count=%u element_bytes=%u last_enqueued=%s error=%d",
                             phase,m_ag_write_sequence,TimeToString(TimeCurrent(),TIME_DATE|TIME_SECONDS),buffer,offset,start,count,width,kernel,error);
-   while(StringLen(line)<512)line+=" ";
+   while(StringLen(line)<512)
+      line+=" ";
    FileSeek(m_ag_trace_file,0,SEEK_SET);
    FileWriteString(m_ag_trace_file,line+"\r\n");
    FileFlush(m_ag_trace_file);
@@ -677,6 +770,9 @@ public:
    /// Constructor
                      CLayer(uint outputs=0,int handle=INVALID_HANDLE,COpenCLMy*OpenCL=NULL);
 
+//+------------------------------------------------------------------+
+//| ~CLayer - Release the object state                               |
+//+------------------------------------------------------------------+
    //---< @param[in] outputs Number of output connections from 1 neuron to neurons in next layer @param[in] handle File handle for download result of previous study @param[in] OpenCL Pointer to class for working with OpenCL
    //--- ~CLayer - Use automatic member cleanup
    /// Destructor
@@ -687,14 +783,18 @@ public:
    virtual bool CreateElement(int const index);
 
    //--- method for increase number of items in layer
-   //--- IncreaseTotal - Return the increase total
+//+------------------------------------------------------------------+
+//| IncreaseTotal - Return the increase total                        |
+//+------------------------------------------------------------------+
    virtual void IncreaseTotal()
      {
       m_data_total++;
      }
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defLayer);
@@ -703,7 +803,9 @@ public:
    //--- load method @param[in] file_handle handle of file @return logical result of operation
    virtual bool Load(const int file_handle);
 
-   //--- Outputs - Return the outputs
+//+------------------------------------------------------------------+
+//| Outputs - Return the outputs                                     |
+//+------------------------------------------------------------------+
    virtual uint Outputs(void)
      {
       return(iOutputs);
@@ -718,10 +820,14 @@ public:
    //--- At
    CObject      *At(const int index)const;
 
-   //--- operator[] - Access a neuron by index
+//+------------------------------------------------------------------+
+//| operator[] - Access a neuron by index                            |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *operator[](const int index)const{return((CNeuronBaseOCL*)At(index));}
 
-   //--- AsObject - Expose this instance as an object
+//+------------------------------------------------------------------+
+//| AsObject - Expose this instance as an object                     |
+//+------------------------------------------------------------------+
    virtual CObject        *AsObject(void)
      {
       return(GetPointer(this));
@@ -750,10 +856,16 @@ CObject      * CLayer::At(const int index) const
 class CArrayLayer:public CArrayObj
   {
 public:
+//+------------------------------------------------------------------+
+//| CArrayLayer - Initialize the object state                        |
+//+------------------------------------------------------------------+
    //--- CArrayLayer - Use the default member initialization
    /// Constructor
                      CArrayLayer(void){};
 
+//+------------------------------------------------------------------+
+//| ~CArrayLayer - Release the object state                          |
+//+------------------------------------------------------------------+
    //--- ~CArrayLayer - Use automatic member cleanup
    /// Destructor
    ~CArrayLayer(void) {};
@@ -763,7 +875,9 @@ public:
    virtual bool CreateElement(uint neurons,uint outputs);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defArrayLayer);
@@ -789,6 +903,9 @@ protected:
    //--- size of step
    int iStep;
 public:
+//+------------------------------------------------------------------+
+//| CNeuronProof - Initialize the object state                       |
+//+------------------------------------------------------------------+
    //--- CNeuronProof - Use the default member initialization
    /// Constructor
                      CNeuronProof(void){};
@@ -805,7 +922,9 @@ public:
    //---< Method of initialization class.@param numOutputs Number of connections to next layer.@param myIndex Index of neuron in layer.@param window Size of input window @param step Step size.@param units_countNumber of neurons.@param optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- method for getting a pointer to the resulting neural layer. Not used in fully connected neural networks.@return Pointer to layer.
-   //--- getOutputLayer - Access the output layer
+//+------------------------------------------------------------------+
+//| getOutputLayer - Access the output layer                         |
+//+------------------------------------------------------------------+
    virtual CLayer *getOutputLayer(void)
      {
       return(OutputLayer);
@@ -825,7 +944,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronProof);
@@ -852,10 +973,16 @@ protected:
    //--- pReLU param
    float param;
 public:
+//+------------------------------------------------------------------+
+//| CNeuronConv - Initialize the object state                        |
+//+------------------------------------------------------------------+
    //--- CNeuronConv - Initialize the object state
    /// Constructor
                      CNeuronConv():param((float)0.01){};
 
+//+------------------------------------------------------------------+
+//| ~CNeuronConv - Release the object state                          |
+//+------------------------------------------------------------------+
    //--- ~CNeuronConv - Use automatic member cleanup
    /// Destructor
    ~CNeuronConv(void)             { };
@@ -871,7 +998,9 @@ public:
    virtual float activationFunctionDerivative(float x);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronConv);
@@ -946,6 +1075,9 @@ public:
    /// Constructor
                      CLayerDescription(void);
 
+//+------------------------------------------------------------------+
+//| ~CLayerDescription - Release the object state                    |
+//+------------------------------------------------------------------+
    //--- ~CLayerDescription - Use automatic member cleanup
    /// Destructor
    ~CLayerDescription(void) {};
@@ -954,7 +1086,9 @@ public:
    virtual bool Copy(CLayerDescription*source);
 
    //---
-   //--- operator= - Copy the layer description
+//+------------------------------------------------------------------+
+//| operator= - Copy the layer description                           |
+//+------------------------------------------------------------------+
    virtual bool operator=(CLayerDescription*source){return(Copy(source));}
   };
 //+------------------------------------------------------------------+
@@ -999,7 +1133,9 @@ protected:
    bool bWeightsUpdate;
 public:
    /// Constructor
-   //--- CNet - Implement CNet
+//+------------------------------------------------------------------+
+//| CNet - Implement CNet                                            |
+//+------------------------------------------------------------------+
                      CNet(void)
       :m_inference_load_active(false),
                      pendingOpenCL(NULL),
@@ -1009,7 +1145,9 @@ public:
       Create(NULL);
      }
 
-   //--- CNet - Implement CNet
+//+------------------------------------------------------------------+
+//| CNet - Implement CNet                                            |
+//+------------------------------------------------------------------+
                      CNet(CArrayObj*Description)
       :m_inference_load_active(false),
                      pendingOpenCL(NULL),
@@ -1076,7 +1214,9 @@ public:
    void getResults(float&resultVals[]);
 
    //--- method to check quality of study. @return Average error
-   //--- getRecentAverageError - Read the recent average error
+//+------------------------------------------------------------------+
+//| getRecentAverageError - Read the recent average error            |
+//+------------------------------------------------------------------+
    float getRecentAverageError()
      {
       return(recentAverageError);
@@ -1106,7 +1246,9 @@ public:
              bool     common=true
                                );
 
-   //--- InferenceRuntimeLoadActive - Check owned inference load state
+//+------------------------------------------------------------------+
+//| InferenceRuntimeLoadActive - Check owned inference load state    |
+//+------------------------------------------------------------------+
    bool InferenceRuntimeLoadActive(const COpenCLMy*receiver)const
      {
       return(m_inference_load_active&&bOwnOpenCL&&pendingOpenCL==NULL&&receiver==opencl);
@@ -1121,7 +1263,9 @@ public:
    virtual bool Load(const int file_handle);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNet);
@@ -1131,7 +1275,9 @@ public:
    virtual bool TrainMode(bool flag);
 
    //--- enable or freeze trainable-parameter writes while retaining backpropagation.
-   //--- SetWeightsUpdate - Set weights update
+//+------------------------------------------------------------------+
+//| SetWeightsUpdate - Set weights update                            |
+//+------------------------------------------------------------------+
    virtual bool SetWeightsUpdate(const bool flag)
      {
       bWeightsUpdate=flag;
@@ -1140,7 +1286,9 @@ public:
      }
 
    //--- return the trainable-parameter write permission.
-   //--- WeightsUpdateEnabled - Check if weight updates are enabled
+//+------------------------------------------------------------------+
+//| WeightsUpdateEnabled - Check if weight updates are enabled       |
+//+------------------------------------------------------------------+
    virtual bool WeightsUpdateEnabled(void)const
      {
       return(bWeightsUpdate);
@@ -1172,13 +1320,17 @@ public:
    virtual bool      SupportsOpenCLChecked(void)const;
    virtual bool      SetOpenCLChecked(COpenCLMy*obj);
 
-   //--- IsOpenCLTransferReady - Check OpenCL transfer readiness
+//+------------------------------------------------------------------+
+//| IsOpenCLTransferReady - Check OpenCL transfer readiness          |
+//+------------------------------------------------------------------+
    virtual bool      IsOpenCLTransferReady(void)const
      {
       return(pendingOpenCL==NULL);
      }
 
-   //--- GetOpenCL - Return the OpenCL context
+//+------------------------------------------------------------------+
+//| GetOpenCL - Return the OpenCL context                            |
+//+------------------------------------------------------------------+
    virtual COpenCLMy *GetOpenCL(void)
      {
       return(opencl);
@@ -1265,7 +1417,9 @@ public:
    //---< Unit initialization method. Detailed description on <A HREF="https://www.mql5.com/ru/articles/8385#para51">the link.</A>
    //---
    //--- method for getting a pointer to the resulting neural layer. Not used in fully connected neural networks.@return Pointer to layer.
-   //--- getOutputLayer - Access the output layer
+//+------------------------------------------------------------------+
+//| getOutputLayer - Access the output layer                         |
+//+------------------------------------------------------------------+
    virtual CLayer *getOutputLayer(void)
      {
       return(OutputLayer);
@@ -1281,7 +1435,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronLSTM);
@@ -1324,14 +1480,18 @@ protected:
    int  m_myIndex;
    uint m_adam_step;
 public:
-   //--- AdamBlockStep - Start each matrix at the restored layer step
+//+------------------------------------------------------------------+
+//| AdamBlockStep - Start each matrix at the restored layer step     |
+//+------------------------------------------------------------------+
    uint AdamBlockStep(const uint start)
      {
       if(!m_adam_step)
          m_adam_step=start;
       return(m_adam_step);
      }
-   //--- AdvanceAdamBlock - Update the layer high-water mark after enqueue
+//+------------------------------------------------------------------+
+//| AdvanceAdamBlock - Update the layer high-water mark after enq... |
+//+------------------------------------------------------------------+
    void AdvanceAdamBlock(uint &next)
      {
       m_adam_step++;
@@ -1384,31 +1544,41 @@ public:
    virtual int GetData(CArrayFloat*values);
 
    //--- get buffer index @return Index
-   //--- GetIndex - Read the index
+//+------------------------------------------------------------------+
+//| GetIndex - Read the index                                        |
+//+------------------------------------------------------------------+
    virtual int   GetIndex(void)const
      {
       return(m_myIndex);
      }
 
-   //--- Maximum - Return the maximum
+//+------------------------------------------------------------------+
+//| Maximum - Return the maximum                                     |
+//+------------------------------------------------------------------+
    virtual float Maximum(void)
      {
       return(m_data[Argmax()]);
      }
 
-   //--- Minimum - Return the minimum
+//+------------------------------------------------------------------+
+//| Minimum - Return the minimum                                     |
+//+------------------------------------------------------------------+
    virtual float Minimum(void)
      {
       return(m_data[Argmin()]);
      }
 
-   //--- Argmax - Return the argmax
+//+------------------------------------------------------------------+
+//| Argmax - Return the argmax                                       |
+//+------------------------------------------------------------------+
    virtual int   Argmax(void)
      {
       return(ArrayMaximum(m_data,0,m_data_total));
      }
 
-   //--- Argmin - Return the argmin
+//+------------------------------------------------------------------+
+//| Argmin - Return the argmin                                       |
+//+------------------------------------------------------------------+
    virtual int   Argmin(void)
      {
       return(ArrayMinimum(m_data,0,m_data_total));
@@ -1421,13 +1591,17 @@ public:
    virtual bool AssignArray(const vector<float>&src);
    virtual bool AssignArray(const CArrayFloat*obj);
 
-   //--- AssignArray - Return the assign array
+//+------------------------------------------------------------------+
+//| AssignArray - Return the assign array                            |
+//+------------------------------------------------------------------+
    virtual bool AssignArray(const CBufferFloat*obj)
      {
       return(AssignArray((CArrayFloat*)obj));
      }
 
-   //--- AddArray - Add array
+//+------------------------------------------------------------------+
+//| AddArray - Add array                                             |
+//+------------------------------------------------------------------+
    virtual bool AddArray(const CBufferFloat*src)
      {
       return(CArrayFloat::AddArray((CArrayFloat*)src));
@@ -1447,7 +1621,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defBufferDouble);
@@ -1461,16 +1637,22 @@ public:
    virtual bool Load(const int file_handle);
 
    //---
-   //--- GetOpenCL - Return the OpenCL context
+//+------------------------------------------------------------------+
+//| GetOpenCL - Return the OpenCL context                            |
+//+------------------------------------------------------------------+
    virtual COpenCL *GetOpenCL(void)const
      {
       return(OpenCL);
      }
 
-   //--- operator= - Copy the float buffer
+//+------------------------------------------------------------------+
+//| operator= - Copy the float buffer                                |
+//+------------------------------------------------------------------+
    bool            operator=(const CBufferFloat*obj){return(AssignArray(obj));}
 
-   //--- operator[] - Access a float by index
+//+------------------------------------------------------------------+
+//| operator[] - Access a float by index                             |
+//+------------------------------------------------------------------+
    float           operator[](const int index)const
      {
       if(index<0)
@@ -1519,31 +1701,41 @@ public:
    void         Clear(void);
    bool         Begin(COpenCLMy*context,const ulong owner,const ulong state);
 
-   //--- Rewind - Process rewind
+//+------------------------------------------------------------------+
+//| Rewind - Process rewind                                          |
+//+------------------------------------------------------------------+
    void         Rewind(void)
      {
       m_cursor=0;
      }
 
-   //--- Complete - Check complete
+//+------------------------------------------------------------------+
+//| Complete - Check complete                                        |
+//+------------------------------------------------------------------+
    bool         Complete(void)const
      {
       return(m_cursor==ArraySize(m_kind));
      }
 
-   //--- Context - Return the context
+//+------------------------------------------------------------------+
+//| Context - Return the context                                     |
+//+------------------------------------------------------------------+
    COpenCLMy    *Context(void)const
      {
       return(m_context);
      }
 
-   //--- Owner - Return the owner
+//+------------------------------------------------------------------+
+//| Owner - Return the owner                                         |
+//+------------------------------------------------------------------+
    ulong        Owner(void)const
      {
       return(m_owner);
      }
 
-   //--- State - Return the state
+//+------------------------------------------------------------------+
+//| State - Return the state                                         |
+//+------------------------------------------------------------------+
    ulong        State(void)const
      {
       return(m_state);
@@ -1577,13 +1769,17 @@ public:
    bool         Begin(COpenCLMy*context,const uint rows,const ulong owner,const ulong state);
    CBufferFloat *Take(const uint count);
 
-   //--- Context - Return the context
+//+------------------------------------------------------------------+
+//| Context - Return the context                                     |
+//+------------------------------------------------------------------+
    COpenCLMy    *Context(void)const
      {
       return(m_context);
      }
 
-   //--- Rows - Return the rows
+//+------------------------------------------------------------------+
+//| Rows - Return the rows                                           |
+//+------------------------------------------------------------------+
    uint         Rows(void)const
      {
       return(m_rows);
@@ -1654,7 +1850,9 @@ public:
 
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- GetOpenCL - Return the OpenCL context
+//+------------------------------------------------------------------+
+//| GetOpenCL - Return the OpenCL context                            |
+//+------------------------------------------------------------------+
    COpenCLMy    *GetOpenCL(void)const
      {
       return(OpenCL);
@@ -1673,7 +1871,9 @@ public:
 
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object. #param[in] numNeurons Number of neurons in layer @param optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //--- set the type of activation function (#ENUM_ACTIVATION)
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)
      {
       activation=value;
@@ -1681,21 +1881,27 @@ public:
 
    //---
    //--- get index of output buffer @return Index
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void)const
      {
       return(Output.GetIndex());
      }
 
    //--- get index of previous iteration output buffer @return Index
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int getPrevOutIndex(void)const
      {
       return(PrevOutput.GetIndex());
      }
 
    //--- get index of gradient buffer @return Index
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int  getGradientIndex(void)const
      {
       return(Gradient.GetIndex());
@@ -1704,7 +1910,9 @@ public:
    virtual bool SetOutput(CBufferFloat*buffer,bool delete_prev=true);
 
    //--- method for change index of gradient buffer.@param[in] New index of buffer
-   //--- SetGradientIndex - Set the gradient buffer index
+//+------------------------------------------------------------------+
+//| SetGradientIndex - Set the gradient buffer index                 |
+//+------------------------------------------------------------------+
    virtual bool SetGradientIndex(int index)
      {
       return(Gradient.BufferSet(index));
@@ -1715,38 +1923,50 @@ public:
    virtual int getWeightsIndex(void)const;
 
    //--- get index of delta weights matrix buffer (SGD)@return Index
-   //--- getDeltaWeightsIndex - Read the delta weights index
+//+------------------------------------------------------------------+
+//| getDeltaWeightsIndex - Read the delta weights index              |
+//+------------------------------------------------------------------+
    virtual int getDeltaWeightsIndex(void)const
      {
       return(DeltaWeights.GetIndex());
      }
 
    //--- get index of first momentum matrix buffer (Adam)@return Index
-   //--- AdvanceAdamStep - Commit an externally managed parameter update
+//+------------------------------------------------------------------+
+//| AdvanceAdamStep - Commit an externally managed parameter update  |
+//+------------------------------------------------------------------+
    void AdvanceAdamStep(void)
      {
       t++;
      }
-   //--- AdamScale - Use the next serialized update number
+//+------------------------------------------------------------------+
+//| AdamScale - Use the next serialized update number                |
+//+------------------------------------------------------------------+
    float AdamScale(void)const
      {
       return(AdamCorrection(t));
      }
 
-   //--- getFirstMomentumIndex - Read the first momentum index
+//+------------------------------------------------------------------+
+//| getFirstMomentumIndex - Read the first momentum index            |
+//+------------------------------------------------------------------+
    virtual int getFirstMomentumIndex(void)const
      {
       return(FirstMomentum.GetIndex());
      }
 
    //--- get index of Second momentum matrix buffer (Adam)@return Index
-   //--- getSecondMomentumIndex - Read the second momentum index
+//+------------------------------------------------------------------+
+//| getSecondMomentumIndex - Read the second momentum index          |
+//+------------------------------------------------------------------+
    virtual int getSecondMomentumIndex(void)const
      {
       return(SecondMomentum.GetIndex());
      }
 
-   //--- getWeightsSAMIndex - Return the SAM weights buffer index
+//+------------------------------------------------------------------+
+//| getWeightsSAMIndex - Return the SAM weights buffer index         |
+//+------------------------------------------------------------------+
    virtual int getWeightsSAMIndex(void)const
      {
       return(-1);
@@ -1754,122 +1974,158 @@ public:
 
    //---
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])
      {
       return(Output.GetData(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)
      {
       return(Output.GetData(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)
      {
       return(Output.GetData(values));
      }
 
    //--- get values of previous iteration output buffer @param[out] values Array of data @return number of items
-   //--- getPrevVal - Read the previous output values
+//+------------------------------------------------------------------+
+//| getPrevVal - Read the previous output values                     |
+//+------------------------------------------------------------------+
    virtual int getPrevVal(float&values[])
      {
       return(PrevOutput.GetData(values));
      }
 
    //--- get values of gradient buffer @param[out] values Array of data @return number of items
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])
      {
       return(Gradient.GetData(values));
      }
 
    //--- get values of gradient buffer @param[out] values Array of data @return number of items
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int  getGradient(vector<float>&values)
      {
       return(Gradient.GetData(values));
      }
 
-   //--- calcAlphaGradients - Report success without changing state
+//+------------------------------------------------------------------+
+//| calcAlphaGradients - Report success without changing state       |
+//+------------------------------------------------------------------+
    virtual bool calcAlphaGradients(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
      }
 
-   //--- GetAlphaLogProbs - Report unavailable alpha log probabilities
+//+------------------------------------------------------------------+
+//| GetAlphaLogProbs - Report unavailable alpha log probabilities    |
+//+------------------------------------------------------------------+
    virtual bool GetAlphaLogProbs(vector<float>&log_probs)
      {
       ReturnFalse
      }
 
-   //--- ReCalcLogProbs - Reject the unsupported operation
+//+------------------------------------------------------------------+
+//| ReCalcLogProbs - Reject the unsupported operation                |
+//+------------------------------------------------------------------+
    virtual bool ReCalcLogProbs(void)
      {
       ReturnFalse
      }
 
    //--- get pointer of output buffer @return Pointer to object
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const
      {
       return(Output);
      }
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const
      {
       return(Gradient);
      }
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const
      {
       return(PrevOutput);
      }
 
    //--- get values of weights matrix buffer @param[out] values Array of data @return number of items
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual int getWeights(float&values[])
      {
       return(Weights.GetData(values));
      }
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)
      {
       return(Weights);
      }
 
    //--- get number of neurons in layer @return Number of neurons
-   //--- Neurons - Return the neurons
+//+------------------------------------------------------------------+
+//| Neurons - Return the neurons                                     |
+//+------------------------------------------------------------------+
    virtual int Neurons(void)const
      {
       return(Output.Total());
      }
 
    //--- get type of activation function @return Type (#ENUM_ACTIVATION)
-   //--- Activation - Return the effective activation function
+//+------------------------------------------------------------------+
+//| Activation - Return the effective activation function            |
+//+------------------------------------------------------------------+
    virtual int Activation(void)const
      {
       return((int)activation);
      }
 
    //--- get number of connections 1 neuron to next layer @return Number of connections
-   //--- getConnections - Return the outgoing connections
+//+------------------------------------------------------------------+
+//| getConnections - Return the outgoing connections                 |
+//+------------------------------------------------------------------+
    virtual int               getConnections(void)
      {
       return(CheckPointer(Weights)!=POINTER_INVALID?Weights.Total()/(Output.Total()+1):0);
      }
 
-   //--- Optimization - Return the optimization
+//+------------------------------------------------------------------+
+//| Optimization - Return the optimization                           |
+//+------------------------------------------------------------------+
    virtual ENUM_OPTIMIZATION Optimization(void)
      {
       return(optimization);
@@ -1885,14 +2141,18 @@ public:
    virtual bool UpdateInputWeightsSecond(CObject*SourceObject,CNeuronBaseOCL*SecondNeuron);
 
    //--- update durable non-weight state while network parameter writes are frozen.
-   //--- UpdateInputState - Report success without changing state
+//+------------------------------------------------------------------+
+//| UpdateInputState - Report success without changing state         |
+//+------------------------------------------------------------------+
    virtual bool UpdateInputState(CObject*SourceObject,CBufferFloat*SecondInput=NULL)
      {
       return(true);
      }
 
    //--- update durable non-weight state for a two-input layer while network parameter writes are frozen.
-   //--- UpdateInputStateSecond - Report success without changing state
+//+------------------------------------------------------------------+
+//| UpdateInputStateSecond - Report success without changing state   |
+//+------------------------------------------------------------------+
    virtual bool UpdateInputStateSecond(CObject*SourceObject,CNeuronBaseOCL*SecondNeuron)
      {
       return(true);
@@ -1927,21 +2187,27 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronBaseOCL);
      }
 
    //--- set Training Mode Flag
-   //--- TrainMode - Set the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Set the training mode                                |
+//+------------------------------------------------------------------+
    virtual void TrainMode(bool flag)
      {
       bTrain=flag;
      }
 
    //--- get Training Mode Flag
-   //--- TrainMode - Return the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Return the training mode                             |
+//+------------------------------------------------------------------+
    virtual bool TrainMode(void)
      {
       return(bTrain);
@@ -1951,7 +2217,9 @@ public:
    //--- read-only identity inventory; derived owners extend their actual storage.
    virtual bool              OwnsBufferOrDeviceSlot(CBufferFloat*candidate);
 
-   //--- CanStartForward - Allow the forward pass
+//+------------------------------------------------------------------+
+//| CanStartForward - Allow the forward pass                         |
+//+------------------------------------------------------------------+
    virtual bool              CanStartForward(void)const
      {
       return(true);
@@ -1965,13 +2233,17 @@ public:
    //--- load() allocates buffers from their serialized shapes.  It needs the
    //--- context before allocation, but SetOpenCL() is for already shaped
    //--- buffers and must not be used on a constructor-empty object.
-   //--- AttachOpenCL - Attach open CL
+//+------------------------------------------------------------------+
+//| AttachOpenCL - Attach open CL                                    |
+//+------------------------------------------------------------------+
    virtual void    AttachOpenCL(COpenCLMy*obj)
      {
       OpenCL=obj;
      }
 
-   //--- AsObject - Expose this instance as an object
+//+------------------------------------------------------------------+
+//| AsObject - Expose this instance as an object                     |
+//+------------------------------------------------------------------+
    virtual CObject *AsObject(void)
      {
       return(GetPointer(this));
@@ -1989,14 +2261,18 @@ public:
                                                  const uint stride=0);
 
    //---
-   //--- Clear - Reset stored data
+//+------------------------------------------------------------------+
+//| Clear - Reset stored data                                        |
+//+------------------------------------------------------------------+
    virtual bool Clear(void)
      {
       return(!(!Output||!Output.Fill(0)||!Gradient||!Gradient.Fill(0)));
      }
 
    //---
-   //--- SwapOutputs - Return the swap outputs
+//+------------------------------------------------------------------+
+//| SwapOutputs - Return the swap outputs                            |
+//+------------------------------------------------------------------+
    virtual bool SwapOutputs(void)
      {
       return(SwapBuffers(Output,PrevOutput,true));
@@ -2021,13 +2297,17 @@ protected:
    bool LoadDPCCParameterBufferOnly(const int file_handle,CBufferFloat*buffer,const bool apply);
 
    //--- \brief Feed Forward method of calling kernel ::FeedForward().@param NeuronOCL Pointer to previos layer.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)
      {
       return(feedForward(NeuronOCL));
      }
 
-   //--- feedForwardSecond - Compute output with a second input layer
+//+------------------------------------------------------------------+
+//| feedForwardSecond - Compute output with a second input layer     |
+//+------------------------------------------------------------------+
    virtual bool feedForwardSecond(CNeuronBaseOCL*NeuronOCL,CNeuronBaseOCL*SecondNeuron)
      {
       return(feedForward(NeuronOCL,(SecondNeuron?SecondNeuron.getOutput():NULL)));
@@ -2038,13 +2318,17 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL);
 
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)
      {
       return(updateInputWeights(NeuronOCL));
      }
 
-   //--- updateInputWeightsSecond - Update weights for the second input
+//+------------------------------------------------------------------+
+//| updateInputWeightsSecond - Update weights for the second input   |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeightsSecond(CNeuronBaseOCL*NeuronOCL,CNeuronBaseOCL*SecondNeuron)
      {
       return(updateInputWeights(NeuronOCL,(SecondNeuron?SecondNeuron.getOutput():NULL)));
@@ -2053,7 +2337,9 @@ protected:
    //--- method to transfer gradients to previous layer @param[in] NeuronOCL Pointer to previous layer.
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL);
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -2063,13 +2349,17 @@ protected:
       return(calcInputGradients(NeuronOCL));
      }
 
-   //--- calcInputGradientsSecond - Compute the second input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradientsSecond - Compute the second input gradients    |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradientsSecond(CNeuronBaseOCL*NeuronOCL,CNeuronBaseOCL*SecondNeuron)
      {
       return(calcInputGradients(NeuronOCL,(SecondNeuron?SecondNeuron.getOutput():NULL),(SecondNeuron?SecondNeuron.getGradient():NULL),(SecondNeuron?(ENUM_ACTIVATION)SecondNeuron.Activation():None)));
      }
 
-   //--- calcHiddenGradients - Reject the unsupported operation
+//+------------------------------------------------------------------+
+//| calcHiddenGradients - Reject the unsupported operation           |
+//+------------------------------------------------------------------+
    virtual bool calcHiddenGradients(CNeuronBaseOCL*NeuronOCL,
                                     CBufferFloat    *SecondInput,
                                     CBufferFloat    *SecondGradient,
@@ -2414,7 +2704,9 @@ protected:
                                         );
 
    //--- generates a random neuron position to turn off
-   //--- RND - Return the RND
+//+------------------------------------------------------------------+
+//| RND - Return the RND                                             |
+//+------------------------------------------------------------------+
    int RND(int total)
      {
       xor128;
@@ -2544,32 +2836,42 @@ public:
    bool MatchesProjectionContract(const SDPCCShape&shape,const SDPCCConfig&config,
                                   COpenCLMy *owner)const;
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_DPCC_STATUS LastStatus(void)const
      {
       return(m_status);
      }
 
-   //--- GetDiagnostics - Read the diagnostics
+//+------------------------------------------------------------------+
+//| GetDiagnostics - Read the diagnostics                            |
+//+------------------------------------------------------------------+
    CBufferFloat     *GetDiagnostics(void)
      {
       return(m_public_valid?m_diagnostics:NULL);
      }
    ulong            ContractSignature(void)const;
 
-   //--- GetStates - Read the states
+//+------------------------------------------------------------------+
+//| GetStates - Read the states                                      |
+//+------------------------------------------------------------------+
    CBufferFloat     *GetStates(void)
      {
       return(m_public_valid?m_states:NULL);
      }
 
-   //--- GetValidity - Read the validity
+//+------------------------------------------------------------------+
+//| GetValidity - Read the validity                                  |
+//+------------------------------------------------------------------+
    CBufferFloat     *GetValidity(void)
      {
       return(m_public_valid?m_validity:NULL);
      }
 
-   //--- GetViolations - Read the violations
+//+------------------------------------------------------------------+
+//| GetViolations - Read the violations                              |
+//+------------------------------------------------------------------+
    CBufferFloat     *GetViolations(void)
      {
       return(m_public_valid?m_violations:NULL);
@@ -2621,7 +2923,9 @@ public:
                              CBufferFloat *status_out,
                              CBufferFloat *diagnostics_out);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronScenarioRolloutOCL);
@@ -2630,13 +2934,17 @@ public:
    virtual bool              Load(const int file_handle)override;
    virtual bool              Clear(void)override;
 
-   //--- TrainMode - Keep the layer in inference mode
+//+------------------------------------------------------------------+
+//| TrainMode - Keep the layer in inference mode                     |
+//+------------------------------------------------------------------+
    virtual void              TrainMode(bool flag)override
      {
       bTrain=false;
      }
 
-   //--- TrainMode - Report that training is disabled
+//+------------------------------------------------------------------+
+//| TrainMode - Report that training is disabled                     |
+//+------------------------------------------------------------------+
    virtual bool              TrainMode(void)override
      {
       return(false);
@@ -2649,13 +2957,17 @@ public:
    virtual bool              AppendParameterFingerprint(ulong&fingerprint)override;
    virtual CLayerDescription *GetLayerInfo(void)override;
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat      *getOutput(void)const override
      {
       return(m_public_valid?Output:NULL);
      }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int               getOutputIndex(void)const override
      {
       return(m_public_valid&&CheckPointer(Output)!=POINTER_INVALID?Output.GetIndex():INVALID_HANDLE);
@@ -2773,38 +3085,50 @@ public:
    bool                      BindRollout(CNeuronScenarioRolloutOCL*rollout);
    void                      UnbindRollout(void);
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_DPCC_STATUS          LastStatus(void)const
      {
       return(m_status);
      }
    ulong                     ContractSignature(void)const;
 
-   //--- GetOriginalPlans - Read the original plans
+//+------------------------------------------------------------------+
+//| GetOriginalPlans - Read the original plans                       |
+//+------------------------------------------------------------------+
    CBufferFloat              *GetOriginalPlans(void)
      {
       return(m_public_valid?m_work[DPCC_PW_ORIGINAL]:NULL);
      }
 
-   //--- GetCorrectionCost - Read the correction cost
+//+------------------------------------------------------------------+
+//| GetCorrectionCost - Read the correction cost                     |
+//+------------------------------------------------------------------+
    CBufferFloat              *GetCorrectionCost(void)
      {
       return(m_public_valid?m_work[DPCC_PW_COST]:NULL);
      }
 
-   //--- GetCandidateStatus - Read the candidate status
+//+------------------------------------------------------------------+
+//| GetCandidateStatus - Read the candidate status                   |
+//+------------------------------------------------------------------+
    CBufferFloat              *GetCandidateStatus(void)
      {
       return(m_public_valid?m_work[DPCC_PW_STATUS]:NULL);
      }
 
-   //--- GetDiagnostics - Read the diagnostics
+//+------------------------------------------------------------------+
+//| GetDiagnostics - Read the diagnostics                            |
+//+------------------------------------------------------------------+
    CBufferFloat              *GetDiagnostics(void)
      {
       return(m_public_valid?m_work[DPCC_PW_DIAGNOSTICS]:NULL);
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronPlanProjectionOCL);
@@ -2813,13 +3137,17 @@ public:
    virtual bool              Load(const int file_handle)override;
    virtual bool              Clear(void)override;
 
-   //--- TrainMode - Keep the layer in inference mode
+//+------------------------------------------------------------------+
+//| TrainMode - Keep the layer in inference mode                     |
+//+------------------------------------------------------------------+
    virtual void              TrainMode(bool flag)override
      {
       bTrain=false;
      }
 
-   //--- TrainMode - Report that training is disabled
+//+------------------------------------------------------------------+
+//| TrainMode - Report that training is disabled                     |
+//+------------------------------------------------------------------+
    virtual bool              TrainMode(void)override
      {
       return(false);
@@ -2849,7 +3177,9 @@ public:
    virtual bool         SetGradientIndex(int index)override;
    virtual bool         SwapOutputs(void)override;
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(m_public_valid?Output:NULL);
@@ -2859,26 +3189,34 @@ public:
    virtual int          getOutputVal(CArrayFloat*values)override;
    virtual int          getOutputVal(vector<float>&values)override;
 
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const override
      {
       return(NULL);
      }
 
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int          getPrevOutIndex(void)const override
      {
       return(INVALID_HANDLE);
      }
    virtual int          getPrevVal(float&values[])override;
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(NULL);
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int          getGradientIndex(void)const override
      {
       return(INVALID_HANDLE);
@@ -2957,13 +3295,17 @@ public:
                       CBufferFloat *gradient_in);
    bool         ReleaseTrace(void);
 
-   //--- TraceCapacity - Return the trace capacity
+//+------------------------------------------------------------------+
+//| TraceCapacity - Return the trace capacity                        |
+//+------------------------------------------------------------------+
    uint         TraceCapacity(void)const
      {
       return(m_trace_capacity);
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronPlanProjectionTraceOCL);
@@ -3000,6 +3342,9 @@ protected:
    //--- size of step
    uint iStep;
 public:
+//+------------------------------------------------------------------+
+//| CNeuronProofOCL - Initialize the object state                    |
+//+------------------------------------------------------------------+
    //--- CNeuronProofOCL - Initialize the object state
    /// Constructor
                      CNeuronProofOCL(void):iWindow(2),iStep(1){};
@@ -3024,20 +3369,26 @@ public:
    virtual bool Load(int const file_handle);
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const
      {
       return(defNeuronProofOCL);
      }
    virtual CLayerDescription *GetLayerInfo(void);
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint              GetWindow(void)const
      {
       return(iWindow);
      }
 
-   //--- GetInputStride - Read the input stride
+//+------------------------------------------------------------------+
+//| GetInputStride - Read the input stride                           |
+//+------------------------------------------------------------------+
    uint                      GetInputStride(void)const
      {
       return(iStep);
@@ -3052,7 +3403,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL);
 
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -3093,6 +3446,9 @@ public:
 
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
+//+------------------------------------------------------------------+
+//| CNeuronConvOCL - Initialize the object state                     |
+//+------------------------------------------------------------------+
    //--- CNeuronConvOCL - Initialize the object state
    /// Constructor
                      CNeuronConvOCL(void):iWindowOut(1),iVariables(1){activation=SoftPlus;}
@@ -3122,25 +3478,33 @@ public:
 
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object.@param[in] window Size of input window @param[in] step Step size.@param[in] window_out Size of output window @param[in] units_countNumber of neurons.@param[in] optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
-   //--- GetWeightsConv - Read the weights conv
+//+------------------------------------------------------------------+
+//| GetWeightsConv - Read the weights conv                           |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetWeightsConv(void)
      {
       return(WeightsConv);
      }
 
-   //--- GetWeightsConvReadOnly - Read the convolution weights
+//+------------------------------------------------------------------+
+//| GetWeightsConvReadOnly - Read the convolution weights            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetWeightsConvReadOnly(void)const
      {
       return(WeightsConv);
      }
 
-   //--- GetFirstMomentumConv - Read the first momentum conv
+//+------------------------------------------------------------------+
+//| GetFirstMomentumConv - Read the first momentum conv              |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetFirstMomentumConv(void)const
      {
       return(FirstMomentumConv);
      }
 
-   //--- GetSecondMomentumConv - Read the second momentum conv
+//+------------------------------------------------------------------+
+//| GetSecondMomentumConv - Read the second momentum conv            |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetSecondMomentumConv(void)const
      {
       return(SecondMomentumConv);
@@ -3152,7 +3516,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronConvOCL);
@@ -3181,19 +3547,25 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual bool AppendParameterFingerprint(ulong&fingerprint)override;
 
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint GetFilters(void)const
      {
       return(iWindowOut);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(iVariables);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(Output.Total()/(iWindowOut*iVariables));
@@ -3216,32 +3588,42 @@ protected:
 class CNeuronDPCCActorOCL:public CNeuronConvOCL
   {
 public:
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronDPCCActorOCL);
      }
    virtual bool SupportsOpenCLChecked(void)const override;
 
-   //--- SaveParametersOnly - Save parameters only
+//+------------------------------------------------------------------+
+//| SaveParametersOnly - Save parameters only                        |
+//+------------------------------------------------------------------+
    virtual bool SaveParametersOnly(const int handle)override
      {
       return(SaveActorState(handle,false));
      }
 
-   //--- LoadParametersOnly - Load parameters only
+//+------------------------------------------------------------------+
+//| LoadParametersOnly - Load parameters only                        |
+//+------------------------------------------------------------------+
    virtual bool LoadParametersOnly(const int handle,const bool apply)override
      {
       return(LoadActorState(handle,false,apply));
      }
 
-   //--- SaveDPCCPolicyTrainingStateOnly - Save training state only
+//+------------------------------------------------------------------+
+//| SaveDPCCPolicyTrainingStateOnly - Save training state only       |
+//+------------------------------------------------------------------+
    virtual bool SaveDPCCPolicyTrainingStateOnly(const int handle)override
      {
       return(SaveActorState(handle,true));
      }
 
-   //--- LoadDPCCPolicyTrainingStateOnly - Load training state only
+//+------------------------------------------------------------------+
+//| LoadDPCCPolicyTrainingStateOnly - Load training state only       |
+//+------------------------------------------------------------------+
    virtual bool LoadDPCCPolicyTrainingStateOnly(const int handle,const bool apply)override
      {
       return(LoadActorState(handle,true,apply));
@@ -3320,14 +3702,18 @@ public:
                      CNeuronScenarioDecoderOCL(void);
                     ~CNeuronScenarioDecoderOCL(void);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronScenarioDecoderOCL);
      }
    bool         Init(uint outputs,uint index,COpenCLMy*open_cl,CLayerDescription*description);
 
-   //--- Init - Return the init
+//+------------------------------------------------------------------+
+//| Init - Return the init                                           |
+//+------------------------------------------------------------------+
    virtual bool Init(uint outputs,uint index,COpenCLMy*open_cl,uint neurons,
                      ENUM_OPTIMIZATION method,uint batch)override
      {
@@ -3336,14 +3722,18 @@ public:
    virtual void AttachOpenCL(COpenCLMy*context)override;
    bool         Configure(const SDPCCConfig&config,const SDPCCDecoderComposition&composition);
 
-   //--- ABI - Return the ABI version
+//+------------------------------------------------------------------+
+//| ABI - Return the ABI version                                     |
+//+------------------------------------------------------------------+
    uint         ABI(void)const
      {
       return(m_price_mode?defScenarioDecoderPriceABI:2);
      }
    bool         SetPricePhase(const uint phase);
 
-   //--- PricePhase - Return the price phase
+//+------------------------------------------------------------------+
+//| PricePhase - Return the price phase                              |
+//+------------------------------------------------------------------+
    uint         PricePhase(void)const
      {
       return(m_price_phase);
@@ -3356,39 +3746,51 @@ public:
                          const float  huber_delta,const float rho_sum_tolerance,
                          const bool   prepare_gradient,double&loss);
 
-   //--- LastPriceError - Return the last price error
+//+------------------------------------------------------------------+
+//| LastPriceError - Return the last price error                     |
+//+------------------------------------------------------------------+
    string       LastPriceError(void)const
      {
       return(m_price_error);
      }
    bool         GetPriceAnchor(double&anchor,double&scale,ulong&decision_id)const;
 
-   //--- CanStartForward - Check forward pass readiness
+//+------------------------------------------------------------------+
+//| CanStartForward - Check forward pass readiness                   |
+//+------------------------------------------------------------------+
    virtual bool CanStartForward(void)const override
      {
       return(m_configured&&!m_failed&&m_phase==0&&ValidateOwned()&&
              (!m_price_mode||(m_price_anchor_bound&&!m_public_valid)));
      }
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_DPCC_STATUS LastStatus(void)const
      {
       return(m_status);
      }
 
-   //--- Scenarios - Return the scenarios
+//+------------------------------------------------------------------+
+//| Scenarios - Return the scenarios                                 |
+//+------------------------------------------------------------------+
    uint             Scenarios(void)const
      {
       return(m_shape.K);
      }
 
-   //--- Horizon - Return the horizon
+//+------------------------------------------------------------------+
+//| Horizon - Return the horizon                                     |
+//+------------------------------------------------------------------+
    uint             Horizon(void)const
      {
       return(m_shape.H);
      }
 
-   //--- DecoderEmbedding - Return the decoder embedding
+//+------------------------------------------------------------------+
+//| DecoderEmbedding - Return the decoder embedding                  |
+//+------------------------------------------------------------------+
    uint             DecoderEmbedding(void)const
      {
       return(m_hidden);
@@ -3410,117 +3812,155 @@ public:
                              const bool   prepare_gradient,double&loss);
    bool                 CancelGeneration(void);
 
-   //--- UpdateCount - Return the update count
+//+------------------------------------------------------------------+
+//| UpdateCount - Return the update count                            |
+//+------------------------------------------------------------------+
    uint                 UpdateCount(void)const
      {
       return(m_update_count);
      }
 
-   //--- GenerationPhase - Return the generation phase
+//+------------------------------------------------------------------+
+//| GenerationPhase - Return the generation phase                    |
+//+------------------------------------------------------------------+
    uint                 GenerationPhase(void)const
      {
       return(m_phase);
      }
 
-   //--- GetNormalizedScenarios - Read the normalized scenarios
+//+------------------------------------------------------------------+
+//| GetNormalizedScenarios - Read the normalized scenarios           |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetNormalizedScenarios(void)
      {
       return(m_public_valid&&!m_failed?Output:NULL);
      }
    CBufferFloat         *GetDiagnostics(void);
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(m_public_valid&&!m_failed?Output:NULL);
      }
 
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const override
      {
       return(NULL);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(m_public_valid&&!m_failed?Gradient:NULL);
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)const override
      {
       return(m_public_valid&&!m_failed?Gradient.GetIndex():INVALID_HANDLE);
      }
 
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int getPrevOutIndex(void)const override
      {
       return(INVALID_HANDLE);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getPrevVal - Read the previous output values
+//+------------------------------------------------------------------+
+//| getPrevVal - Read the previous output values                     |
+//+------------------------------------------------------------------+
    virtual int getPrevVal(float&values[])override
      {
       return(0);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])override
      {
       return(m_public_valid&&!m_failed?Gradient.GetData(values):0);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(vector<float>&values)override
      {
       return(m_public_valid&&!m_failed?Gradient.GetData(values):0);
      }
 
-   //--- SetOutput - Set output
+//+------------------------------------------------------------------+
+//| SetOutput - Set output                                           |
+//+------------------------------------------------------------------+
    virtual bool SetOutput(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradient - Set gradient
+//+------------------------------------------------------------------+
+//| SetGradient - Set gradient                                       |
+//+------------------------------------------------------------------+
    virtual bool SetGradient(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradientIndex - Set the gradient buffer index
+//+------------------------------------------------------------------+
+//| SetGradientIndex - Set the gradient buffer index                 |
+//+------------------------------------------------------------------+
    virtual bool SetGradientIndex(int index)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override;
 
-   //--- calcOutputGradients - Compute the output gradients
+//+------------------------------------------------------------------+
+//| calcOutputGradients - Compute the output gradients               |
+//+------------------------------------------------------------------+
    virtual bool calcOutputGradients(CBufferFloat*target,float&error)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void)const override
      {
       return(m_public_valid&&!m_failed?Output.GetIndex():INVALID_HANDLE);
@@ -3536,7 +3976,9 @@ public:
    virtual CLayerDescription *GetLayerInfo(void)override;
    virtual void              TrainMode(bool flag)override;
 
-   //--- TrainMode - Return the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Return the training mode                             |
+//+------------------------------------------------------------------+
    virtual bool              TrainMode(void)override
      {
       return(bTrain);
@@ -3612,10 +4054,14 @@ protected:
    CBufferFloat cWeightsSAM;
    CBufferFloat cWeightsSAMConv;
 public:
-   //--- CNeuronConvSAMOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronConvSAMOCL - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronConvSAMOCL(void){activation=GELU;}
 
-   //--- ~CNeuronConvSAMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronConvSAMOCL - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronConvSAMOCL(void){};
 
    //---
@@ -3645,19 +4091,25 @@ public:
    virtual bool InitPS(CNeuronConvSAMOCL*master);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronConvSAMOCL);
      }
 
-   //--- Activation - Return the effective activation function
+//+------------------------------------------------------------------+
+//| Activation - Return the effective activation function            |
+//+------------------------------------------------------------------+
    virtual int Activation(void)const
      {
       return(fRho==0?(int)None:(int)activation);
      }
 
-   //--- getWeightsSAMIndex - Return the SAM weights buffer index
+//+------------------------------------------------------------------+
+//| getWeightsSAMIndex - Return the SAM weights buffer index         |
+//+------------------------------------------------------------------+
    virtual int getWeightsSAMIndex(void)const override
      {
       return(cWeightsSAM.GetIndex());
@@ -3718,6 +4170,9 @@ protected:
    //--- number of units
    uint iUnits;
 public:
+//+------------------------------------------------------------------+
+//| CNeuronAttentionOCL - Initialize the object state                |
+//+------------------------------------------------------------------+
    //--- CNeuronAttentionOCL - Initialize the object state
    /// Constructor
                      CNeuronAttentionOCL(void):iWindow(1),iUnits(0){};
@@ -3735,7 +4190,9 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object.@param[in] window Size of in/out window and step.@param[in] units_countNumber of neurons.@param[in] optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronAttentionOCL);
@@ -3824,6 +4281,9 @@ protected:
    //--- convolution layer for Weights0
    CNeuronConvOCL *Weights0;
 public:
+//+------------------------------------------------------------------+
+//| CNeuronMHAttentionOCL - Initialize the object state              |
+//+------------------------------------------------------------------+
    //--- CNeuronMHAttentionOCL - Use the default member initialization
    /// Constructor
                      CNeuronMHAttentionOCL(void){};
@@ -3841,7 +4301,9 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object.@param[in] window Size of in/out window and step.@param[in] units_countNumber of neurons.@param[in] optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMHAttentionOCL);
@@ -3885,14 +4347,20 @@ protected:
 class CCollection:public CArrayObj
   {
 public:
-   //--- CCollection - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CCollection - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CCollection(void){};
 
-   //--- ~CCollection - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CCollection - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CCollection(void){};
 
    //---
-   //--- operator[] - Access a layer by index
+//+------------------------------------------------------------------+
+//| operator[] - Access a layer by index                             |
+//+------------------------------------------------------------------+
    CObject *operator[](const int i)const{return(m_data[i]);}
 
    //---
@@ -4023,7 +4491,9 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object.@param[in] window Size of in/out window and step.@param[in] units_countNumber of neurons.@param[in] optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMLMHAttentionOCL);
@@ -4143,14 +4613,18 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object. #param[in] numNeurons Number of neurons in layer #param[in] out_prob Probability of neurons shutdown @param optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- get index of output buffer @return Index
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void)const override
      {
       return(bTrain?Output.GetIndex():PrevLayer.getOutputIndex());
      }
 
    //--- get index of gradient buffer @return Index
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)const override
      {
       return(bTrain?Gradient.GetIndex():PrevLayer.getGradientIndex());
@@ -4158,49 +4632,63 @@ public:
 
    //---
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])override
      {
       return(bTrain?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)override
      {
       return(bTrain?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)override
      {
       return(bTrain?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of gradient buffer @param[out] values Array of data @return number of items
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])override
      {
       return(bTrain?Gradient.GetData(values):PrevLayer.getGradient(values));
      }
 
    //--- get values of gradient buffer @param[out] values Array of data @return number of items
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(vector<float>&values)override
      {
       return(bTrain?Gradient.GetData(values):PrevLayer.getGradient(values));
      }
 
    //--- get pointer of output buffer @return Pointer to object
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(bTrain?Output:PrevLayer.getOutput());
      }
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(bTrain?Gradient:PrevLayer.getGradient());
@@ -4215,7 +4703,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const
      {
       return(defNeuronDropoutOCL);
@@ -4235,7 +4725,9 @@ protected:
 
    //---
    //--- blank method for updating weights.@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -4295,14 +4787,18 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object. #param[in] numNeurons Number of neurons in layer @param optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- get index of output buffer @return Index
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void)
      {
       return(iBatchSize>1||!PrevLayer?Output.GetIndex():PrevLayer.getOutputIndex());
      }
 
    //--- get index of gradient buffer @return Index
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)
      {
       return(iBatchSize>1||!PrevLayer?Gradient.GetIndex():PrevLayer.getGradientIndex());
@@ -4310,55 +4806,71 @@ public:
 
    //---
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])
      {
       return(iBatchSize>1||!PrevLayer?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)
      {
       return(iBatchSize>1||!PrevLayer?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of output buffer @param[out] values Array of data @return number of items
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)
      {
       return(iBatchSize>1||!PrevLayer?Output.GetData(values):PrevLayer.getOutputVal(values));
      }
 
    //--- get values of gradient buffer @param[out] values Array of data @return number of items
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])
      {
       return(iBatchSize>1||!PrevLayer?Gradient.GetData(values):PrevLayer.getGradient(values));
      }
 
    //--- get pointer of output buffer @return Pointer to object
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)
      {
       return(iBatchSize>1||!PrevLayer?Output:PrevLayer.getOutput());
      }
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)
      {
       return(iBatchSize>1||!PrevLayer?Gradient:PrevLayer.getGradient());
      }
 
    //--- get pointer of Batch Options buffer @return Pointer to object
-   //--- getBatchOptions - Read the batch options
+//+------------------------------------------------------------------+
+//| getBatchOptions - Read the batch options                         |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getBatchOptions(void)
      {
       return(iBatchSize>1?BatchOptions:NULL);
      }
 
-   //--- GetBatchCount - Read the batch count
+//+------------------------------------------------------------------+
+//| GetBatchCount - Read the batch count                             |
+//+------------------------------------------------------------------+
    int                  GetBatchCount(void)const
      {
       return(iBatchCount);
@@ -4376,7 +4888,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const
      {
       return(defNeuronBatchNormOCL);
@@ -4390,7 +4904,9 @@ public:
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual bool         AppendParameterFingerprint(ulong&fingerprint)override;
 
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)override
      {
       return(BatchOptions);
@@ -4476,14 +4992,18 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defNeuronLSTMOCL);
      }
    virtual bool         Clear(void);
 
-   //--- getLSTMWeights - Read the LSTM weights
+//+------------------------------------------------------------------+
+//| getLSTMWeights - Read the LSTM weights                           |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getLSTMWeights(void)
      {
       return(GetPointer(m_cWeightsLSTM));
@@ -4522,10 +5042,14 @@ public:
 
    //---
 
-   //--- CNeuronSoftMaxOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronSoftMaxOCL - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronSoftMaxOCL(void):iHeads(1){activation=None;}
 
-   //--- ~CNeuronSoftMaxOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSoftMaxOCL - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronSoftMaxOCL(void){};
 
    //---
@@ -4534,7 +5058,9 @@ public:
    //--- method of output gradients calculation by calling kernel ::CalcOutputGradient().@param Target Traget value
    virtual bool calcOutputGradients(CBufferFloat*Target,float&error)override;
 
-   //--- SetHeads - Set heads
+//+------------------------------------------------------------------+
+//| SetHeads - Set heads                                             |
+//+------------------------------------------------------------------+
    virtual void SetHeads(int heads)
      {
       iHeads=heads;
@@ -4552,18 +5078,24 @@ public:
    virtual CLayerDescription *GetLayerInfo(void)override;
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSoftMaxOCL);
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
-   //--- Heads - Return the heads
+//+------------------------------------------------------------------+
+//| Heads - Return the heads                                         |
+//+------------------------------------------------------------------+
    virtual uint Heads(void)const
      {
       return(iHeads);
@@ -4577,7 +5109,9 @@ protected:
 
    //---\ingroup neuron_base_opt
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -4645,21 +5179,27 @@ public:
    virtual bool AppendDPCCPolicyTrainingFingerprint(ulong&fingerprint)override;
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)override const
      {
       return(defNeuronFQF);
      }
    virtual CLayerDescription *GetLayerInfo(void)override;
 
-   //--- AsObject - Expose this instance as an object
+//+------------------------------------------------------------------+
+//| AsObject - Expose this instance as an object                     |
+//+------------------------------------------------------------------+
    virtual CObject           *AsObject(void)
      {
       return(GetPointer(this));
      }
    virtual void              SetOpenCL(COpenCLMy*obj);
 
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void              SetActivationFunction(ENUM_ACTIVATION function)
      {
       CNeuronBaseOCL::SetActivationFunction(function);
@@ -4815,7 +5355,9 @@ public:
                                                )const;
 
    //---< Read-only diagnostic access to the last ::ValidateDistributionForSRM counters.
-   //--- LastSRMInvalid - Check last SRM invalid
+//+------------------------------------------------------------------+
+//| LastSRMInvalid - Check last SRM invalid                          |
+//+------------------------------------------------------------------+
    bool LastSRMInvalid(void)const
      {
       return(m_last_srm_invalid);
@@ -4847,7 +5389,9 @@ public:
    //---< Read-only diagnostic access to the prepared FQF value/probability gradient buffers (cQuantile2/cSoftMax gradients).
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronACSRM);
@@ -4890,27 +5434,37 @@ public:
 
    //---< \brief Multi-heads attention out method of calling kernel ::MHAttentionOut().
 
-   //--- CNeuronMLMHSparseAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMLMHSparseAttention - Initialize the object state         |
+//+------------------------------------------------------------------+
                      CNeuronMLMHSparseAttention(void):m_dSparse(0.3f){};
 
-   //--- ~CNeuronMLMHSparseAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMLMHSparseAttention - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronMLMHSparseAttention(void){};
 
    //---
-   //--- Sparse - Set the sparsity setting
+//+------------------------------------------------------------------+
+//| Sparse - Set the sparsity setting                                |
+//+------------------------------------------------------------------+
    void  Sparse(float value)
      {
       m_dSparse=value;
      }
 
-   //--- Sparse - Return the sparsity setting
+//+------------------------------------------------------------------+
+//| Sparse - Return the sparsity setting                             |
+//+------------------------------------------------------------------+
    float Sparse(void)
      {
       return(m_dSparse);
      }
 
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMLMHSparseAttentionOCL);
@@ -4940,10 +5494,14 @@ protected:
    int  iUpdateModel;
    uint m_model_step[];
 public:
-   //--- CNeuronMultiModel - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiModel - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronMultiModel(void){};
 
-   //--- ~CNeuronMultiModel - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiModel - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiModel(void){};
    virtual bool Init(uint numInputs,
                      uint              myIndex,
@@ -4969,7 +5527,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMultiModels);
@@ -5030,7 +5590,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronConcatenate);
@@ -5041,7 +5603,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getConcatWeights - Read the concat weights
+//+------------------------------------------------------------------+
+//| getConcatWeights - Read the concat weights                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getConcatWeights(void)
      {
       return(ConcWeights);
@@ -5069,10 +5633,14 @@ protected:
    CBufferFloat       cLogProbs;
    CBufferFloat       cRandomize;
 public:
-   //--- CNeuronSoftActorCritic - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSoftActorCritic - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronSoftActorCritic(void){};
 
-   //--- ~CNeuronSoftActorCritic - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSoftActorCritic - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronSoftActorCritic(void){};
 
    //---
@@ -5089,7 +5657,9 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object. #param[in] numNeurons Number of neurons in layer @param optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    virtual bool calcAlphaGradients(CNeuronBaseOCL*NeuronOCL);
 
-   //--- GetAlphaLogProbs - Read the alpha log probs
+//+------------------------------------------------------------------+
+//| GetAlphaLogProbs - Read the alpha log probs                      |
+//+------------------------------------------------------------------+
    virtual bool GetAlphaLogProbs(vector<float>&log_probs)
      {
       return(cLogProbs.GetData(log_probs)>0);
@@ -5106,7 +5676,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSoftActorCritic);
@@ -5172,13 +5744,17 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const
      {
       return(defNeuronEmbeddingOCL);
      }
 
-   //--- GetLayerInfo - Read the layer info
+//+------------------------------------------------------------------+
+//| GetLayerInfo - Read the layer info                               |
+//+------------------------------------------------------------------+
    virtual CLayerDescription *GetLayerInfo(void)
      {
       return(CNeuronBaseOCL::GetLayerInfo());
@@ -5211,10 +5787,14 @@ class CNeuronPositionEncoder:public CNeuronBaseOCL
 protected:
    CBufferFloat PositionEncoder;
 public:
-   //--- CNeuronPositionEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPositionEncoder - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronPositionEncoder(void){};
 
-   //--- ~CNeuronPositionEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPositionEncoder - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronPositionEncoder(void){};
 
    //---
@@ -5236,7 +5816,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronPEOCL);
@@ -5250,14 +5832,18 @@ protected:
 
    //---\ingroup neuron_base_opt
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
      }
 
    //--- method to transfer gradient to previous layer by calling kernel ::CalcHiddenGradient(). @param NeuronOCL Pointer to next layer.
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -5272,10 +5858,14 @@ protected:
    uint iWindow;
    uint iCount;
 public:
-   //--- CNeuronTransposeOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTransposeOCL - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronTransposeOCL(void){};
 
-   //--- ~CNeuronTransposeOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTransposeOCL - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronTransposeOCL(void){};
 
    //---
@@ -5297,7 +5887,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronTransposeOCL);
@@ -5305,13 +5897,17 @@ public:
    virtual bool SupportsOpenCLChecked(void)const override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(iWindow);
      }
 
-   //--- GetCount - Read the count
+//+------------------------------------------------------------------+
+//| GetCount - Read the count                                        |
+//+------------------------------------------------------------------+
    virtual uint GetCount(void)const
      {
       return(iCount);
@@ -5324,7 +5920,9 @@ protected:
 
    //---\ingroup neuron_base_opt
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -5372,7 +5970,9 @@ public:
                      uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMH2AttentionOCL);
@@ -5408,10 +6008,14 @@ protected:
    CNeuronBaseOCL cF;
    CNeuronBaseOCL cS;
 public:
-   //--- CNeuronCGConvOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCGConvOCL - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronCGConvOCL(void){};
 
-   //--- ~CNeuronCGConvOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCGConvOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronCGConvOCL(void){};
 
    //---
@@ -5422,7 +6026,9 @@ public:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronCGConvOCL);
@@ -5451,10 +6057,14 @@ protected:
    //---
    CCollection cTranspose;
 public:
-   //--- CNeuronMFTOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMFTOCL - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronMFTOCL(void){};
 
-   //--- ~CNeuronMFTOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMFTOCL - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronMFTOCL(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint window_key,uint heads,
@@ -5464,7 +6074,9 @@ public:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMFTOCL);
@@ -5505,10 +6117,14 @@ protected:
    CCollection cLPI;
    CCollection cLPI_Weights;
 public:
-   //--- CNeuronXCiTOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronXCiTOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronXCiTOCL(void){};
 
-   //--- ~CNeuronXCiTOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronXCiTOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronXCiTOCL(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint lpi_window,uint heads,
@@ -5517,7 +6133,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronXCiTOCL);
@@ -5570,10 +6188,14 @@ protected:
    CNeuronBaseOCL SAttenOut;
    CNeuronXCiTOCL cCAtten;
 public:
-   //--- CNeuronDOTOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDOTOCL - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronDOTOCL(void){};
 
-   //--- ~CNeuronDOTOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDOTOCL - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronDOTOCL(void){};
 
    //---
@@ -5585,7 +6207,9 @@ public:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronDOTOCL);
@@ -5621,10 +6245,14 @@ protected:
    CNeuronBaseOCL      cQd;
    CNeuronXCiTOCL      cDQd;
 public:
-   //--- CNeuronFAQOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFAQOCL - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronFAQOCL(void){};
 
-   //--- ~CNeuronFAQOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFAQOCL - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronFAQOCL(void){};
 
    //---
@@ -5636,7 +6264,9 @@ public:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronFAQOCL);
@@ -5665,10 +6295,14 @@ protected:
    uint           iUnits_K;
    CNeuronBaseOCL *cContext;
 public:
-   //--- CNeuronCrossAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCrossAttention - Initialize the object state              |
+//+------------------------------------------------------------------+
                      CNeuronCrossAttention(void):cContext(NULL){};
 
-   //--- ~CNeuronCrossAttention - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronCrossAttention - Release owned objects                   |
+//+------------------------------------------------------------------+
                     ~CNeuronCrossAttention(void){DeleteObj(cContext)}
 
    //---
@@ -5679,7 +6313,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronCrossAttenOCL);
@@ -5747,10 +6383,14 @@ protected:
    CNeuronCGConvOCL  cGraphConv[2];
    CNeuronConvOCL    cFF[2];
 public:
-   //--- CNeuronGTE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGTE - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronGTE(void){};
 
-   //--- ~CNeuronGTE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGTE - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronGTE(void){};
 
    //---
@@ -5761,7 +6401,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronGTE);
@@ -5801,10 +6443,14 @@ protected:
    CNeuronBatchNormOCL cNorm[3];
    CNeuronBaseOCL      cTemp;
 public:
-   //--- CResidualConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CResidualConv - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CResidualConv(void){};
 
-   //--- ~CResidualConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CResidualConv - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CResidualConv(void){};
 
    //---
@@ -5814,7 +6460,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defResidualConv);
@@ -5848,10 +6496,14 @@ protected:
    CNeuronBatchNormOCL cNorm;
    CNeuronConvOCL      cOutput;
 public:
-   //--- CCCMREncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CCCMREncoder - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CCCMREncoder(void){};
 
-   //--- ~CCCMREncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CCCMREncoder - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CCCMREncoder(void){};
 
    //---
@@ -5861,7 +6513,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defCCMREncoder);
@@ -5898,10 +6552,14 @@ protected:
    CBufferFloat TempBuffer;
    uint         iWindow2;
 public:
-   //--- CNeuronCrossXCiTOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCrossXCiTOCL - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronCrossXCiTOCL(void){};
 
-   //--- ~CNeuronCrossXCiTOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCrossXCiTOCL - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronCrossXCiTOCL(void){};
 
    //---
@@ -5914,7 +6572,9 @@ public:
    //---
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer,CNeuronBaseOCL*Motion);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronCrossXCiTOCL);
@@ -5951,10 +6611,14 @@ protected:
    CNeuronLSTMOCL      RecurentUnit;
    CNeuronConvOCL      UpScale;
 public:
-   //--- CNeuronCCMROCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCCMROCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronCCMROCL(void){};
 
-   //--- ~CNeuronCCMROCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCCMROCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronCCMROCL(void){};
 
    //---
@@ -5964,7 +6628,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronCCMROCL);
@@ -6005,10 +6671,14 @@ protected:
    CBufferFloat cSolution;
    CCollection  cWeights;
 public:
-   //--- CNeuronNODEOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronNODEOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronNODEOCL(void){};
 
-   //--- ~CNeuronNODEOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronNODEOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronNODEOCL(void){};
 
    //---
@@ -6018,7 +6688,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronNODEOCL);
@@ -6068,10 +6740,14 @@ protected:
    CNeuronNODEOCL cNODE[3];
    CNeuronConvOCL cFF[2];
 public:
-   //--- CNeuronConformer - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronConformer - Initialize the object state                   |
+//+------------------------------------------------------------------+
                      CNeuronConformer(void):iScore(-1){};
 
-   //--- ~CNeuronConformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronConformer - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronConformer(void){};
 
    //---
@@ -6082,7 +6758,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronConformerOCL);
@@ -6124,7 +6802,9 @@ protected:
 public:
    virtual bool OwnsBufferOrDeviceSlot(CBufferFloat*candidate)override;
 
-   //--- ~CNeuronRevINDenormOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRevINDenormOCL - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronRevINDenormOCL(void){};
 
    //---
@@ -6136,7 +6816,9 @@ public:
                      CNeuronBatchNormOCL *normLayer
                          );
 
-   //--- GetNormLayer - Read the norm layer
+//+------------------------------------------------------------------+
+//| GetNormLayer - Read the norm layer                               |
+//+------------------------------------------------------------------+
    virtual int GetNormLayer(void)
      {
       return(iBatchNormLayer);
@@ -6148,14 +6830,18 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronRevInDenormOCL);
      }
 
    //---
-   //--- WeightsUpdate - Report success without changing state
+//+------------------------------------------------------------------+
+//| WeightsUpdate - Report success without changing state            |
+//+------------------------------------------------------------------+
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override
      {
       return(true);
@@ -6167,7 +6853,9 @@ public:
    bool         OwnedReady(void)const;
    bool         OwnedOutputValid(void)const;
 
-   //--- OwnedTransferPending - Check for a pending owned transfer
+//+------------------------------------------------------------------+
+//| OwnedTransferPending - Check for a pending owned transfer        |
+//+------------------------------------------------------------------+
    bool         OwnedTransferPending(void)const
      {
       return(m_owned_pending);
@@ -6180,7 +6868,9 @@ public:
    virtual bool FeedForward(CObject*source,CBufferFloat*second=NULL)override;
    virtual bool FeedForwardSecond(CObject*source,CNeuronBaseOCL*second)override;
 
-   //--- CanStartForward - Check forward pass readiness
+//+------------------------------------------------------------------+
+//| CanStartForward - Check forward pass readiness                   |
+//+------------------------------------------------------------------+
    virtual bool CanStartForward(void)const override
      {
       return(!m_owned_mode||OwnedReady());
@@ -6193,108 +6883,142 @@ public:
    virtual bool SetGradient(CBufferFloat*buffer,bool delete_prev=true)override;
    virtual bool numOutputs(const uint outputs,ENUM_OPTIMIZATION method)override;
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int  getOutputIndex(void)const override
      {
       return(m_owned_mode&&!OwnedOutputValid()?INVALID_HANDLE:Output.GetIndex());
      }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void)override
      {
       return(m_owned_mode?(OwnedOutputValid()?Output.GetIndex():INVALID_HANDLE):
              CNeuronBatchNormOCL::getOutputIndex());
      }
 
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int getPrevOutIndex(void)const override
      {
       return(m_owned_mode&&!OwnedOutputValid()?INVALID_HANDLE:PrevOutput.GetIndex());
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)const override
      {
       return(m_owned_mode&&!OwnedReady()?INVALID_HANDLE:Gradient.GetIndex());
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)override
      {
       return(m_owned_mode?(OwnedReady()?Gradient.GetIndex():INVALID_HANDLE):
              CNeuronBatchNormOCL::getGradientIndex());
      }
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(m_owned_mode&&!OwnedOutputValid()?NULL:Output);
      }
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)override
      {
       return(m_owned_mode?(OwnedOutputValid()?Output:NULL):
              CNeuronBatchNormOCL::getOutput());
      }
 
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const override
      {
       return(m_owned_mode&&!OwnedOutputValid()?NULL:PrevOutput);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(m_owned_mode&&!OwnedReady()?NULL:Gradient);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)override
      {
       return(m_owned_mode?(OwnedReady()?Gradient:NULL):
              CNeuronBatchNormOCL::getGradient());
      }
 
-   //--- getBatchOptions - Read the batch options
+//+------------------------------------------------------------------+
+//| getBatchOptions - Read the batch options                         |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getBatchOptions(void)override
      {
       return(m_owned_mode?(OwnedReady()?BatchOptions:NULL):
              CNeuronBatchNormOCL::getBatchOptions());
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])override
      {
       return(m_owned_mode&&!OwnedOutputValid()?0:CNeuronBatchNormOCL::getOutputVal(values));
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)override
      {
       return(m_owned_mode&&!OwnedOutputValid()?0:CNeuronBatchNormOCL::getOutputVal(values));
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)override
      {
       return(m_owned_mode&&!OwnedOutputValid()?0:CNeuronBatchNormOCL::getOutputVal(values));
      }
 
-   //--- getPrevVal - Read the previous output values
+//+------------------------------------------------------------------+
+//| getPrevVal - Read the previous output values                     |
+//+------------------------------------------------------------------+
    virtual int getPrevVal(float&values[])override
      {
       return(m_owned_mode&&!OwnedOutputValid()?0:CNeuronBaseOCL::getPrevVal(values));
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])override
      {
       return(m_owned_mode&&!OwnedReady()?0:CNeuronBatchNormOCL::getGradient(values));
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(vector<float>&values)override
      {
       return(m_owned_mode&&!OwnedReady()?0:CNeuronBaseOCL::getGradient(values));
@@ -6304,7 +7028,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL);
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(!m_owned_mode||OwnedOutputValid());
@@ -6314,7 +7040,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL);
    bool         OwnedIdentity(void)const;
 
-   //--- OwnedNeuronLimit - Implement OwnedNeuronLimit
+//+------------------------------------------------------------------+
+//| OwnedNeuronLimit - Implement OwnedNeuronLimit                    |
+//+------------------------------------------------------------------+
    uint OwnedNeuronLimit(void)const
      {
       const ulong count_limit=ulong(INT_MAX)/9;
@@ -6344,10 +7072,14 @@ protected:
    //---
    CNeuronBaseOCL cInput;
 public:
-   //--- CNeuronClientOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronClientOCL - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronClientOCL(void){};
 
-   //--- ~CNeuronClientOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronClientOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronClientOCL(void){};
 
    //---
@@ -6357,7 +7089,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronClientOCL);
@@ -6394,10 +7128,14 @@ public:
    bool         ForwardRowsReadOnly(CBufferFloat*source,const uint rows,const SLayerReadState&state,
                                     SLayerRowsWorkspace &work,CBufferFloat*output,CBufferFloat*flags);
 
-   //--- CNeuronLearnabledPE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLearnabledPE - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronLearnabledPE(void){};
 
-   //--- ~CNeuronLearnabledPE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLearnabledPE - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronLearnabledPE(void){};
 
    //---
@@ -6418,7 +7156,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronLearnabledPE);
@@ -6428,7 +7168,9 @@ public:
    virtual bool SetOpenCLChecked(COpenCLMy*obj)override;
 
    //---
-   //--- GetPE - Read the PE
+//+------------------------------------------------------------------+
+//| GetPE - Read the PE                                              |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetPE(void)const
      {
       return(cPositionEncoder.getOutput());
@@ -6480,10 +7222,14 @@ public:
 
    virtual bool OwnsBufferOrDeviceSlot(CBufferFloat*candidate)override;
 
-   //--- CNeuronUShapeAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronUShapeAttention - Initialize the object state             |
+//+------------------------------------------------------------------+
                      CNeuronUShapeAttention(void){activation=None;}
 
-   //--- ~CNeuronUShapeAttention - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronUShapeAttention - Release owned objects                  |
+//+------------------------------------------------------------------+
                     ~CNeuronUShapeAttention(void){DeleteObj(cNeck)}
 
    //---
@@ -6503,7 +7249,9 @@ public:
    //---< Method of initialization class.@param[in] numOutputs Number of connections to next layer.@param[in] myIndex Index of neuron in layer.@param[in] open_cl Pointer to #COpenCLMy object.@param[in] window Size of in/out window and step.@param[in] units_countNumber of neurons.@param[in] optimization_type Optimization type (#ENUM_OPTIMIZATION)@return Boolen result of operations.
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronUShapeAttention);
@@ -6730,7 +7478,9 @@ public:
    bool         AppendFrameTrainingFingerprint(ulong&fingerprint);
    bool         UpdateFrameWeightsFrom(CNeuronPlanDenoiserOCL*source,float tau);
 
-   //--- FrameUnusable - Check frame unusable
+//+------------------------------------------------------------------+
+//| FrameUnusable - Check frame unusable                             |
+//+------------------------------------------------------------------+
    bool         FrameUnusable(void)const
      {
       return(m_frame_mode&&m_failed);
@@ -6739,21 +7489,27 @@ public:
                      CNeuronPlanDenoiserOCL(void);
                     ~CNeuronPlanDenoiserOCL(void);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronPlanDenoiserOCL);
      }
    bool         Init(uint outputs,uint index,COpenCLMy*context,CLayerDescription*description);
 
-   //--- Init - Return the init
+//+------------------------------------------------------------------+
+//| Init - Return the init                                           |
+//+------------------------------------------------------------------+
    virtual bool Init(uint outputs,uint index,COpenCLMy*context,uint neurons,
                      ENUM_OPTIMIZATION method,uint batch)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- Init - Return the init
+//+------------------------------------------------------------------+
+//| Init - Return the init                                           |
+//+------------------------------------------------------------------+
    virtual bool Init(uint outputs,uint index,COpenCLMy*context,uint window,uint key,
                      uint              heads,uint units,uint layers,uint inside,
                      ENUM_OPTIMIZATION method,uint batch)override
@@ -6770,134 +7526,178 @@ public:
    bool         BuildEpsilonMSELoss(CBufferFloat*epsilon,const bool prepare_gradient,double&loss);
    bool         CancelGeneration(void);
 
-   //--- CanStartForward - Check forward pass readiness
+//+------------------------------------------------------------------+
+//| CanStartForward - Check forward pass readiness                   |
+//+------------------------------------------------------------------+
    virtual bool CanStartForward(void)const override
      {
       return(m_configured&&!m_failed&&m_phase==0&&ValidateOwned());
      }
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_DPCC_STATUS     LastStatus(void)const
      {
       return(m_status);
      }
 
-   //--- Horizon - Return the horizon
+//+------------------------------------------------------------------+
+//| Horizon - Return the horizon                                     |
+//+------------------------------------------------------------------+
    uint                 Horizon(void)const
      {
       return(m_config.shape.H);
      }
 
-   //--- PlanBatch - Return the plan batch
+//+------------------------------------------------------------------+
+//| PlanBatch - Return the plan batch                                |
+//+------------------------------------------------------------------+
    uint                 PlanBatch(void)const
      {
       return(m_config.shape.PlanBatch);
      }
 
-   //--- UpdateCount - Return the update count
+//+------------------------------------------------------------------+
+//| UpdateCount - Return the update count                            |
+//+------------------------------------------------------------------+
    uint                 UpdateCount(void)const
      {
       return(m_update_count);
      }
 
-   //--- GenerationPhase - Return the generation phase
+//+------------------------------------------------------------------+
+//| GenerationPhase - Return the generation phase                    |
+//+------------------------------------------------------------------+
    uint                 GenerationPhase(void)const
      {
       return(m_phase);
      }
    CBufferFloat         *GetDiagnostics(void);
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(m_public_valid&&!m_failed?Output:NULL);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(m_public_valid&&!m_failed?Gradient:NULL);
      }
 
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const override
      {
       return(NULL);
      }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int          getOutputIndex(void)const override
      {
       return(m_public_valid&&!m_failed?Output.GetIndex():INVALID_HANDLE);
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)const override
      {
       return(m_public_valid&&!m_failed?Gradient.GetIndex():INVALID_HANDLE);
      }
 
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int getPrevOutIndex(void)const override
      {
       return(INVALID_HANDLE);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(float&values[])override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(CArrayFloat*values)override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int getOutputVal(vector<float>&values)override
      {
       return(m_public_valid&&!m_failed?Output.GetData(values):0);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(float&values[])override
      {
       return(m_public_valid&&!m_failed?Gradient.GetData(values):0);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual int getGradient(vector<float>&values)override
      {
       return(m_public_valid&&!m_failed?Gradient.GetData(values):0);
      }
 
-   //--- getPrevVal - Read the previous output values
+//+------------------------------------------------------------------+
+//| getPrevVal - Read the previous output values                     |
+//+------------------------------------------------------------------+
    virtual int  getPrevVal(float&values[])override
      {
       return(0);
      }
 
-   //--- SetOutput - Set output
+//+------------------------------------------------------------------+
+//| SetOutput - Set output                                           |
+//+------------------------------------------------------------------+
    virtual bool SetOutput(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradient - Set gradient
+//+------------------------------------------------------------------+
+//| SetGradient - Set gradient                                       |
+//+------------------------------------------------------------------+
    virtual bool SetGradient(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradientIndex - Set the gradient buffer index
+//+------------------------------------------------------------------+
+//| SetGradientIndex - Set the gradient buffer index                 |
+//+------------------------------------------------------------------+
    virtual bool SetGradientIndex(int index)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- calcOutputGradients - Compute the output gradients
+//+------------------------------------------------------------------+
+//| calcOutputGradients - Compute the output gradients               |
+//+------------------------------------------------------------------+
    virtual bool calcOutputGradients(CBufferFloat*target,float&error)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
@@ -6915,7 +7715,9 @@ public:
    virtual CLayerDescription *GetLayerInfo(void)override;
    virtual void              TrainMode(bool flag)override;
 
-   //--- TrainMode - Return the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Return the training mode                             |
+//+------------------------------------------------------------------+
    virtual bool              TrainMode(void)override
      {
       return(bTrain);
@@ -7055,10 +7857,14 @@ protected:
    CBufferFloat cPatchFirstMomentum;
    CBufferFloat cPatchSecondMomentum;
 public:
-   //--- CNeuronPatching - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPatching - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronPatching(void){};
 
-   //--- ~CNeuronPatching - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPatching - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronPatching(void){};
 
    //---
@@ -7079,7 +7885,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronPatchingOCL);
@@ -7116,10 +7924,14 @@ protected:
    CNeuronBaseOCL cEncoderInput;
    CNeuronBaseOCL cTemporalDecoderInput;
 public:
-   //--- CNeuronTiDEOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTiDEOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronTiDEOCL(void){};
 
-   //--- ~CNeuronTiDEOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTiDEOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronTiDEOCL(void){};
 
    //---
@@ -7140,7 +7952,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronTiDEOCL);
@@ -7166,10 +7980,14 @@ protected:
 class CNeuronLegendreWavelets:public CNeuronConvOCL
   {
 public:
-   //--- CNeuronLegendreWavelets - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLegendreWavelets - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronLegendreWavelets(void){};
 
-   //--- ~CNeuronLegendreWavelets - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLegendreWavelets - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronLegendreWavelets(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -7184,7 +8002,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronLegendreWavelets);
@@ -7192,7 +8012,9 @@ public:
 protected:
 
    //--- method for updating weights.@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -7217,10 +8039,14 @@ protected:
    CNeuronConvOCL          cFF[2];
    CNeuronBaseOCL          cReconstruct;
 public:
-   //--- CNeuronFEDW - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFEDW - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronFEDW(void){};
 
-   //--- ~CNeuronFEDW - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFEDW - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronFEDW(void){};
 
    //---
@@ -7239,7 +8065,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronFEDW);
@@ -7289,10 +8117,14 @@ protected:
    CNeuronBaseOCL    cIFFTIm;
    CBufferFloat      cClear;
 public:
-   //--- CNeuronFITSOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFITSOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronFITSOCL(void){};
 
-   //--- ~CNeuronFITSOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFITSOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronFITSOCL(void){};
 
    //---
@@ -7312,7 +8144,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronFITSOCL);
@@ -7370,10 +8204,14 @@ protected:
    CBufferFloat cGradientFreIm;
    CBufferFloat cTranspose;
 public:
-   //--- CNeuronFreDFOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFreDFOCL - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronFreDFOCL(void){};
 
-   //--- ~CNeuronFreDFOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFreDFOCL - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronFreDFOCL(void){};
 
    //---
@@ -7394,7 +8232,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronFreDFOCL);
@@ -7420,7 +8260,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL);
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -7433,10 +8275,14 @@ protected:
 class CNeuronComplexMLMHAttention:public CNeuronMLMHAttentionOCL
   {
 public:
-   //--- CNeuronComplexMLMHAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronComplexMLMHAttention - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronComplexMLMHAttention(void){};
 
-   //--- ~CNeuronComplexMLMHAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronComplexMLMHAttention - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronComplexMLMHAttention(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -7451,7 +8297,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronComplexMLMHAttentionOCL);
@@ -7544,10 +8392,14 @@ protected:
    CBufferFloat                cForecastGrad;
    CBufferFloat                cZero;
 public:
-   //--- CNeuronATFNetOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronATFNetOCL - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronATFNetOCL(void){};
 
-   //--- ~CNeuronATFNetOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronATFNetOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronATFNetOCL(void){};
 
    //---
@@ -7565,7 +8417,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronATFNetOCL);
@@ -7615,10 +8469,14 @@ protected:
    CNeuronConvOCL    cWeights;
    CBufferFloat      cPositions;
 public:
-   //--- CNeuronS3 - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronS3 - Use the default member initialization                |
+//+------------------------------------------------------------------+
                      CNeuronS3(void){};
 
-   //--- ~CNeuronS3 - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronS3 - Use automatic member cleanup                        |
+//+------------------------------------------------------------------+
                     ~CNeuronS3(void){};
 
    //---
@@ -7632,7 +8490,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronS3);
@@ -7674,10 +8534,14 @@ protected:
    CCollection  KV_Weights;
    CBufferFloat Temp;
 public:
-   //--- CNeuronMLMHAttentionMLKV - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMLMHAttentionMLKV - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronMLMHAttentionMLKV(void){};
 
-   //--- ~CNeuronMLMHAttentionMLKV - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMLMHAttentionMLKV - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronMLMHAttentionMLKV(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -7694,7 +8558,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMLMHAttentionMLKV);
@@ -7737,10 +8603,14 @@ protected:
    uint iWindowKV;
    uint iUnitsKV;
 public:
-   //--- CNeuronMLCrossAttentionMLKV - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMLCrossAttentionMLKV - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMLCrossAttentionMLKV(void){};
 
-   //--- ~CNeuronMLCrossAttentionMLKV - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMLCrossAttentionMLKV - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronMLCrossAttentionMLKV(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint window,uint window_key,uint heads,
@@ -7748,7 +8618,9 @@ public:
                      uint layers,uint layers_to_one_kv,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMLCrossAttentionMLKV);
@@ -7762,7 +8634,9 @@ public:
    virtual bool Load(int const file_handle);
 
    //---
-   //--- GetSecondBufferSize - Read the second buffer size
+//+------------------------------------------------------------------+
+//| GetSecondBufferSize - Read the second buffer size                |
+//+------------------------------------------------------------------+
    virtual uint GetSecondBufferSize(void)
      {
       return(iWindowKV*iUnitsKV);
@@ -7772,7 +8646,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override;
 
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -7785,7 +8661,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput,
                                    CBufferFloat *SecondGradient,ENUM_ACTIVATION SecondActivation=None)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -7794,7 +8672,9 @@ protected:
    //--- method for updating weights.\details Calling one of kernels ::UpdateWeightsMomentum() or ::UpdateWeightsAdam() in depends of optimization type (#ENUM_OPTIMIZATION).@param NeuronOCL Pointer to previos layer.
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -7819,10 +8699,14 @@ protected:
    CArrayObj caConvOutputs;
    CArrayObj caConvGradients;
 public:
-   //--- CNeuronCSCMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCSCMOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronCSCMOCL(void){};
 
-   //--- ~CNeuronCSCMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCSCMOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronCSCMOCL(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -7836,7 +8720,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronCSCMOCL);
@@ -7879,10 +8765,14 @@ protected:
    CNeuronConvOCL cFF1;
    CNeuronConvOCL cFF2;
 public:
-   //--- CNeuronSPyrAttentionOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSPyrAttentionOCL - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSPyrAttentionOCL(void){};
 
-   //--- ~CNeuronSPyrAttentionOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSPyrAttentionOCL - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronSPyrAttentionOCL(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -7898,7 +8788,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSPyrAttentionMLKV);
@@ -7944,10 +8836,14 @@ protected:
    int  iVariables;
    int  iCount;
 public:
-   //--- CNeuronPLROCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronPLROCL - Initialize the object state                      |
+//+------------------------------------------------------------------+
                      CNeuronPLROCL(void):bTranspose(false){};
 
-   //--- ~CNeuronPLROCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPLROCL - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronPLROCL(void){};
 
    //---
@@ -7962,7 +8858,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronPLROCL);
@@ -7980,7 +8878,9 @@ protected:
    //---
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -8003,10 +8903,14 @@ protected:
    CNeuronTransposeOCL cTranspose;
    CBufferFloat        cTemp;
 public:
-   //--- CNeuronTPMEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTPMEncoder - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronTPMEncoder(void){};
 
-   //--- ~CNeuronTPMEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTPMEncoder - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronTPMEncoder(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -8024,7 +8928,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronTPMEncoder);
@@ -8057,10 +8963,14 @@ protected:
    CNeuronConcatenate cAttAndFeature;
    CBufferFloat       cTemp;
 public:
-   //--- CNeuronTPM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTPM - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronTPM(void){};
 
-   //--- ~CNeuronTPM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTPM - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronTPM(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -8078,7 +8988,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronTPM);
@@ -8102,14 +9014,20 @@ protected:
 class CNeuronSTNNEncoder:public CNeuronMLMHAttentionMLKV
   {
 public:
-   //--- CNeuronSTNNEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTNNEncoder - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSTNNEncoder(void){};
 
-   //--- ~CNeuronSTNNEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTNNEncoder - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronSTNNEncoder(void){};
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTNNEncoder);
@@ -8130,10 +9048,14 @@ class CNeuronSTNNDecoder:public CNeuronMLCrossAttentionMLKV
 protected:
    CNeuronSTNNEncoder cEncoder;
 public:
-   //--- CNeuronSTNNDecoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTNNDecoder - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSTNNDecoder(void){};
 
-   //--- ~CNeuronSTNNDecoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTNNDecoder - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronSTNNDecoder(void){};
 
    //---
@@ -8154,7 +9076,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSTNNDecoder);
@@ -8194,10 +9118,14 @@ protected:
    CNeuronTransposeOCL acTranspose[4];
    CNeuronConvOCL      cForecast;
 public:
-   //--- CNeuronSparseTSF - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSparseTSF - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronSparseTSF(void){};
 
-   //--- ~CNeuronSparseTSF - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSparseTSF - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronSparseTSF(void){};
 
    //---
@@ -8213,7 +9141,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSparseTSF);
@@ -8292,10 +9222,14 @@ public:
 
    //---
 
-   //--- CNeuronTEMPOOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTEMPOOCL - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronTEMPOOCL(void){};
 
-   //--- ~CNeuronTEMPOOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTEMPOOCL - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronTEMPOOCL(void){};
 
    //---
@@ -8312,7 +9246,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronTEMPOOCL);
@@ -8387,10 +9323,14 @@ protected:
    CCollection  V_Weights;
    CBufferFloat Temp;
 public:
-   //--- CNeuronMVMHAttentionMLKV - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMVMHAttentionMLKV - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronMVMHAttentionMLKV(void){};
 
-   //--- ~CNeuronMVMHAttentionMLKV - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMVMHAttentionMLKV - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronMVMHAttentionMLKV(void){};
 
    //---
@@ -8410,7 +9350,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMVMHAttentionMLKV);
@@ -8451,10 +9393,14 @@ protected:
    uint iUnitsKV;
    uint iVariablesKV;
 public:
-   //--- CNeuronMVCrossAttentionMLKV - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMVCrossAttentionMLKV - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMVCrossAttentionMLKV(void){};
 
-   //--- ~CNeuronMVCrossAttentionMLKV - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMVCrossAttentionMLKV - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronMVCrossAttentionMLKV(void){};
 
    //---
@@ -8465,7 +9411,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMVCrossMHAttentionMLKV);
@@ -8520,10 +9468,14 @@ public:
 
    //---
 
-   //--- CNeuronInjectTST - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronInjectTST - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronInjectTST(void){};
 
-   //--- ~CNeuronInjectTST - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronInjectTST - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronInjectTST(void){};
 
    //---
@@ -8543,7 +9495,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronInjectTST);
@@ -8584,10 +9538,14 @@ public:
 
    //---
 
-   //--- CNeuronSSMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSSMOCL - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronSSMOCL(void){};
 
-   //--- ~CNeuronSSMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSSMOCL - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronSSMOCL(void){};
 
    //---
@@ -8602,7 +9560,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSSMOCL);
@@ -8644,10 +9604,14 @@ public:
 
    //---
 
-   //--- CNeuronMambaOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMambaOCL - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronMambaOCL(void){};
 
-   //--- ~CNeuronMambaOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMambaOCL - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronMambaOCL(void){};
 
    //---
@@ -8662,7 +9626,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMambaOCL);
@@ -8701,10 +9667,14 @@ public:
 
    //---
 
-   //--- CNeuronMambaBlockOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMambaBlockOCL - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronMambaBlockOCL(void){};
 
-   //--- ~CNeuronMambaBlockOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMambaBlockOCL - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronMambaBlockOCL(void){};
 
    //---
@@ -8719,7 +9689,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMambaBlockOCL);
@@ -8776,10 +9748,14 @@ public:
 
    //---
 
-   //--- CNeuronTrajLLMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTrajLLMOCL - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronTrajLLMOCL(void){};
 
-   //--- ~CNeuronTrajLLMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTrajLLMOCL - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronTrajLLMOCL(void){};
 
    //---
@@ -8796,7 +9772,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronTrajLLMOCL);
@@ -8851,10 +9829,14 @@ public:
 
    //---
 
-   //--- CNeuronUniTraj - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUniTraj - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronUniTraj(void){};
 
-   //--- ~CNeuronUniTraj - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUniTraj - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronUniTraj(void){};
 
    //---
@@ -8872,7 +9854,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronUniTrajOCL);
@@ -8893,7 +9877,9 @@ protected:
    virtual bool BTS(void);
 
    //---
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       return(feedForward(NeuronOCL,NULL));
@@ -8901,13 +9887,17 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
    //---
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(calcInputGradients(NeuronOCL,NULL,NULL,None));
      }
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(updateInputWeights(NeuronOCL,NULL));
@@ -8925,10 +9915,14 @@ protected:
 class CNeuronHiVTAAEncoder:public CNeuronMVMHAttentionMLKV
   {
 public:
-   //--- CNeuronHiVTAAEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHiVTAAEncoder - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronHiVTAAEncoder(void){};
 
-   //--- ~CNeuronHiVTAAEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHiVTAAEncoder - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronHiVTAAEncoder(void){};
 
    //---
@@ -8948,7 +9942,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHiVTAAEncoder);
@@ -8966,10 +9962,14 @@ protected:
 class CNeuronTransposeRCDOCL:public CNeuronTransposeOCL
   {
 public:
-   //--- CNeuronTransposeRCDOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTransposeRCDOCL - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronTransposeRCDOCL(void){};
 
-   //--- ~CNeuronTransposeRCDOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTransposeRCDOCL - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronTransposeRCDOCL(void){};
 
    //---
@@ -8985,14 +9985,18 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronTransposeRCDOCL);
      }
    virtual bool SupportsOpenCLChecked(void)const override;
 
-   //--- GetDimension - Read the dimension
+//+------------------------------------------------------------------+
+//| GetDimension - Read the dimension                                |
+//+------------------------------------------------------------------+
    virtual uint GetDimension(void)const
      {
       return(Neurons()/(iCount*iWindow));
@@ -9035,10 +10039,14 @@ protected:
    CNeuronBaseOCL      cForecast;
    CNeuronTransposeOCL cTransposeTA;
 public:
-   //--- CNeuronHiVTOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHiVTOCL - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronHiVTOCL(void){};
 
-   //--- ~CNeuronHiVTOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHiVTOCL - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronHiVTOCL(void){};
 
    //---
@@ -9056,7 +10064,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHiVTOCL);
@@ -9099,7 +10109,9 @@ protected:
    CNeuronProofOCL     cMaxPool;
    CNeuronBaseOCL      cFinalMLP[2];
 public:
-   //--- CNeuronPointNetOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPointNetOCL - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronPointNetOCL(void){};
                     ~CNeuronPointNetOCL(void);
 
@@ -9109,7 +10121,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPointNetOCL);
@@ -9150,10 +10164,14 @@ protected:
    CNeuronBaseOCL      cLocalMaxPool;
    CNeuronConvOCL      cFinalMLP;
 public:
-   //--- CNeuronPointNet2Local - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPointNet2Local - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronPointNet2Local(void){};
 
-   //--- ~CNeuronPointNet2Local - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPointNet2Local - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronPointNet2Local(void){};
 
    //---
@@ -9162,7 +10180,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPointNet2LocalOCL);
@@ -9201,7 +10221,9 @@ protected:
    //---
    CNeuronPointNet2Local caLocalPointNet[2];
 public:
-   //--- CNeuronPointNet2OCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPointNet2OCL - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronPointNet2OCL(void){};
                     ~CNeuronPointNet2OCL(void);
 
@@ -9211,7 +10233,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPointNet2OCL);
@@ -9250,10 +10274,14 @@ protected:
    //---
    CBufferFloat *cbTemp;
 public:
-   //--- CNeuronPointFormer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPointFormer - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronPointFormer(void){};
 
-   //--- ~CNeuronPointFormer - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronPointFormer - Release owned objects                      |
+//+------------------------------------------------------------------+
                     ~CNeuronPointFormer(void){DeleteObj(cbTemp)}
 
    //---
@@ -9262,7 +10290,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPointFormer);
@@ -9293,10 +10323,14 @@ protected:
    CNeuronBaseOCL cOne;
    CNeuronBaseOCL cSceneSpecificKnowledge;
 public:
-   //--- CNeuronSceneSpecific - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSceneSpecific - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronSceneSpecific(void){};
 
-   //--- ~CNeuronSceneSpecific - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSceneSpecific - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronSceneSpecific(void){};
 
    //---
@@ -9316,7 +10350,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSceneSpecific);
@@ -9334,14 +10370,18 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(feedForward(NeuronOCL));
      }
 
    //---
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -9351,7 +10391,9 @@ protected:
       return(calcInputGradients(NeuronOCL));
      }
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -9368,10 +10410,14 @@ protected:
    CLayer cSceneAgnostic;
    CLayer cSceneSpecific;
 public:
-   //--- CNeuronMLMHSceneConditionAttention - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronMLMHSceneConditionAttention - Use default initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMLMHSceneConditionAttention(void){};
 
-   //--- ~CNeuronMLMHSceneConditionAttention - Clean up members
+//+------------------------------------------------------------------+
+//| ~CNeuronMLMHSceneConditionAttention - Clean up members           |
+//+------------------------------------------------------------------+
                     ~CNeuronMLMHSceneConditionAttention(void){};
 
    //---
@@ -9390,7 +10436,9 @@ public:
                          )override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMLMHSceneConditionAttention);
@@ -9429,10 +10477,14 @@ protected:
    //---
    CBufferFloat *cbTemp;
 public:
-   //--- CNeuronHyperDet - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHyperDet - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronHyperDet(void){};
 
-   //--- ~CNeuronHyperDet - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronHyperDet - Release owned objects                         |
+//+------------------------------------------------------------------+
                     ~CNeuronHyperDet(void){DeleteObj(cbTemp)}
 
    //---
@@ -9441,7 +10493,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHyperDet);
@@ -9490,10 +10544,14 @@ public:
 
    //---
 
-   //--- CNeuronSEFormer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSEFormer - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSEFormer(void){};
 
-   //--- ~CNeuronSEFormer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSEFormer - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSEFormer(void){};
 
    //---
@@ -9503,7 +10561,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSEFormer);
@@ -9563,10 +10623,14 @@ protected:
    CBufferFloat cTempSelfKV;
    CBufferFloat cTempCrossKV;
 public:
-   //--- CNeuronSPFormer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSPFormer - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSPFormer(void){};
 
-   //--- ~CNeuronSPFormer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSPFormer - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSPFormer(void){};
 
    //---
@@ -9577,7 +10641,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSPFormer);
@@ -9655,10 +10721,14 @@ protected:
    CBufferFloat cTempCrossK;
    CBufferFloat cTempCrossV;
 public:
-   //--- CNeuronMAFT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMAFT - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronMAFT(void){};
 
-   //--- ~CNeuronMAFT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMAFT - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronMAFT(void){};
 
    //---
@@ -9669,7 +10739,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMAFT);
@@ -9723,10 +10795,14 @@ protected:
    CLayer cMHRefAttentionOut;
    CLayer cRefAttentionOut;
 public:
-   //--- CNeuronGRES - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGRES - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronGRES(void){};
 
-   //--- ~CNeuronGRES - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGRES - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronGRES(void){};
 
    //---
@@ -9737,7 +10813,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGRES);
@@ -9756,7 +10834,9 @@ protected:
    virtual bool CreateBuffers(void);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -9764,7 +10844,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
    //---
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -9775,7 +10857,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -9793,10 +10877,14 @@ protected:
    CBufferFloat                cTemp;
    bool                        bAddNeckGradient;
 public:
-   //--- CNeuronGEGWA - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronGEGWA - Initialize the object state                       |
+//+------------------------------------------------------------------+
                      CNeuronGEGWA(void):bAddNeckGradient(false){};
 
-   //--- ~CNeuronGEGWA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGEGWA - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronGEGWA(void){};
 
    //---
@@ -9807,7 +10895,9 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronGEGWA);
@@ -9827,7 +10917,9 @@ public:
    //---
    virtual CNeuronBaseOCL *GetInsideLayer(const int layer)const;
 
-   //--- AddNeckGradient - Add neck gradient
+//+------------------------------------------------------------------+
+//| AddNeckGradient - Add neck gradient                              |
+//+------------------------------------------------------------------+
    virtual void           AddNeckGradient(const bool flag)
      {
       bAddNeckGradient=flag;
@@ -9835,14 +10927,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
@@ -9851,7 +10947,9 @@ protected:
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -9867,10 +10965,14 @@ protected:
    CNeuronBaseOCL cOne;
    CNeuronBaseOCL cPrimitives;
 public:
-   //--- CNeuronLPC - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLPC - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronLPC(void){};
 
-   //--- ~CNeuronLPC - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLPC - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronLPC(void){};
 
    //---
@@ -9890,7 +10992,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronLPC);
@@ -9908,14 +11012,18 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(feedForward(NeuronOCL));
      }
 
    //---
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -9925,7 +11033,9 @@ protected:
       return(calcInputGradients(NeuronOCL));
      }
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -9957,10 +11067,14 @@ protected:
    CLayer    cResidual;
    CLayer    cFeedForward;
 public:
-   //--- CNeuronOCM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronOCM - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronOCM(void){};
 
-   //--- ~CNeuronOCM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronOCM - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronOCM(void){};
 
    //---
@@ -9970,7 +11084,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronOCM);
@@ -9990,13 +11106,17 @@ public:
    virtual bool updateInputWeights(CNeuronBaseOCL*Primitives,CNeuronBaseOCL*Context);
 
    //---
-   //--- GetPrimitiveWindow - Read the primitive window
+//+------------------------------------------------------------------+
+//| GetPrimitiveWindow - Read the primitive window                   |
+//+------------------------------------------------------------------+
    virtual uint GetPrimitiveWindow(void)const
      {
       return(iPrimWindow);
      }
 
-   //--- GetContextWindow - Read the context window
+//+------------------------------------------------------------------+
+//| GetContextWindow - Read the context window                       |
+//+------------------------------------------------------------------+
    virtual uint GetContextWindow(void)const
      {
       return(iContWindow);
@@ -10019,19 +11139,25 @@ protected:
                                          const int dimension);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10050,10 +11176,14 @@ protected:
    CLayer       cDecoder;
    CNeuronOCM   cOCM;
 public:
-   //--- CNeuronRefMask - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronRefMask - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronRefMask(void){};
 
-   //--- ~CNeuronRefMask - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRefMask - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronRefMask(void){};
 
    //---
@@ -10064,7 +11194,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRefMask);
@@ -10080,7 +11212,9 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10088,7 +11222,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
    //---
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10099,7 +11235,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10132,10 +11270,14 @@ protected:
    CLayer              cScale;
    CBufferFloat        cTemp;
 public:
-   //--- CNeuronRelativeSelfAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronRelativeSelfAttention - Initialize the object state       |
+//+------------------------------------------------------------------+
                      CNeuronRelativeSelfAttention(void):iScore(-1){};
 
-   //--- ~CNeuronRelativeSelfAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRelativeSelfAttention - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronRelativeSelfAttention(void){};
 
    //---
@@ -10145,7 +11287,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRelativeSelfAttention);
@@ -10160,13 +11304,17 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(iWindow);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(iUnits);
@@ -10190,10 +11338,14 @@ class CNeuronRMAT:public CNeuronBaseOCL
 protected:
    CLayer cLayers;
 public:
-   //--- CNeuronRMAT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronRMAT - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronRMAT(void){};
 
-   //--- ~CNeuronRMAT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRMAT - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronRMAT(void){};
 
    //---
@@ -10203,7 +11355,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRMAT);
@@ -10220,7 +11374,9 @@ public:
 
    //---
    //--- gets Window.
-   //--- GetWindow - Implement GetWindow
+//+------------------------------------------------------------------+
+//| GetWindow - Implement GetWindow                                  |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       CNeuronRelativeSelfAttention *neuron=cLayers[0];
@@ -10229,7 +11385,9 @@ public:
      }
 
    //--- gets Units.
-   //--- GetUnits - Implement GetUnits
+//+------------------------------------------------------------------+
+//| GetUnits - Implement GetUnits                                    |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       CNeuronRelativeSelfAttention *neuron=cLayers[0];
@@ -10315,10 +11473,14 @@ protected:
    uint   iUnits;
    CLayer cNeurons;
 public:
-   //--- CNeuronMHAttentionPooling - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHAttentionPooling - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMHAttentionPooling(void){};
 
-   //--- ~CNeuronMHAttentionPooling - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHAttentionPooling - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronMHAttentionPooling(void){};
 
    //---
@@ -10327,7 +11489,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMHAttentionPooling);
@@ -10341,7 +11505,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -10360,10 +11526,14 @@ class CNeuronMotifs:public CNeuronBaseOCL
 protected:
    CNeuronConvOCL cMotifs;
 public:
-   //--- CNeuronMotifs - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMotifs - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronMotifs(void){};
 
-   //--- ~CNeuronMotifs - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMotifs - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronMotifs(void){};
 
    //---
@@ -10372,7 +11542,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMotifs);
@@ -10410,10 +11582,14 @@ protected:
    CNeuronBaseOCL               cConcatAttentions;
    CNeuronMHAttentionPooling    cPooling;
 public:
-   //--- CNeuronMultiScaleAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleAttention - Use default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleAttention(void){};
 
-   //--- ~CNeuronMultiScaleAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleAttention - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleAttention(void){};
 
    //---
@@ -10422,7 +11598,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleAttention);
@@ -10448,10 +11626,14 @@ protected:
 class CNeuronMolformer:public CNeuronRMAT
   {
 public:
-   //--- CNeuronMolformer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMolformer - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronMolformer(void){};
 
-   //--- ~CNeuronMolformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMolformer - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronMolformer(void){};
 
    //---
@@ -10464,7 +11646,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMolformer);
@@ -10481,10 +11665,14 @@ protected:
    //---
    CLayer cKVProjection;
 public:
-   //--- CNeuronRelativeCrossAttention - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronRelativeCrossAttention - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronRelativeCrossAttention(void){};
 
-   //--- ~CNeuronRelativeCrossAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRelativeCrossAttention - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronRelativeCrossAttention(void){};
 
    //---
@@ -10495,7 +11683,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRelativeCrossAttention);
@@ -10510,7 +11700,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetUnitsKV - Read the units KV
+//+------------------------------------------------------------------+
+//| GetUnitsKV - Read the units KV                                   |
+//+------------------------------------------------------------------+
    virtual uint GetUnitsKV(void)const
      {
       return(iUnitsKV);
@@ -10518,14 +11710,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10536,7 +11732,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -10549,10 +11747,14 @@ protected:
 class CNeuronMotifEncoder:public CNeuronRMAT
   {
 public:
-   //--- CNeuronMotifEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMotifEncoder - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronMotifEncoder(void){};
 
-   //--- ~CNeuronMotifEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMotifEncoder - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronMotifEncoder(void){};
 
    //---
@@ -10562,7 +11764,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMotifEncoder);
@@ -10576,10 +11780,14 @@ class CNeuronPropertyAwareAttention:public CNeuronRMAT
 protected:
    CBufferFloat cTemp;
 public:
-   //--- CNeuronPropertyAwareAttention - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronPropertyAwareAttention - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronPropertyAwareAttention(void){};
 
-   //--- ~CNeuronPropertyAwareAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPropertyAwareAttention - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronPropertyAwareAttention(void){};
 
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
@@ -10588,7 +11796,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPropertyAwareAttention);
@@ -10614,10 +11824,14 @@ protected:
    CNeuronBaseOCL                cConcatenate;
    CNeuronMHAttentionPooling     cPooling;
 public:
-   //--- CNeuronAMCT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronAMCT - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronAMCT(void){};
 
-   //--- ~CNeuronAMCT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAMCT - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronAMCT(void){};
 
    //---
@@ -10627,7 +11841,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronAMCT);
@@ -10663,10 +11879,14 @@ protected:
    CNeuronBaseOCL      cDistance;
    CNeuronSoftMaxOCL   cAdaptation;
 public:
-   //--- CNeuronNAFS - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronNAFS - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronNAFS(void){};
 
-   //--- ~CNeuronNAFS - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronNAFS - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronNAFS(void){};
 
    //---
@@ -10675,7 +11895,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronNAFS);
@@ -10698,7 +11920,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -10712,15 +11936,21 @@ class CNeuronBatchNormWithNoise:public CNeuronBatchNormOCL
 protected:
    CBufferFloat cNoise;
 public:
-   //--- CNeuronBatchNormWithNoise - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronBatchNormWithNoise - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronBatchNormWithNoise(void){};
 
-   //--- ~CNeuronBatchNormWithNoise - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronBatchNormWithNoise - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronBatchNormWithNoise(void){};
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronBatchNormWithNoise);
@@ -10740,10 +11970,14 @@ protected:
    CNeuronBaseOCL            cResidual;
    CNeuronRevINDenormOCL     cRevIn;
 public:
-   //--- CNeuronDiffusion - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDiffusion - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronDiffusion(void){};
 
-   //--- ~CNeuronDiffusion - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDiffusion - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronDiffusion(void){};
 
    //---
@@ -10761,7 +11995,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronDiffusion);
@@ -10776,7 +12012,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj);
 
    //--- set Training Mode Flag
-   //--- TrainMode - Set the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Set the training mode                                |
+//+------------------------------------------------------------------+
    virtual void TrainMode(bool flag)
      {
       bTrain=flag;
@@ -10798,10 +12036,14 @@ protected:
    uint iWindow;
    uint iUnits;
 public:
-   //--- CNeuronHyperProjection - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronHyperProjection - Initialize the object state             |
+//+------------------------------------------------------------------+
                      CNeuronHyperProjection(void):iWindow(-1),iUnits(-1){};
 
-   //--- ~CNeuronHyperProjection - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHyperProjection - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronHyperProjection(void){};
 
    //---
@@ -10810,7 +12052,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHyperProjection);
@@ -10825,7 +12069,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL);
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -10850,10 +12096,14 @@ protected:
    int iDistances;
    int iNormes;
 public:
-   //--- CNeuronHyperboloids - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronHyperboloids - Initialize the object state                |
+//+------------------------------------------------------------------+
                      CNeuronHyperboloids(void):iWindows(0),iUnits(0),iCentroids(0),iProducts(-1),iDistances(-1),iNormes(-1){};
 
-   //--- ~CNeuronHyperboloids - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHyperboloids - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronHyperboloids(void){};
 
    //---
@@ -10868,7 +12118,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHyperboloids);
@@ -10907,10 +12159,14 @@ protected:
 class CNeuronHypDiff:public CNeuronRMAT
   {
 public:
-   //--- CNeuronHypDiff - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHypDiff - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronHypDiff(void){};
 
-   //--- ~CNeuronHypDiff - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHypDiff - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronHypDiff(void){};
 
    //---
@@ -10920,7 +12176,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHypDiff);
@@ -10928,7 +12186,9 @@ public:
 
    //---
    //--- gets Window.
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const override
      {
       CNeuronRMAT *neuron=cLayers[1];
@@ -10937,7 +12197,9 @@ public:
      }
 
    //--- gets Units.
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const override
      {
       CNeuronRMAT *neuron=cLayers[1];
@@ -10954,10 +12216,14 @@ protected:
    float        fRho;
    CBufferFloat cWeightsSAM;
 public:
-   //--- CNeuronBaseSAMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronBaseSAMOCL - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronBaseSAMOCL(void){};
 
-   //--- ~CNeuronBaseSAMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronBaseSAMOCL - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronBaseSAMOCL(void){};
 
    //---
@@ -10982,19 +12248,25 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronBaseSAMOCL);
      }
 
-   //--- Activation - Return the effective activation function
+//+------------------------------------------------------------------+
+//| Activation - Return the effective activation function            |
+//+------------------------------------------------------------------+
    virtual int Activation(void)const override
      {
       return(fRho==0?(int)None:(int)activation);
      }
 
-   //--- getWeightsSAMIndex - Return the SAM weights buffer index
+//+------------------------------------------------------------------+
+//| getWeightsSAMIndex - Return the SAM weights buffer index         |
+//+------------------------------------------------------------------+
    virtual int getWeightsSAMIndex(void)const override
      {
       return(cWeightsSAM.GetIndex());
@@ -11019,10 +12291,14 @@ protected:
    CNeuronConvSAMOCL acConvolution[2];
    CNeuronBaseOCL    cResidual;
 public:
-   //--- CNeuronPSBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPSBlock - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronPSBlock(void){};
 
-   //--- ~CNeuronPSBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPSBlock - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronPSBlock(void){};
 
    //---
@@ -11040,7 +12316,9 @@ public:
    virtual bool InitPS(CNeuronPSBlock*master);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronPSBlock);
@@ -11071,10 +12349,14 @@ protected:
    CNeuronRelativeSelfAttention acAttention[2];
    CNeuronBaseOCL               cResidual;
 public:
-   //--- CNeuronPSformer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPSformer - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronPSformer(void){};
 
-   //--- ~CNeuronPSformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPSformer - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronPSformer(void){};
 
    //---
@@ -11083,7 +12365,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronPSformer);
@@ -11108,10 +12392,14 @@ protected:
 class CNeuronMarketObserver:public CNeuronRMAT
   {
 public:
-   //--- CNeuronMarketObserver - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMarketObserver - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMarketObserver(void){};
 
-   //--- ~CNeuronMarketObserver - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMarketObserver - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronMarketObserver(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint window_key,uint units_count,
@@ -11119,7 +12407,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMarketObserver);
@@ -11131,10 +12421,14 @@ public:
 class CNeuronRLAgent:public CNeuronRMAT
   {
 public:
-   //--- CNeuronRLAgent - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronRLAgent - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronRLAgent(void){};
 
-   //--- ~CNeuronRLAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRLAgent - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronRLAgent(void){};
 
    //---
@@ -11144,7 +12438,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronRLAgent);
@@ -11156,10 +12452,14 @@ public:
 class CNeuronControlAgent:public CNeuronRMAT
   {
 public:
-   //--- CNeuronControlAgent - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronControlAgent - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronControlAgent(void){};
 
-   //--- ~CNeuronControlAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronControlAgent - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronControlAgent(void){};
 
    //---
@@ -11169,20 +12469,26 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronControlAgent);
      }
 protected:
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -11193,7 +12499,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -11211,10 +12519,14 @@ protected:
    CNeuronRLAgent        cRLAgent;
    CNeuronControlAgent   cControlAgent;
 public:
-   //--- CNeuronMASA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMASA - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronMASA(void){};
 
-   //--- ~CNeuronMASA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMASA - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronMASA(void){};
 
    //---
@@ -11229,7 +12541,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMASA);
@@ -11245,7 +12559,9 @@ public:
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override;
 
    //---
-   //--- GetNormLayer - Read the norm layer
+//+------------------------------------------------------------------+
+//| GetNormLayer - Read the norm layer                               |
+//+------------------------------------------------------------------+
    virtual int  GetNormLayer(void)
      {
       return(cRevIN.GetNormLayer());
@@ -11256,7 +12572,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -11277,10 +12595,14 @@ protected:
    int          iAgents;
    CBufferFloat cMinDistance;
 public:
-   //--- CNeuronPLRMultiAgentsOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronPLRMultiAgentsOCL - Initialize the object state           |
+//+------------------------------------------------------------------+
                      CNeuronPLRMultiAgentsOCL(void):iAgents(1){};
 
-   //--- ~CNeuronPLRMultiAgentsOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPLRMultiAgentsOCL - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronPLRMultiAgentsOCL(void){};
 
    //---
@@ -11290,7 +12612,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronPLRMultiAgentsOCL);
@@ -11317,10 +12641,14 @@ protected:
    CNeuronConvOCL         cEmbeding;
    CNeuronTransposeRCDOCL cTransposeRCD;
 public:
-   //--- CNeuronCrossSectionalAnalysis - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronCrossSectionalAnalysis - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronCrossSectionalAnalysis(void){};
 
-   //--- ~CNeuronCrossSectionalAnalysis - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCrossSectionalAnalysis - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronCrossSectionalAnalysis(void){};
 
    //---
@@ -11330,7 +12658,9 @@ public:
                      uint variables,ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronCrossSectionalAnalysis);
@@ -11358,10 +12688,14 @@ protected:
    CNeuronTransposeOCL    cTranspose;
    CNeuronTransposeRCDOCL cTransposeRCD;
 public:
-   //--- CNeuronTransposeVRCOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTransposeVRCOCL - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronTransposeVRCOCL(void){};
 
-   //--- ~CNeuronTransposeVRCOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTransposeVRCOCL - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronTransposeVRCOCL(void){};
 
    //---
@@ -11376,7 +12710,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronTransposeVRCOCL);
@@ -11388,19 +12724,25 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)override const
      {
       return(cTransposeRCD.GetWindow());
      }
 
-   //--- GetCount - Read the count
+//+------------------------------------------------------------------+
+//| GetCount - Read the count                                        |
+//+------------------------------------------------------------------+
    virtual uint GetCount(void)override const
      {
       return(cTransposeRCD.GetCount());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(iWindow);
@@ -11419,10 +12761,14 @@ class CNeuronTemporalAnalysis:public CNeuronCrossSectionalAnalysis
 protected:
    CNeuronTransposeVRCOCL cTranspose;
 public:
-   //--- CNeuronTemporalAnalysis - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTemporalAnalysis - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronTemporalAnalysis(void){};
 
-   //--- ~CNeuronTemporalAnalysis - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTemporalAnalysis - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronTemporalAnalysis(void){};
 
    //---
@@ -11432,7 +12778,9 @@ public:
                      uint variables,ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronTemporalAnalysis);
@@ -11465,10 +12813,14 @@ protected:
    CNeuronTransposeVRCOCL cTransposeVRC;
    CNeuronSoftMaxOCL      cSoftMax;
 public:
-   //--- CNeuronPortfolioGenerator - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPortfolioGenerator - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronPortfolioGenerator(void){};
 
-   //--- ~CNeuronPortfolioGenerator - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPortfolioGenerator - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronPortfolioGenerator(void){};
 
    //---
@@ -11478,7 +12830,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronPortfolioGenerator);
@@ -11493,14 +12847,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
@@ -11524,10 +12882,14 @@ protected:
    CNeuronCrossSectionalAnalysis cCrossSectionalAnalysis;
    CNeuronTemporalAnalysis       cTemporalAnalysis;
 public:
-   //--- CNeuronMASAAT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMASAAT - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronMASAAT(void){};
 
-   //--- ~CNeuronMASAAT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMASAAT - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronMASAAT(void){};
 
    //---
@@ -11538,7 +12900,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronMASAAT);
@@ -11556,7 +12920,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements feedForward.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -11564,7 +12930,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override;
 
    //--- calculates InputGradients.
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -11583,10 +12951,14 @@ class CNeuronMHConvOCL:public CNeuronConvOCL
 protected:
    uint iHeads;
 public:
-   //--- CNeuronMHConvOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMHConvOCL - Initialize the object state                   |
+//+------------------------------------------------------------------+
                      CNeuronMHConvOCL(void):iHeads(1){};
 
-   //--- ~CNeuronMHConvOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHConvOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronMHConvOCL(void){};
 
    //---
@@ -11604,7 +12976,9 @@ public:
                          );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronMHConvOCL);
@@ -11628,10 +13002,14 @@ class CNeuronMHFeedForward:public CNeuronBaseOCL
 protected:
    CNeuronMHConvOCL acConvolutions[2];
 public:
-   //--- CNeuronMHFeedForward - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHFeedForward - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronMHFeedForward(void){};
 
-   //--- ~CNeuronMHFeedForward - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHFeedForward - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronMHFeedForward(void){};
 
    //---
@@ -11641,7 +13019,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const override
      {
       return(defNeuronMHFeedForward);
@@ -11708,10 +13088,14 @@ bool CNeuronMHFeedForward::SetOutput(CBufferFloat*buffer,bool delete_prev)
 class CNeuronDMHAttention:public CNeuronRMAT
   {
 public:
-   //--- CNeuronDMHAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDMHAttention - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronDMHAttention(void){};
 
-   //--- ~CNeuronDMHAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDMHAttention - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronDMHAttention(void){};
 
    //---
@@ -11720,7 +13104,9 @@ public:
                      uint              heads,uint layers,
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronDMHAttention);
@@ -11732,10 +13118,14 @@ public:
 class CNeuronCrossDMHAttention:public CNeuronRMAT
   {
 public:
-   //--- CNeuronCrossDMHAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCrossDMHAttention - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronCrossDMHAttention(void){};
 
-   //--- ~CNeuronCrossDMHAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCrossDMHAttention - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronCrossDMHAttention(void){};
 
    //---
@@ -11746,7 +13136,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCrossDMHAttention);
@@ -11754,14 +13146,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
@@ -11772,7 +13168,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -11785,10 +13183,14 @@ protected:
 class CNeuronLegendreWaveletsHL:public CNeuronConvOCL
   {
 public:
-   //--- CNeuronLegendreWaveletsHL - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLegendreWaveletsHL - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronLegendreWaveletsHL(void){};
 
-   //--- ~CNeuronLegendreWaveletsHL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLegendreWaveletsHL - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronLegendreWaveletsHL(void){};
    virtual bool Init(uint numOutputs,
                      uint              myIndex,
@@ -11804,26 +13206,34 @@ public:
 
    //---
    //--- identificator of class.@return Type of class
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronLegendreWaveletsHL);
      }
 
    //---
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint GetFilters(void)const
      {
       return(iWindowOut/2);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(iVariables);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(Neurons()/(iVariables*iWindowOut));
@@ -11831,7 +13241,9 @@ public:
 protected:
 
    //--- method for updating weights.@param NeuronOCL Pointer to previos layer.
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -11845,10 +13257,14 @@ class CNeuronDecouplingFlow:public CNeuronLegendreWaveletsHL
 protected:
    CNeuronTransposeOCL cTranspose;
 public:
-   //--- CNeuronDecouplingFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDecouplingFlow - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronDecouplingFlow(void){};
 
-   //--- ~CNeuronDecouplingFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDecouplingFlow - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronDecouplingFlow(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint step,uint units_count,
@@ -11856,7 +13272,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronDecouplingFlow);
@@ -11880,10 +13298,14 @@ protected:
 class CNeuronDilatedCasualConv:public CNeuronRMAT
   {
 public:
-   //--- CNeuronDilatedCasualConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDilatedCasualConv - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronDilatedCasualConv(void){};
 
-   //--- ~CNeuronDilatedCasualConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDilatedCasualConv - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronDilatedCasualConv(void){};
 
    //---
@@ -11893,7 +13315,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronDilatedCasualConv);
@@ -11919,10 +13343,14 @@ protected:
    CNeuronBaseOCL           cLowHigh;
    CNeuronConvOCL           cProjection;
 public:
-   //--- CNeuronMultitaskStockformer - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultitaskStockformer - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMultitaskStockformer(void){};
 
-   //--- ~CNeuronMultitaskStockformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultitaskStockformer - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronMultitaskStockformer(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint window_key,uint units_count,
@@ -11930,7 +13358,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultitaskStockformer);
@@ -11959,10 +13389,14 @@ protected:
    CNeuronLSTMOCL  cLSTM;
    CNeuronMambaOCL cMamba;
 public:
-   //--- CNeuronMemory - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMemory - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronMemory(void){};
 
-   //--- ~CNeuronMemory - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMemory - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronMemory(void){};
 
    //---
@@ -11972,7 +13406,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMemory);
@@ -11993,7 +13429,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -12001,7 +13439,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- calculates InputGradients.
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -12013,7 +13453,9 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -12031,10 +13473,14 @@ protected:
    CNeuronRelativeCrossAttention cMemoryToAccount;
    CNeuronRelativeCrossAttention cActionToAccount;
 public:
-   //--- CNeuronFinMem - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFinMem - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronFinMem(void){};
 
-   //--- ~CNeuronFinMem - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFinMem - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronFinMem(void){};
 
    //---
@@ -12044,7 +13490,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFinMem);
@@ -12063,14 +13511,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12081,7 +13533,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12098,10 +13552,14 @@ protected:
    CNeuronMambaOCL               cChangeMamba;
    CNeuronRelativeCrossAttention cCrossAttention[2];
 public:
-   //--- CNeuronLowLevelReflection - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLowLevelReflection - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronLowLevelReflection(void){};
 
-   //--- ~CNeuronLowLevelReflection - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLowLevelReflection - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronLowLevelReflection(void){};
 
    //---
@@ -12111,7 +13569,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronLowLevelReflection);
@@ -12146,10 +13606,14 @@ protected:
    CNeuronLSTMOCL                cHistoryActions;
    CNeuronRelativeCrossAttention cActionResult;
 public:
-   //--- CNeuronHighLevelReflection - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHighLevelReflection - Use default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronHighLevelReflection(void){};
 
-   //--- ~CNeuronHighLevelReflection - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHighLevelReflection - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronHighLevelReflection(void){};
 
    //---
@@ -12159,7 +13623,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHighLevelReflection);
@@ -12178,14 +13644,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12193,7 +13663,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput,
                                    CBufferFloat *SecondGradient,ENUM_ACTIVATION SecondActivation=None)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12206,16 +13678,22 @@ protected:
 class CNeuronMoreLessEqual:public CNeuronBaseOCL
   {
 public:
-   //--- CNeuronMoreLessEqual - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMoreLessEqual - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronMoreLessEqual(void){};
 
-   //--- ~CNeuronMoreLessEqual - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMoreLessEqual - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronMoreLessEqual(void){};
 protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -12237,10 +13715,14 @@ protected:
    CNeuronRelativeCrossAttention cMarketToLowLevel;
    CNeuronRelativeCrossAttention cMarketToTools;
 public:
-   //--- CNeuronFinAgent - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFinAgent - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronFinAgent(void){};
 
-   //--- ~CNeuronFinAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFinAgent - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronFinAgent(void){};
 
    //---
@@ -12250,7 +13732,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFinAgent);
@@ -12289,10 +13773,14 @@ protected:
    CNeuronEmbeddingOCL           cDistilMemory;
    CNeuronRelativeCrossAttention cCrossAttention;
 public:
-   //--- CNeuronMemoryDistil - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMemoryDistil - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronMemoryDistil(void){};
 
-   //--- ~CNeuronMemoryDistil - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMemoryDistil - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronMemoryDistil(void){};
 
    //---
@@ -12302,7 +13790,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMemoryDistil);
@@ -12336,10 +13826,14 @@ protected:
    CNeuronBaseOCL                caRole[2];
    CNeuronRelativeCrossAttention cStateToRole;
 public:
-   //--- CNeuronFinConAgent - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFinConAgent - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronFinConAgent(void){};
 
-   //--- ~CNeuronFinConAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFinConAgent - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronFinConAgent(void){};
 
    //---
@@ -12349,7 +13843,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFinConAgent);
@@ -12370,7 +13866,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -12378,7 +13876,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- calculates InputGradients.
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -12390,7 +13890,9 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -12409,10 +13911,14 @@ protected:
    CNeuronBaseOCL      cConcatenatedAgents;
    CNeuronBaseOCL      cAccount;
 public:
-   //--- CNeuronFinConManager - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFinConManager - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronFinConManager(void){};
 
-   //--- ~CNeuronFinConManager - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFinConManager - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronFinConManager(void){};
 
    //---
@@ -12422,7 +13928,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFinConManager);
@@ -12442,14 +13950,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12460,7 +13972,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12479,10 +13993,14 @@ protected:
    CNeuronConvOCL      cScale;
    CNeuronBaseOCL      cMLP[2];
 public:
-   //--- CNeuronMacroHFTHyperAgent - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMacroHFTHyperAgent - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMacroHFTHyperAgent(void){};
 
-   //--- ~CNeuronMacroHFTHyperAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMacroHFTHyperAgent - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronMacroHFTHyperAgent(void){};
 
    //---
@@ -12492,7 +14010,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMacroHFTHyperAgent);
@@ -12526,10 +14046,14 @@ protected:
    CNeuronMacroHFTHyperAgent cHyperAgent;
    CNeuronBaseOCL            cConcatenated;
 public:
-   //--- CNeuronMacroHFT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMacroHFT - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronMacroHFT(void){};
 
-   //--- ~CNeuronMacroHFT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMacroHFT - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronMacroHFT(void){};
 
    //---
@@ -12539,7 +14063,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMacroHFT);
@@ -12573,10 +14099,14 @@ protected:
    CNeuronMemoryDistil           cMemoryAction;
    CNeuronRelativeCrossAttention cCrossAttention;
 public:
-   //--- CNeuronMacroHFTvsRiskManager - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMacroHFTvsRiskManager - Use default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronMacroHFTvsRiskManager(void){};
 
-   //--- ~CNeuronMacroHFTvsRiskManager - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMacroHFTvsRiskManager - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronMacroHFTvsRiskManager(void){};
 
    //---
@@ -12586,7 +14116,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMacroHFTvsRiskManager);
@@ -12605,14 +14137,18 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12623,7 +14159,9 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -12636,14 +14174,20 @@ protected:
 class CNeuronMultiScaleRelativeSelfAttention:public CNeuronRelativeSelfAttention
   {
 public:
-   //--- CNeuronMultiScaleRelativeSelfAttention - Use initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleRelativeSelfAttention - Use initialization      |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleRelativeSelfAttention(void){};
 
-   //--- ~CNeuronMultiScaleRelativeSelfAttention - Clean up members
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleRelativeSelfAttention - Clean up members       |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleRelativeSelfAttention(void){};
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleRelativeSelfAttention);
@@ -12659,14 +14203,20 @@ protected:
 class CNeuronMultiScaleRelativeCrossAttention:public CNeuronRelativeCrossAttention
   {
 public:
-   //--- CNeuronMultiScaleRelativeCrossAttention - Use initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleRelativeCrossAttention - Use initialization     |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleRelativeCrossAttention(void){};
 
-   //--- ~CNeuronMultiScaleRelativeCrossAttention - Clean up members
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleRelativeCrossAttention - Clean up members      |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleRelativeCrossAttention(void){};
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleRelativeCrossAttention);
@@ -12685,10 +14235,14 @@ protected:
    CNeuronConvOCL                         cConvolution;
    CNeuronEmbeddingOCL                    cHistory;
 public:
-   //--- CNeuronRecursiveAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronRecursiveAttention - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronRecursiveAttention(void){};
 
-   //--- ~CNeuronRecursiveAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRecursiveAttention - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronRecursiveAttention(void){};
 
    //---
@@ -12698,7 +14252,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRecursiveAttention);
@@ -12719,7 +14275,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)
    override
      {
@@ -12727,7 +14285,9 @@ protected:
      }
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput,
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)
@@ -12737,7 +14297,9 @@ protected:
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)
    override
      {
@@ -12762,10 +14324,14 @@ protected:
    CNeuronBaseOCL         cKeyValue;
    CNeuronBaseOCL         cAttentionOut;
 public:
-   //--- CNeuronLinerAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronLinerAttention - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronLinerAttention(void){};
 
-   //--- ~CNeuronLinerAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronLinerAttention - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronLinerAttention(void){};
 
    //---
@@ -12775,7 +14341,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronLinerAttention);
@@ -12809,10 +14377,14 @@ protected:
    CNeuronRecursiveAttention               cRecursiveAction;
    CNeuronMultiScaleRelativeCrossAttention cActionToState;
 public:
-   //--- CNeuronHidformerTSAgent - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHidformerTSAgent - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronHidformerTSAgent(void){};
 
-   //--- ~CNeuronHidformerTSAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHidformerTSAgent - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronHidformerTSAgent(void){};
 
    //---
@@ -12822,7 +14394,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHidformerTSAgent);
@@ -12860,10 +14434,14 @@ protected:
    CNeuronRecursiveAttention               cRecursiveAction;
    CNeuronMultiScaleRelativeCrossAttention cActionToState;
 public:
-   //--- CNeuronHidformerFreqAgent - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHidformerFreqAgent - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronHidformerFreqAgent(void){};
 
-   //--- ~CNeuronHidformerFreqAgent - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHidformerFreqAgent - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronHidformerFreqAgent(void){};
 
    //---
@@ -12873,7 +14451,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHidformerFreqAgent);
@@ -12908,10 +14488,14 @@ protected:
    CNeuronMacroHFTHyperAgent cHyperAgent;
    CNeuronBaseOCL            cConcatenated;
 public:
-   //--- CNeuronHidformer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHidformer - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronHidformer(void){};
 
-   //--- ~CNeuronHidformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHidformer - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronHidformer(void){};
 
    //---
@@ -12921,7 +14505,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHidformer);
@@ -12957,10 +14543,14 @@ protected:
    CNeuronBatchNormOCL    cNormalizeFeature;
    CNeuronTransposeRCDOCL cTransposeOut;
 public:
-   //--- CNeuronResNeXtBottleneck - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResNeXtBottleneck - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronResNeXtBottleneck(void){};
 
-   //--- ~CNeuronResNeXtBottleneck - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResNeXtBottleneck - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronResNeXtBottleneck(void){};
 
    //---
@@ -12970,7 +14560,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResNeXtBottleneck);
@@ -13000,10 +14592,14 @@ protected:
    CNeuronBatchNormOCL cNormalizeTime;
    CNeuronTransposeOCL cTransposeOut;
 public:
-   //--- CNeuronResNeXtResidual - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResNeXtResidual - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronResNeXtResidual(void){};
 
-   //--- ~CNeuronResNeXtResidual - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResNeXtResidual - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronResNeXtResidual(void){};
 
    //---
@@ -13013,7 +14609,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResNeXtResidual);
@@ -13043,10 +14641,14 @@ protected:
    CNeuronResNeXtResidual   cResidual;
    CBufferFloat             cBuffer;
 public:
-   //--- CNeuronResNeXtBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResNeXtBlock - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronResNeXtBlock(void){};
 
-   //--- ~CNeuronResNeXtBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResNeXtBlock - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronResNeXtBlock(void){};
 
    //---
@@ -13056,7 +14658,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResNeXtBlock);
@@ -13094,10 +14698,14 @@ protected:
    CNeuronConvOCL cDelta_Time;
    CNeuronConvOCL cDelta_Variable;
 public:
-   //--- CNeuron2DSSMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuron2DSSMOCL - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuron2DSSMOCL(void){};
 
-   //--- ~CNeuron2DSSMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuron2DSSMOCL - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuron2DSSMOCL(void){};
 
    //---
@@ -13106,7 +14714,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuron2DSSMOCL);
@@ -13143,10 +14753,14 @@ protected:
    CNeuronConvOCL  cDiscretization;
    CLayer          cResidual;
 public:
-   //--- CNeuronChimera - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronChimera - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronChimera(void){};
 
-   //--- ~CNeuronChimera - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronChimera - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronChimera(void){};
 
    //---
@@ -13155,7 +14769,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronChimera);
@@ -13192,10 +14808,14 @@ protected:
    CLayer         cUnitarSubGraphsTokenizer;
    CNeuronBaseOCL cConcatenate;
 public:
-   //--- CNeuronMoT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMoT - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronMoT(void){};
 
-   //--- ~CNeuronMoT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMoT - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronMoT(void){};
 
    //---
@@ -13204,7 +14824,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMoT);
@@ -13233,10 +14855,14 @@ protected:
    CNeuron2DSSMOCL cSSMPlus;
    CLayer          cDiscretizationPlus;
 public:
-   //--- CNeuronChimeraPlus - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronChimeraPlus - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronChimeraPlus(void){};
 
-   //--- ~CNeuronChimeraPlus - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronChimeraPlus - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronChimeraPlus(void){};
 
    //---
@@ -13245,7 +14871,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronChimeraPlus);
@@ -13278,10 +14906,14 @@ class CNeuronHypridDecoder:public CNeuronHidformer
 protected:
    CNeuronChimeraPlus cChimera;
 public:
-   //--- CNeuronHypridDecoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHypridDecoder - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronHypridDecoder(void){};
 
-   //--- ~CNeuronHypridDecoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHypridDecoder - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronHypridDecoder(void){};
 
    //---
@@ -13291,7 +14923,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHypridDecoder);
@@ -13336,10 +14970,14 @@ protected:
    CNeuronBaseOCL cDeltaH;
    CNeuronBaseOCL cHS;
 public:
-   //--- CNeuronAttraos - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronAttraos - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronAttraos(void){};
 
-   //--- ~CNeuronAttraos - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAttraos - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronAttraos(void){};
 
    //---
@@ -13348,7 +14986,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronAttraos);
@@ -13383,10 +15023,14 @@ protected:
    CNeuronConvOCL cProjection;
    CNeuronBaseOCL cGates;
 public:
-   //--- CNeuronTopKGates - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTopKGates - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronTopKGates(void){};
 
-   //--- ~CNeuronTopKGates - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTopKGates - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronTopKGates(void){};
 
    //---
@@ -13395,7 +15039,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTopKGates);
@@ -13410,13 +15056,17 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetGates - Read the gates
+//+------------------------------------------------------------------+
+//| GetGates - Read the gates                                        |
+//+------------------------------------------------------------------+
    virtual uint GetGates(void)const
      {
       return(cProjection.GetFilters()/2);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cProjection.GetUnits());
@@ -13442,10 +15092,14 @@ protected:
    CNeuronConvOCL   cXProj;
    CLayer           cExperts;
 public:
-   //--- CNeuronMoE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMoE - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronMoE(void){};
 
-   //--- ~CNeuronMoE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMoE - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronMoE(void){};
 
    //---
@@ -13455,7 +15109,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMoE);
@@ -13471,7 +15127,9 @@ public:
 
    //---
    //--- implements TrainMode.
-   //--- TrainMode - Implement TrainMode
+//+------------------------------------------------------------------+
+//| TrainMode - Implement TrainMode                                  |
+//+------------------------------------------------------------------+
    virtual void TrainMode(bool flag)
      {
       bTrain=flag;
@@ -13497,10 +15155,14 @@ protected:
    CBufferFloat cbFFTReal;
    CBufferFloat cbFFTImag;
 public:
-   //--- CNeuronChanelMask - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronChanelMask - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronChanelMask(void){};
 
-   //--- ~CNeuronChanelMask - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronChanelMask - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronChanelMask(void){};
 
    //---
@@ -13509,7 +15171,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronChanelMask);
@@ -13536,13 +15200,17 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL);
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
      }
 
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      {
       return(true);
@@ -13570,10 +15238,14 @@ protected:
    CNeuronBaseOCL       cResidual;
    CNeuronMHFeedForward cFeedForward;
 public:
-   //--- CNeuronDUET - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDUET - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronDUET(void){};
 
-   //--- ~CNeuronDUET - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDUET - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronDUET(void){};
 
    //---
@@ -13583,7 +15255,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronDUET);
@@ -13599,7 +15273,9 @@ public:
 
    //---
    //--- implements TrainMode.
-   //--- TrainMode - Implement TrainMode
+//+------------------------------------------------------------------+
+//| TrainMode - Implement TrainMode                                  |
+//+------------------------------------------------------------------+
    virtual void TrainMode(bool flag)
      {
       bTrain=flag;
@@ -13627,7 +15303,9 @@ public:
    bool ForwardRowsReadOnly(CBufferFloat*source,const uint rows,const SLayerReadState&state,
                             SLayerRowsWorkspace &work,CBufferFloat*output,CBufferFloat*flags);
 
-   //--- CNeuronMultiWindowsConvOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMultiWindowsConvOCL - Initialize the object state         |
+//+------------------------------------------------------------------+
                      CNeuronMultiWindowsConvOCL(void){activation=SoftPlus;iWindow=-1;}
                     ~CNeuronMultiWindowsConvOCL(void);
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
@@ -13635,7 +15313,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMultiWindowsConvOCL);
@@ -13652,7 +15332,9 @@ public:
 
    //---
    //--- gets Window.
-   //--- GetWindow - Implement GetWindow
+//+------------------------------------------------------------------+
+//| GetWindow - Implement GetWindow                                  |
+//+------------------------------------------------------------------+
    virtual int GetWindow(uint index)
      {
       if(index>=aiWindows.Size())
@@ -13661,7 +15343,9 @@ public:
       return(aiWindows[index]);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const override
      {
       return(CNeuronConvOCL::GetUnits()/aiWindows.Size());
@@ -13679,10 +15363,14 @@ protected:
 class CNeuronAdaBN:public CNeuronMoE
   {
 public:
-   //--- CNeuronAdaBN - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronAdaBN - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronAdaBN(void){};
 
-   //--- ~CNeuronAdaBN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAdaBN - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronAdaBN(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              window,uint window_out,uint units_count,
@@ -13690,7 +15378,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronAdaBN);
@@ -13702,10 +15392,14 @@ public:
 class CNeuronComplexConvOCL:public CNeuronConvOCL
   {
 public:
-   //--- CNeuronComplexConvOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronComplexConvOCL - Initialize the object state              |
+//+------------------------------------------------------------------+
                      CNeuronComplexConvOCL(void){activation=None;}
 
-   //--- ~CNeuronComplexConvOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronComplexConvOCL - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronComplexConvOCL(void){};
 
    //---
@@ -13715,7 +15409,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronComplexConvOCL);
@@ -13749,10 +15445,14 @@ protected:
    CNeuronBaseOCL        cResidual;
    CNeuronComplexConvOCL cFeedForward[2];
 public:
-   //--- CNeuronComplexMVMHMaskAttention - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronComplexMVMHMaskAttention - Use default initialization     |
+//+------------------------------------------------------------------+
                      CNeuronComplexMVMHMaskAttention(void){};
 
-   //--- ~CNeuronComplexMVMHMaskAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronComplexMVMHMaskAttention - Use automatic member cleanup  |
+//+------------------------------------------------------------------+
                     ~CNeuronComplexMVMHMaskAttention(void){};
 
    //---
@@ -13769,7 +15469,9 @@ public:
                                   );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronComplexMVMHMaskAttention);
@@ -13817,10 +15519,14 @@ protected:
    CNeuronComplexConvOCL           caLinearHead[2];
    CNeuronBaseOCL                  caFreqOut[2];
 public:
-   //--- CNeuronCATCH - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCATCH - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronCATCH(void){};
 
-   //--- ~CNeuronCATCH - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCATCH - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronCATCH(void){};
 
    //---
@@ -13831,7 +15537,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCATCH);
@@ -13876,10 +15584,14 @@ protected:
    CNeuronConvOCL      cSkillsProjection[2];
    CNeuronBaseOCL      cPrevSkillsConcat;
 public:
-   //--- CNeuronSkillsEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSkillsEncoder - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronSkillsEncoder(void){};
 
-   //--- ~CNeuronSkillsEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSkillsEncoder - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronSkillsEncoder(void){};
 
    //---
@@ -13889,7 +15601,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSkillsEncoder);
@@ -13925,10 +15639,14 @@ protected:
    CNeuronBatchNormOCL  cNormalizarion;
    CNeuronConvOCL       cActionDecoder[2];
 public:
-   //--- CNeuronHiSSDLowLevelControler - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronHiSSDLowLevelControler - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronHiSSDLowLevelControler(void){};
 
-   //--- ~CNeuronHiSSDLowLevelControler - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHiSSDLowLevelControler - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronHiSSDLowLevelControler(void){};
 
    //---
@@ -13939,7 +15657,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronHiSSDLowLevelControler);
@@ -13955,21 +15675,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
@@ -13989,10 +15715,14 @@ protected:
    CNeuronBaseOCL cConcatenateInputs;
    CNeuronConvOCL cProjection;
 public:
-   //--- CNeuronCGLSTMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCGLSTMOCL - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronCGLSTMOCL(void){};
 
-   //--- ~CNeuronCGLSTMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCGLSTMOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronCGLSTMOCL(void){};
 
    //---
@@ -14018,14 +15748,18 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defNeuronCGLSTMOCL);
      }
    virtual bool         Clear(void)override;
 
-   //--- getLSTMWeights - Read the LSTM weights
+//+------------------------------------------------------------------+
+//| getLSTMWeights - Read the LSTM weights                           |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getLSTMWeights(void)
      {
       return(cProjection.GetWeightsConv());
@@ -14067,10 +15801,14 @@ protected:
    CNeuronTransposeOCL cTranspose[2];
    CNeuronConvOCL      cScaling;
 public:
-   //--- CNeuronMHProbAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHProbAttention - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronMHProbAttention(void){};
 
-   //--- ~CNeuronMHProbAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHProbAttention - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronMHProbAttention(void){};
 
    //---
@@ -14086,7 +15824,9 @@ public:
                                   );
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMHProbAttention);
@@ -14125,10 +15865,14 @@ protected:
    CNeuronBatchNormOCL cNorm;
    CBufferFloat        cPeriods;
 public:
-   //--- CNeuronTSPositionEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTSPositionEncoder - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronTSPositionEncoder(void){};
 
-   //--- ~CNeuronTSPositionEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTSPositionEncoder - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronTSPositionEncoder(void){};
 
    //---
@@ -14137,7 +15881,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTSPositionEncoder);
@@ -14152,19 +15898,25 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cProjection.GetWindow());
      }
 
-   //--- GetWindowOut - Read the window out
+//+------------------------------------------------------------------+
+//| GetWindowOut - Read the window out                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindowOut(void)const
      {
       return(cProjection.GetFilters());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cProjection.GetUnits());
@@ -14175,7 +15927,9 @@ protected:
    virtual bool AddPE(CBufferFloat*time);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -14194,10 +15948,14 @@ protected:
    CNeuronBatchNormOCL      cNorm;
    CNeuronTSPositionEncoder cProjectionWithTE;
 public:
-   //--- CMamba4CastEmbeding - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CMamba4CastEmbeding - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CMamba4CastEmbeding(void){};
 
-   //--- ~CMamba4CastEmbeding - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CMamba4CastEmbeding - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CMamba4CastEmbeding(void){};
 
    //---
@@ -14206,7 +15964,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defMamba4CastEmbeding);
@@ -14222,7 +15982,9 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -14239,17 +16001,23 @@ class CNeuronMultiWindowsConvWPadOCL:public CNeuronConvOCL
 protected:
    int aiWindows[];
 public:
-   //--- CNeuronMultiWindowsConvWPadOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMultiWindowsConvWPadOCL - Initialize the object state     |
+//+------------------------------------------------------------------+
                      CNeuronMultiWindowsConvWPadOCL(void){activation=SoftPlus;iWindow=-1;}
 
-   //--- ~CNeuronMultiWindowsConvWPadOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiWindowsConvWPadOCL - Use automatic member cleanup   |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiWindowsConvWPadOCL(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,uint&windows[],
                      uint              step,uint window_out,uint units_count,uint variables,
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMultiWindowsConvWPadOCL);
@@ -14263,25 +16031,33 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj);
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(aiWindows[0]);
      }
 
-   //--- GetWindowsSize - Read the windows size
+//+------------------------------------------------------------------+
+//| GetWindowsSize - Read the windows size                           |
+//+------------------------------------------------------------------+
    virtual uint GetWindowsSize(void)const
      {
       return(aiWindows.Size());
      }
 
-   //--- GetWindowOut - Read the window out
+//+------------------------------------------------------------------+
+//| GetWindowOut - Read the window out                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindowOut(void)const
      {
       return(iWindowOut);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(Neurons()/(iVariables*GetWindowsSize()*iWindowOut));
@@ -14303,17 +16079,23 @@ protected:
    uint iVariables;
    uint iStep;
 public:
-   //--- CNeuronConcatDiff - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronConcatDiff - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronConcatDiff(void):iUnits(0),iVariables(1),iStep(1){activation=None;}
 
-   //--- ~CNeuronConcatDiff - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronConcatDiff - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronConcatDiff(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units_count,uint step,uint variables,
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronConcatDiff);
@@ -14327,7 +16109,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -14346,10 +16130,14 @@ protected:
    CNeuronConvOCL         cPatchingProj;
    CNeuronProofOCL        cProof;
 public:
-   //--- CNeuronMantisPatching - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMantisPatching - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMantisPatching(void){};
 
-   //--- ~CNeuronMantisPatching - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMantisPatching - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronMantisPatching(void){};
 
    //---
@@ -14363,7 +16151,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMantisPatching);
@@ -14388,10 +16178,14 @@ protected:
    CNeuronBaseOCL              cClassToken[2];
    CNeuronMVCrossAttentionMLKV cAttention;
 public:
-   //--- CNeuronMantisAttentionUnit - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMantisAttentionUnit - Use default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronMantisAttentionUnit(void){};
 
-   //--- ~CNeuronMantisAttentionUnit - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMantisAttentionUnit - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronMantisAttentionUnit(void){};
 
    //---
@@ -14405,7 +16199,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMantisAttentionUnit);
@@ -14436,10 +16232,14 @@ protected:
    CNeuronProofOCL                cProof;
    CNeuronTransposeOCL            cToPatchVarEmb;
 public:
-   //--- CNeuronTimeFoundPatching - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTimeFoundPatching - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronTimeFoundPatching(void){};
 
-   //--- ~CNeuronTimeFoundPatching - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTimeFoundPatching - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronTimeFoundPatching(void){};
 
    //---
@@ -14453,7 +16253,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTimeFoundPatching);
@@ -14477,10 +16279,14 @@ class CNeuronTimeFoundTransformerUnit:public CNeuronCrossDMHAttention
 protected:
    CNeuronMVMHAttentionMLKV cSelfAttention;
 public:
-   //--- CNeuronTimeFoundTransformerUnit - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronTimeFoundTransformerUnit - Use default initialization     |
+//+------------------------------------------------------------------+
                      CNeuronTimeFoundTransformerUnit(void){};
 
-   //--- ~CNeuronTimeFoundTransformerUnit - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTimeFoundTransformerUnit - Use automatic member cleanup  |
+//+------------------------------------------------------------------+
                     ~CNeuronTimeFoundTransformerUnit(void){};
 
    //---
@@ -14490,7 +16296,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTimeFoundTransformerUnit);
@@ -14507,7 +16315,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements feedForward.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -14515,7 +16325,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override;
 
    //--- calculates InputGradients.
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -14527,7 +16339,9 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -14541,10 +16355,14 @@ class CNeuronSwiGLUOCL:public CNeuronBaseOCL
 protected:
    CNeuronConvOCL caProjections[2];
 public:
-   //--- CNeuronSwiGLUOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSwiGLUOCL - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronSwiGLUOCL(void){};
 
-   //--- ~CNeuronSwiGLUOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSwiGLUOCL - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronSwiGLUOCL(void){};
 
    //---
@@ -14553,7 +16371,9 @@ public:
                      uint variables,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSwiGLUOCL);
@@ -14570,31 +16390,41 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(caProjections[0].GetWindow());
      }
 
-   //--- GetWindowOut - Read the window out
+//+------------------------------------------------------------------+
+//| GetWindowOut - Read the window out                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindowOut(void)const
      {
       return(caProjections[0].GetFilters());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(caProjections[0].GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(caProjections[0].GetUnits());
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -14613,10 +16443,14 @@ class CNeuronMaskMultiWinConv:public CNeuronConvOCL
 protected:
    uint iWindowsTotal;
 public:
-   //--- CNeuronMaskMultiWinConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMaskMultiWinConv - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMaskMultiWinConv(void){};
 
-   //--- ~CNeuronMaskMultiWinConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMaskMultiWinConv - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronMaskMultiWinConv(void){};
 
    //---
@@ -14625,7 +16459,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMaskMultiWinConv);
@@ -14637,21 +16473,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -14672,10 +16514,14 @@ protected:
    CNeuronTopKGates        cMasks;
    CNeuronConvOCL          cSharedGates;
 public:
-   //--- CNeuronTimeMoESparseExperts - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTimeMoESparseExperts - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronTimeMoESparseExperts(void){};
 
-   //--- ~CNeuronTimeMoESparseExperts - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTimeMoESparseExperts - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronTimeMoESparseExperts(void){};
 
    //---
@@ -14684,7 +16530,9 @@ public:
                      uint topK,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTimeMoESparseExperts);
@@ -14701,19 +16549,25 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cSharedIn.GetWindow());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(cSharedIn.GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cSharedIn.GetUnits());
@@ -14731,10 +16585,14 @@ protected:
 class CNeuronTimeMoEAttention:public CNeuronCrossDMHAttention
   {
 public:
-   //--- CNeuronTimeMoEAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTimeMoEAttention - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronTimeMoEAttention(void){};
 
-   //--- ~CNeuronTimeMoEAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTimeMoEAttention - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronTimeMoEAttention(void){};
 
    //---
@@ -14746,7 +16604,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTimeMoEAttention);
@@ -14757,7 +16617,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements feedForward.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -14765,7 +16627,9 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override;
 
    //--- calculates InputGradients.
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -14777,7 +16641,9 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -14791,10 +16657,14 @@ class CNeuronAdaptConv:public CNeuronConvOCL
 protected:
    CBufferFloat bMainFreq;
 public:
-   //--- CNeuronAdaptConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronAdaptConv - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronAdaptConv(void){};
 
-   //--- ~CNeuronAdaptConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAdaptConv - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronAdaptConv(void){};
 
    //---
@@ -14803,7 +16673,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronAdaptConv);
@@ -14842,10 +16714,14 @@ protected:
    uint iWindow;
    uint iVariables;
 public:
-   //--- CNeuronRoPE - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronRoPE - Initialize the object state                        |
+//+------------------------------------------------------------------+
                      CNeuronRoPE(void):iWindow(0),iVariables(0){};
 
-   //--- ~CNeuronRoPE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRoPE - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronRoPE(void){};
 
    //---
@@ -14858,7 +16734,9 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRoPE);
@@ -14882,10 +16760,14 @@ public:
 
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CParams - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CParams - Use the default member initialization                  |
+//+------------------------------------------------------------------+
                      CParams(void){};
 
-   //--- ~CParams - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CParams - Use automatic member cleanup                          |
+//+------------------------------------------------------------------+
                     ~CParams(void){};
 
    //---
@@ -14911,7 +16793,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defParams);
@@ -14921,7 +16805,9 @@ public:
    virtual bool SetOpenCLChecked(COpenCLMy*obj)override;
 
    //--- get pointer of gradient buffer @return Pointer to object
-   //--- getWeightsParams - Read the weights params
+//+------------------------------------------------------------------+
+//| getWeightsParams - Read the weights params                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeightsParams(void)
      {
       return(cOne.getWeights());
@@ -14933,20 +16819,26 @@ public:
 protected:
 
    //---
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       return(FeedForward());
      }
 
    //---\ingroup neuron_base_opt
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(UpdateInputWeights());
      }
 
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -15006,43 +16898,57 @@ public:
    virtual void    SetKLDMult(float value);
    virtual void    SetRegularizersEnabled(bool value);
 
-   //--- KLDMult - Set the KL divergence multiplier
+//+------------------------------------------------------------------+
+//| KLDMult - Set the KL divergence multiplier                       |
+//+------------------------------------------------------------------+
    virtual float   KLDMult(void)const
      {
       return(m_fKLDMult);
      }
 
-   //--- Variables - Return the variables
+//+------------------------------------------------------------------+
+//| Variables - Return the variables                                 |
+//+------------------------------------------------------------------+
    virtual uint    Variables(void)const
      {
       return(iVariables);
      }
 
-   //--- Inputs - Return the inputs
+//+------------------------------------------------------------------+
+//| Inputs - Return the inputs                                       |
+//+------------------------------------------------------------------+
    virtual uint    Inputs(void)const
      {
       return(iInputs);
      }
 
-   //--- Outputs - Return the outputs
+//+------------------------------------------------------------------+
+//| Outputs - Return the outputs                                     |
+//+------------------------------------------------------------------+
    virtual uint    Outputs(void)const
      {
       return(iOutputs);
      }
 
-   //--- Samples - Return the samples
+//+------------------------------------------------------------------+
+//| Samples - Return the samples                                     |
+//+------------------------------------------------------------------+
    virtual uint    Samples(void)const
      {
       return(iSamples);
      }
 
-   //--- PosteriorWeights - Return the posterior weights
+//+------------------------------------------------------------------+
+//| PosteriorWeights - Return the posterior weights                  |
+//+------------------------------------------------------------------+
    virtual CParams *PosteriorWeights(void)
      {
       return(GetPointer(cWeights));
      }
 
-   //--- PosteriorBias - Return the posterior bias
+//+------------------------------------------------------------------+
+//| PosteriorBias - Return the posterior bias                        |
+//+------------------------------------------------------------------+
    virtual CParams *PosteriorBias(void)
      {
       return(GetPointer(cBias));
@@ -15072,7 +16978,9 @@ public:
    virtual bool              AppendParameterFingerprint(ulong&fingerprint)override;
    virtual CLayerDescription *GetLayerInfo(void)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronBayesianLinearOCL);
@@ -15177,55 +17085,71 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
    virtual bool           SetMode(const ENUM_OMPB_MODE mode);
 
-   //--- Mode - Return the mode
+//+------------------------------------------------------------------+
+//| Mode - Return the mode                                           |
+//+------------------------------------------------------------------+
    virtual ENUM_OMPB_MODE Mode(void)const
      {
       return(eMode);
      }
    virtual bool           SetTau(const float value);
 
-   //--- Tau - Return the tau
+//+------------------------------------------------------------------+
+//| Tau - Return the tau                                             |
+//+------------------------------------------------------------------+
    virtual float          Tau(void)const
      {
       return(m_fTau);
      }
    virtual bool           SetDisagreementMult(const float value);
 
-   //--- DisagreementMult - Return the disagreement multiplier
+//+------------------------------------------------------------------+
+//| DisagreementMult - Return the disagreement multiplier            |
+//+------------------------------------------------------------------+
    virtual float          DisagreementMult(void)const
      {
       return(m_fDisagreementMult);
      }
    virtual bool           SetKLDMult(const float value);
 
-   //--- KLDMult - Set the KL divergence multiplier
+//+------------------------------------------------------------------+
+//| KLDMult - Set the KL divergence multiplier                       |
+//+------------------------------------------------------------------+
    virtual float          KLDMult(void)const
      {
       return(m_fKLDMult);
      }
    virtual bool           SetAlphaPrior(const float value);
 
-   //--- AlphaPrior - Return the alpha prior
+//+------------------------------------------------------------------+
+//| AlphaPrior - Return the alpha prior                              |
+//+------------------------------------------------------------------+
    virtual float          AlphaPrior(void)const
      {
       return(m_fAlphaPrior);
      }
    virtual bool           SetAlphaMult(const float value);
 
-   //--- AlphaMult - Return the alpha mult
+//+------------------------------------------------------------------+
+//| AlphaMult - Return the alpha mult                                |
+//+------------------------------------------------------------------+
    virtual float          AlphaMult(void)const
      {
       return(m_fAlphaMult);
      }
    virtual bool           SetMaxKL(const float value);
 
-   //--- MaxKL - Return the max KL
+//+------------------------------------------------------------------+
+//| MaxKL - Return the max KL                                        |
+//+------------------------------------------------------------------+
    virtual float          MaxKL(void)const
      {
       return(m_fMaxKL);
      }
 
-   //--- SetSourceAnchor - Implement SetSourceAnchor
+//+------------------------------------------------------------------+
+//| SetSourceAnchor - Implement SetSourceAnchor                      |
+//+------------------------------------------------------------------+
    virtual bool SetSourceAnchor(const bool enabled)
      {
       bSourceAnchor=enabled;
@@ -15233,7 +17157,9 @@ public:
       return(true);
      }
 
-   //--- SourceAnchor - Implement SourceAnchor
+//+------------------------------------------------------------------+
+//| SourceAnchor - Implement SourceAnchor                            |
+//+------------------------------------------------------------------+
    virtual bool SourceAnchor(void)const
      {
       return(bSourceAnchor);
@@ -15242,62 +17168,82 @@ public:
    virtual bool                     CommitCurrentTransaction(void);
    virtual bool                     RollbackCurrentTransaction(void);
 
-   //--- ForwardAccepted - Check whether the forward pass succeeded
+//+------------------------------------------------------------------+
+//| ForwardAccepted - Check whether the forward pass succeeded       |
+//+------------------------------------------------------------------+
    virtual bool                     ForwardAccepted(void)const
      {
       return(bForwardAccepted);
      }
    virtual bool                     ResetReference(void);
 
-   //--- ReferenceCount - Return the reference count
+//+------------------------------------------------------------------+
+//| ReferenceCount - Return the reference count                      |
+//+------------------------------------------------------------------+
    virtual uint                     ReferenceCount(void)const
      {
       return(iReferenceCount);
      }
 
-   //--- CurrentCount - Return the current count
+//+------------------------------------------------------------------+
+//| CurrentCount - Return the current count                          |
+//+------------------------------------------------------------------+
    virtual uint                     CurrentCount(void)const
      {
       return(iCurrentCount);
      }
 
-   //--- LastDisagreement - Return the last disagreement
+//+------------------------------------------------------------------+
+//| LastDisagreement - Return the last disagreement                  |
+//+------------------------------------------------------------------+
    virtual float                    LastDisagreement(void)const
      {
       return(m_fLastDisagreement);
      }
 
-   //--- LastKL - Return the latest KL divergence
+//+------------------------------------------------------------------+
+//| LastKL - Return the latest KL divergence                         |
+//+------------------------------------------------------------------+
    virtual float                    LastKL(void)const
      {
       return(m_fLastKL);
      }
 
-   //--- LastAlphaPrior - Return the last alpha prior
+//+------------------------------------------------------------------+
+//| LastAlphaPrior - Return the last alpha prior                     |
+//+------------------------------------------------------------------+
    virtual float                    LastAlphaPrior(void)const
      {
       return(m_fLastAlphaPrior);
      }
 
-   //--- InvalidFallbacks - Return the invalid fallbacks
+//+------------------------------------------------------------------+
+//| InvalidFallbacks - Return the invalid fallbacks                  |
+//+------------------------------------------------------------------+
    virtual uint                     InvalidFallbacks(void)const
      {
       return(iInvalidFallbacks);
      }
 
-   //--- KLRejects - Return the KL rejects
+//+------------------------------------------------------------------+
+//| KLRejects - Return the KL rejects                                |
+//+------------------------------------------------------------------+
    virtual uint                     KLRejects(void)const
      {
       return(iKLRejects);
      }
 
-   //--- GetResidual - Read the residual
+//+------------------------------------------------------------------+
+//| GetResidual - Read the residual                                  |
+//+------------------------------------------------------------------+
    virtual CNeuronBayesianLinearOCL *GetResidual(void)
      {
       return(GetPointer(cResidual));
      }
 
-   //--- GetAlpha - Read the alpha
+//+------------------------------------------------------------------+
+//| GetAlpha - Read the alpha                                        |
+//+------------------------------------------------------------------+
    virtual CParams                  *GetAlpha(void)
      {
       return(GetPointer(cAlpha));
@@ -15313,7 +17259,9 @@ public:
    virtual bool                     AppendParameterFingerprint(ulong&fingerprint)override;
    virtual CLayerDescription        *GetLayerInfo(void)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int                      Type(void)const override
      {
       return(defNeuronOMPBOCL);
@@ -15408,10 +17356,14 @@ protected:
    matrix<double>mKL;
    matrix<double>mGrad;
 public:
-   //--- CNeuronK2VAEEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronK2VAEEncoder - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronK2VAEEncoder(void){};
 
-   //--- ~CNeuronK2VAEEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronK2VAEEncoder - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronK2VAEEncoder(void){};
 
    //---
@@ -15426,7 +17378,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronK2VAEEncoder);
@@ -15464,10 +17418,14 @@ protected:
    CNeuronBaseOCL cAdj;
    CNeuronBaseOCL cAttention;
 public:
-   //--- CNeuronInterpolationAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronInterpolationAttention - Initialize the object state      |
+//+------------------------------------------------------------------+
                      CNeuronInterpolationAttention(void){activation=None;}
 
-   //--- ~CNeuronInterpolationAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronInterpolationAttention - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronInterpolationAttention(void){};
 
    //---
@@ -15480,7 +17438,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronInterpolationAttention);
@@ -15491,7 +17451,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau);
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -15523,10 +17485,14 @@ protected:
    CNeuronSwiGLUOCL    cWadapt;
    CNeuronSwiGLUOCL    cWpre;
 public:
-   //--- CNeuronAGCN - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAGCN - Initialize the object state                        |
+//+------------------------------------------------------------------+
                      CNeuronAGCN(void){activation=None;}
 
-   //--- ~CNeuronAGCN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAGCN - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronAGCN(void){};
 
    //---
@@ -15539,7 +17505,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronAGCN);
@@ -15551,40 +17519,52 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau);
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cWx.GetWindow());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cWx.GetUnits());
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -15608,10 +17588,14 @@ protected:
    CNeuronBaseOCL                cContext;
    CBufferFloat                  bTemp;
 public:
-   //--- CNeuronGinARCell - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronGinARCell - Initialize the object state                   |
+//+------------------------------------------------------------------+
                      CNeuronGinARCell(void){activation=None;}
 
-   //--- ~CNeuronGinARCell - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGinARCell - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronGinARCell(void){};
 
    //---
@@ -15624,7 +17608,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronGinARCell);
@@ -15635,7 +17621,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau);
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -15643,21 +17631,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -15685,10 +17679,14 @@ protected:
    CNeuronGinARCell    caCells[4];
    CNeuronBaseOCL      cConcat;
 public:
-   //--- CNeuronGinAR - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGinAR - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronGinAR(void){};
 
-   //--- ~CNeuronGinAR - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGinAR - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronGinAR(void){};
 
    //---
@@ -15701,7 +17699,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronGinAR);
@@ -15732,10 +17732,14 @@ protected:
    uint           iCount;
    CNeuronBaseOCL cMeanSTDevs;
 public:
-   //--- CNeuronPeriodNorm - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronPeriodNorm - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronPeriodNorm(void):iPeriod(-1),iVariables(1){};
 
-   //--- ~CNeuronPeriodNorm - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPeriodNorm - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronPeriodNorm(void){};
 
    //---
@@ -15748,7 +17752,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronPeriodNorm);
@@ -15758,25 +17764,33 @@ public:
    virtual bool SetOpenCLChecked(COpenCLMy*obj)override;
 
    //---
-   //--- GetMeanSTDevs - Read the mean ST devs
+//+------------------------------------------------------------------+
+//| GetMeanSTDevs - Read the mean ST devs                            |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetMeanSTDevs(void)
      {
       return(cMeanSTDevs.AsObject());
      }
 
-   //--- GetPeriod - Read the period
+//+------------------------------------------------------------------+
+//| GetPeriod - Read the period                                      |
+//+------------------------------------------------------------------+
    virtual uint   GetPeriod(void)const
      {
       return(iPeriod);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint   GetVariables(void)const
      {
       return(iVariables);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint   GetUnits(void)const
      {
       return(iCount);
@@ -15786,7 +17800,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -15809,10 +17825,14 @@ protected:
    CNeuronSoftMaxOCL   cAttan;
    CNeuronBaseOCL      cMeanSTDevs;
 public:
-   //--- CNeuronAdaptSpatialNorm - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAdaptSpatialNorm - Initialize the object state            |
+//+------------------------------------------------------------------+
                      CNeuronAdaptSpatialNorm(void):iCount(0),iVariables(1){};
 
-   //--- ~CNeuronAdaptSpatialNorm - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAdaptSpatialNorm - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronAdaptSpatialNorm(void){};
 
    //---
@@ -15825,7 +17845,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronAdaptSpatialNorm);
@@ -15833,19 +17855,25 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetMeanSTDevs - Read the mean ST devs
+//+------------------------------------------------------------------+
+//| GetMeanSTDevs - Read the mean ST devs                            |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetMeanSTDevs(void)
      {
       return(cMeanSTDevs.AsObject());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint   GetVariables(void)const
      {
       return(iVariables);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint   GetUnits(void)const
      {
       return(iCount);
@@ -15882,10 +17910,14 @@ protected:
    CNeuronConvOCL          caFusion[2];
    CNeuronBaseOCL          cFusionOut;
 public:
-   //--- CNeuronSCNNEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSCNNEncoder - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSCNNEncoder(void){};
 
-   //--- ~CNeuronSCNNEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSCNNEncoder - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronSCNNEncoder(void){};
 
    //---
@@ -15899,7 +17931,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSCNNEncoder);
@@ -15910,7 +17944,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      }
@@ -15929,10 +17965,14 @@ class CNeuronSCNN:public CNeuronBaseOCL
 protected:
    CLayer cLayers;
 public:
-   //--- CNeuronSCNN - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSCNN - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronSCNN(void){};
 
-   //--- ~CNeuronSCNN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSCNN - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronSCNN(void){};
 
    //---
@@ -15946,7 +17986,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSCNN);
@@ -15957,7 +17999,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      }
@@ -15984,10 +18028,14 @@ protected:
    CNeuronBaseOCL    cMeans;
    CNeuronBaseOCL    cSTDevs;
 public:
-   //--- CNeuronAttentNorm - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAttentNorm - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronAttentNorm(void):iPeriod(0),iVariables(0),iCount(0){};
 
-   //--- ~CNeuronAttentNorm - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAttentNorm - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronAttentNorm(void){};
 
    //---
@@ -16000,7 +18048,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronAttentNorm);
@@ -16008,31 +18058,41 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetMeans - Read the means
+//+------------------------------------------------------------------+
+//| GetMeans - Read the means                                        |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetMeans(void)
      {
       return(cMeans.AsObject());
      }
 
-   //--- GetSTDevs - Read the ST devs
+//+------------------------------------------------------------------+
+//| GetSTDevs - Read the ST devs                                     |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetSTDevs(void)
      {
       return(cSTDevs.AsObject());
      }
 
-   //--- GetPeriod - Read the period
+//+------------------------------------------------------------------+
+//| GetPeriod - Read the period                                      |
+//+------------------------------------------------------------------+
    virtual uint   GetPeriod(void)const
      {
       return(iPeriod);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint   GetVariables(void)const
      {
       return(iVariables);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint   GetUnits(void)const
      {
       return(iCount);
@@ -16041,7 +18101,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
       activation=None;
@@ -16070,10 +18132,14 @@ protected:
    CNeuronBaseOCL      cSTDevs;
    CNeuronBaseOCL      cNorm;
 public:
-   //--- CNeuronSAttentNorm - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSAttentNorm - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSAttentNorm(void){};
 
-   //--- ~CNeuronSAttentNorm - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSAttentNorm - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronSAttentNorm(void){};
 
    //---
@@ -16085,7 +18151,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSAttentNorm);
@@ -16093,32 +18161,42 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetMeans - Read the means
+//+------------------------------------------------------------------+
+//| GetMeans - Read the means                                        |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetMeans(void)
      {
       return(cMeans.AsObject());
      }
 
-   //--- GetSTDevs - Read the ST devs
+//+------------------------------------------------------------------+
+//| GetSTDevs - Read the ST devs                                     |
+//+------------------------------------------------------------------+
    CNeuronBaseOCL *GetSTDevs(void)
      {
       return(cSTDevs.AsObject());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint   GetVariables(void)const
      {
       return(iWindow);
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint   GetUnits(void)const
      {
       return(iCount);
      }
 
    //---
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
       activation=None;
@@ -16143,10 +18221,14 @@ protected:
    CNeuronConvOCL   cConvolution;
    CNeuronConvOCL   cResidual;
 public:
-   //--- CNeuronPolynomialRegression - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPolynomialRegression - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronPolynomialRegression(void){};
 
-   //--- ~CNeuronPolynomialRegression - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPolynomialRegression - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronPolynomialRegression(void){};
 
    //---
@@ -16159,7 +18241,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronPolynomialRegression);
@@ -16167,19 +18251,25 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetWindowIn - Read the window in
+//+------------------------------------------------------------------+
+//| GetWindowIn - Read the window in                                 |
+//+------------------------------------------------------------------+
    virtual uint GetWindowIn(void)const
      {
       return(cProjection.GetWindow());
      }
 
-   //--- GetWindowOut - Read the window out
+//+------------------------------------------------------------------+
+//| GetWindowOut - Read the window out                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindowOut(void)const
      {
       return(cResidual.GetFilters());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cProjection.GetUnits());
@@ -16188,7 +18278,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      }
@@ -16224,10 +18316,14 @@ protected:
    CNeuronTransposeOCL         cTranspose;
    CNeuronPolynomialRegression cFusion;
 public:
-   //--- CNeuronSSCNNEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSSCNNEncoder - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSSCNNEncoder(void){};
 
-   //--- ~CNeuronSSCNNEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSSCNNEncoder - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSSCNNEncoder(void){};
 
    //---
@@ -16241,7 +18337,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSSCNNEncoder);
@@ -16252,7 +18350,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      }
@@ -16269,10 +18369,14 @@ protected:
 class CNeuronSSCNN:public CNeuronSCNN
   {
 public:
-   //--- CNeuronSSCNN - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSSCNN - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronSSCNN(void){};
 
-   //--- ~CNeuronSSCNN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSSCNN - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronSSCNN(void){};
 
    //---
@@ -16282,7 +18386,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSSCNN);
@@ -16300,10 +18406,14 @@ protected:
    CLayer         cOnes;
    CNeuronBaseOCL *cCurrent;
 public:
-   //--- CCircleParams - Initialize the object state
+//+------------------------------------------------------------------+
+//| CCircleParams - Initialize the object state                      |
+//+------------------------------------------------------------------+
                      CCircleParams(void):cCurrent(NULL){};
 
-   //--- ~CCircleParams - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CCircleParams - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CCircleParams(void){};
 
    //---
@@ -16328,7 +18438,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defCircleParams);
@@ -16336,7 +18448,9 @@ public:
    virtual void         SetOpenCL(COpenCLMy*obj)override;
    virtual CBufferFloat *getWeightsParams(void);
 
-   //--- GetPeriod - Read the period
+//+------------------------------------------------------------------+
+//| GetPeriod - Read the period                                      |
+//+------------------------------------------------------------------+
    virtual int          GetPeriod(void)const
      {
       return(cOnes.Total());
@@ -16347,20 +18461,26 @@ public:
 protected:
 
    //---
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       return(FeedForward());
      }
 
    //---\ingroup neuron_base_opt
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(UpdateInputWeights());
      }
 
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -16375,10 +18495,14 @@ protected:
    uint          iTimeframe;
    CCircleParams cParams;
 public:
-   //--- CNeuronTQMHA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTQMHA - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronTQMHA(void){};
 
-   //--- ~CNeuronTQMHA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTQMHA - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronTQMHA(void){};
 
    //---
@@ -16388,7 +18512,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronTQMHA);
@@ -16418,10 +18544,14 @@ protected:
    uint iDimension;
    uint iSteps;
 public:
-   //--- CChebPolinom - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CChebPolinom - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CChebPolinom(void){};
 
-   //--- ~CChebPolinom - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CChebPolinom - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CChebPolinom(void){};
 
    //---
@@ -16439,25 +18569,33 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defChebPolinom);
      }
 
-   //--- GetDimension - Read the dimension
+//+------------------------------------------------------------------+
+//| GetDimension - Read the dimension                                |
+//+------------------------------------------------------------------+
    virtual uint GetDimension(void)const
      {
       return(iDimension);
      }
 
-   //--- GetSteps - Read the steps
+//+------------------------------------------------------------------+
+//| GetSteps - Read the steps                                        |
+//+------------------------------------------------------------------+
    virtual uint GetSteps(void)const
      {
       return(iSteps);
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -16466,7 +18604,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -16482,10 +18622,14 @@ protected:
    CNeuronBaseOCL cX_G;
 
 public:
-   //--- CNeuronHimNetGrapConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetGrapConv - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronHimNetGrapConv(void){};
 
-   //--- ~CNeuronHimNetGrapConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetGrapConv - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetGrapConv(void){};
 
    //---
@@ -16501,31 +18645,41 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const
      {
       return(defNeuronHimNetGrapConv);
      }
    virtual void SetOpenCL(COpenCLMy*obj);
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
-   //--- GetCount - Read the count
+//+------------------------------------------------------------------+
+//| GetCount - Read the count                                        |
+//+------------------------------------------------------------------+
    virtual uint GetCount(void)override const
      {
       return(iWindow);
      }
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)override const
      {
       return(GetDimension());
      }
 
-   //--- GetChebK - Read the cheb k
+//+------------------------------------------------------------------+
+//| GetChebK - Read the cheb k                                       |
+//+------------------------------------------------------------------+
    virtual uint GetChebK(void)const
      {
       return(iCount);
@@ -16550,10 +18704,14 @@ protected:
    CBufferFloat          bSupportAccum;
 
 public:
-   //--- CNeuronHimNetGCRU - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetGCRU - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronHimNetGCRU(void){};
 
-   //--- ~CNeuronHimNetGCRU - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetGCRU - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetGCRU(void){};
 
    //---
@@ -16574,7 +18732,9 @@ public:
                                    CNeuronBaseOCL *Embedding);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHimNetGCRU);
@@ -16588,31 +18748,41 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
    //---
-   //--- GetCount - Read the count
+//+------------------------------------------------------------------+
+//| GetCount - Read the count                                        |
+//+------------------------------------------------------------------+
    virtual uint GetCount(void)const
      {
       return(cZ_R.GetCount());
      }
 
-   //--- GetWindowIn - Read the window in
+//+------------------------------------------------------------------+
+//| GetWindowIn - Read the window in                                 |
+//+------------------------------------------------------------------+
    virtual uint GetWindowIn(void)const
      {
       return(cZ_R.GetWindow()-GetWindowOut());
      }
 
-   //--- GetWindowOut - Read the window out
+//+------------------------------------------------------------------+
+//| GetWindowOut - Read the window out                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindowOut(void)const
      {
       return(Neurons()/GetCount());
      }
 
-   //--- GetChebK - Read the cheb k
+//+------------------------------------------------------------------+
+//| GetChebK - Read the cheb k                                       |
+//+------------------------------------------------------------------+
    virtual uint GetChebK(void)const
      {
       return(cZ_R.GetChebK());
@@ -16631,10 +18801,14 @@ protected:
    CBufferFloat   bSupportAccum;
 
 public:
-   //--- CNeuronHimNetTempEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetTempEncoder - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronHimNetTempEncoder(void){};
 
-   //--- ~CNeuronHimNetTempEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetTempEncoder - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetTempEncoder(void){};
 
    //---
@@ -16654,7 +18828,9 @@ public:
                                    CChebPolinom *Support);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHimNetTempEncoder);
@@ -16668,7 +18844,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -16695,10 +18873,14 @@ protected:
    CBufferFloat bEmbeddingAccum;
 
 public:
-   //--- CNeuronHimNetSpatEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetSpatEncoder - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronHimNetSpatEncoder(void){};
 
-   //--- ~CNeuronHimNetSpatEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetSpatEncoder - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetSpatEncoder(void){};
 
    //---
@@ -16716,7 +18898,9 @@ public:
                                    CChebPolinom *Support);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHimNetSpatEncoder);
@@ -16730,7 +18914,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -16759,10 +18945,14 @@ protected:
    CNeuronHimNetTempEncoder cTempEncoder;
    CNeuronHimNetSpatEncoder cSpatEncoder;
 public:
-   //--- CNeuronHimNetEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetEncoder - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronHimNetEncoder(void){};
 
-   //--- ~CNeuronHimNetEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetEncoder - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetEncoder(void){};
 
    //---
@@ -16773,7 +18963,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHimNetEncoder);
@@ -16788,7 +18980,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -16797,7 +18991,9 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -16822,10 +19018,14 @@ protected:
    CBufferFloat        bSupportAccum;
    CBufferFloat        bEmbeddingAccum;
 public:
-   //--- CNeuronHimNetDecoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronHimNetDecoder - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronHimNetDecoder(void){};
 
-   //--- ~CNeuronHimNetDecoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronHimNetDecoder - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronHimNetDecoder(void){};
 
    //---
@@ -16835,7 +19035,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronHimNetDecoder);
@@ -16849,7 +19051,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -16875,10 +19079,14 @@ private:
    CNeuronConvOCL cProjection[2];
    CNeuronBaseOCL cScores;
 public:
-   //--- CNeuronSNSMHAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSNSMHAttention - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSNSMHAttention(void){};
 
-   //--- ~CNeuronSNSMHAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSNSMHAttention - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSNSMHAttention(void){};
 
    //---
@@ -16888,7 +19096,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSNSMHAttention);
@@ -16902,7 +19112,9 @@ public:
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void         SetOpenCL(COpenCLMy*obj)override;
 
-   //--- GetIndexes - Read the indexes
+//+------------------------------------------------------------------+
+//| GetIndexes - Read the indexes                                    |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetIndexes(void)
      {
       return(cNeighbors.getOutput());
@@ -16937,10 +19149,14 @@ protected:
    CNeuronBaseOCL cCandidate;
    CNeuronConvOCL cHC;
 public:
-   //--- CNeuronFastGConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFastGConv - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronFastGConv(void){};
 
-   //--- ~CNeuronFastGConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFastGConv - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronFastGConv(void){};
 
    //---
@@ -16953,7 +19169,9 @@ public:
    virtual bool CalcInputGradients(CNeuronBaseOCL*SourceData,CNeuronSNSMHAttention*SparseAttent);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronFastGConv);
@@ -16967,25 +19185,33 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
    //---
-   //--- GetCount - Read the count
+//+------------------------------------------------------------------+
+//| GetCount - Read the count                                        |
+//+------------------------------------------------------------------+
    virtual uint GetCount(void)const
      {
       return((uint)cInvDiag.Neurons());
      }
 
-   //--- GetSparseDimension - Read the sparse dimension
+//+------------------------------------------------------------------+
+//| GetSparseDimension - Read the sparse dimension                   |
+//+------------------------------------------------------------------+
    virtual uint GetSparseDimension(void)const
      {
       return((uint)cNormAttention.Neurons()/GetCount());
      }
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return((uint)Neurons()/GetCount());
@@ -17001,25 +19227,33 @@ protected:
                                );
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
 
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       ReturnFalse
      };
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -17044,10 +19278,14 @@ protected:
    CLayer                cGCRU;
    CLayer                cProjection;
 public:
-   //--- CNeuronSAGDFN - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSAGDFN - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronSAGDFN(void){};
 
-   //--- ~CNeuronSAGDFN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSAGDFN - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronSAGDFN(void){};
 
    //---
@@ -17059,7 +19297,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSAGDFN);
@@ -17073,7 +19313,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17095,10 +19337,14 @@ protected:
    uint    iEmbeddingDim;
    CParams cEmbedding;
 public:
-   //--- CNeuronSpatialEmbedding - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpatialEmbedding - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSpatialEmbedding(void){};
 
-   //--- ~CNeuronSpatialEmbedding - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpatialEmbedding - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronSpatialEmbedding(void){};
 
    //---
@@ -17107,7 +19353,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSpatialEmbedding);
@@ -17121,7 +19369,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17145,10 +19395,14 @@ protected:
    uint    aiPeriod[2];
    CParams caEmbeddings[2];
 public:
-   //--- CNeuronTempEmbedding - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTempEmbedding - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronTempEmbedding(void){};
 
-   //--- ~CNeuronTempEmbedding - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTempEmbedding - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronTempEmbedding(void){};
 
    //---
@@ -17159,7 +19413,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronTempEmbedding);
@@ -17173,7 +19429,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17184,7 +19442,9 @@ protected:
    virtual bool ConcatByLabelGrad(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -17192,7 +19452,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -17217,10 +19479,14 @@ protected:
    CNeuronConvOCL        cW0;
    CNeuronBaseOCL        cResidual;
 public:
-   //--- CNeuronGlobalLocalAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGlobalLocalAttention - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronGlobalLocalAttention(void){};
 
-   //--- ~CNeuronGlobalLocalAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGlobalLocalAttention - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronGlobalLocalAttention(void){};
 
    //---
@@ -17230,7 +19496,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronGlobalLocalAttention);
@@ -17244,7 +19512,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17271,10 +19541,14 @@ protected:
    CLayer         cMixModule;
    CNeuronBaseOCL cConcatResults;
 public:
-   //--- CNeuronExtralonger - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronExtralonger - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronExtralonger(void){};
 
-   //--- ~CNeuronExtralonger - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronExtralonger - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronExtralonger(void){};
 
    //---
@@ -17286,7 +19560,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronExtralonger);
@@ -17300,14 +19576,18 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -17315,7 +19595,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -17337,10 +19619,14 @@ protected:
    CParams        cExpertsEmb;
    CNeuronBaseOCL cGraphs;
 public:
-   //--- CNeuronGraphons - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGraphons - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronGraphons(void){};
 
-   //--- ~CNeuronGraphons - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGraphons - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronGraphons(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint window,uint emb_dimension,
@@ -17348,7 +19634,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGraphons);
@@ -17362,7 +19650,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17387,10 +19677,14 @@ protected:
    CNeuronBaseOCL    cResidual;
    CNeuronConvOCL    cFeedForward[2];
 public:
-   //--- CNeuronGraphAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGraphAttention - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronGraphAttention(void){};
 
-   //--- ~CNeuronGraphAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGraphAttention - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronGraphAttention(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint window,uint emb_dimension,
@@ -17398,7 +19692,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGraphAttention);
@@ -17412,7 +19708,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17433,10 +19731,14 @@ protected:
    uint         iDimensionIn;
    CBufferFloat cIndexes;
 public:
-   //--- CNeuronSparseSoftMax - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSparseSoftMax - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronSparseSoftMax(void){};
 
-   //--- ~CNeuronSparseSoftMax - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSparseSoftMax - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronSparseSoftMax(void){};
 
    //---
@@ -17448,7 +19750,9 @@ public:
    virtual bool         Save(int const file_handle)override;
    virtual bool         Load(int const file_handle)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defNeuronSparseSoftMax);
@@ -17458,13 +19762,17 @@ public:
    virtual bool         OwnsBufferOrDeviceSlot(CBufferFloat*candidate)override;
    virtual void         SetOpenCL(COpenCLMy*obj)override;
 
-   //--- GetIndexes - Read the indexes
+//+------------------------------------------------------------------+
+//| GetIndexes - Read the indexes                                    |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetIndexes(void)
      {
       return(GetPointer(cIndexes));
      }
 
-   //--- DimensionOut - Return the dimension out
+//+------------------------------------------------------------------+
+//| DimensionOut - Return the dimension out                          |
+//+------------------------------------------------------------------+
    virtual uint         DimensionOut(void)const
      {
       return(uint(Neurons()/iHeads));
@@ -17488,10 +19796,14 @@ protected:
    CNeuronBaseOCL       cResidual;
    CNeuronConvOCL       cFeedForward[2];
 public:
-   //--- CNeuronSparseGraphAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSparseGraphAttention - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSparseGraphAttention(void){};
 
-   //--- ~CNeuronSparseGraphAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSparseGraphAttention - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronSparseGraphAttention(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint window,uint experts,float dropout,
@@ -17499,7 +19811,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSparseGraphAttention);
@@ -17513,7 +19827,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17535,10 +19851,14 @@ protected:
    CNeuronSparseGraphAttention cLocal;
    CNeuronBaseOCL              cConcat;
 public:
-   //--- CNeuronGlobLocGraphAtt - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGlobLocGraphAtt - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronGlobLocGraphAtt(void){};
 
-   //--- ~CNeuronGlobLocGraphAtt - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGlobLocGraphAtt - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronGlobLocGraphAtt(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint window,uint experts,float dropout,
@@ -17546,7 +19866,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGlobLocGraphAtt);
@@ -17560,7 +19882,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17578,10 +19902,14 @@ protected:
 class CNeuronExtralongerGraph:public CNeuronExtralonger
   {
 public:
-   //--- CNeuronExtralongerGraph - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronExtralongerGraph - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronExtralongerGraph(void){};
 
-   //--- ~CNeuronExtralongerGraph - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronExtralongerGraph - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronExtralongerGraph(void){};
 
    //---
@@ -17593,7 +19921,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronExtralongerGraph);
@@ -17608,10 +19938,14 @@ protected:
    CNeuronConvOCL cConv;
    CParams        cLevels;
 public:
-   //--- CNeuronSpikeConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeConv - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronSpikeConv(void){};
 
-   //--- ~CNeuronSpikeConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeConv - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeConv(void){};
 
    //---
@@ -17620,13 +19954,17 @@ public:
                      uint variables,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- GetWeightsConv - Read the weights conv
+//+------------------------------------------------------------------+
+//| GetWeightsConv - Read the weights conv                           |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetWeightsConv(void)
      {
       return(cConv.GetWeightsConv());
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defNeuronSpikeConv);
@@ -17640,31 +19978,41 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cConv.GetWindow());
      }
 
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint GetFilters(void)const
      {
       return(cConv.GetFilters());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(cConv.GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cConv.GetUnits());
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17699,10 +20047,14 @@ protected:
    CNeuronBaseOCL cState;
    CNeuronBaseOCL cMHAttention;
 public:
-   //--- CNeuronGateLineAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGateLineAttention - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronGateLineAttention(void){};
 
-   //--- ~CNeuronGateLineAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGateLineAttention - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronGateLineAttention(void){};
 
    //---
@@ -17711,7 +20063,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGateLineAttention);
@@ -17723,7 +20077,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual bool Clear(void)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17731,7 +20087,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(iVariables);
@@ -17754,10 +20112,14 @@ protected:
    CNeuronSparseSoftMax cScores;
    CNeuronBaseOCL       cAttention;
 public:
-   //--- CNeuronSpikeSparseAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSparseAttention - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSparseAttention(void){};
 
-   //--- ~CNeuronSpikeSparseAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSparseAttention - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSparseAttention(void){};
 
    //---
@@ -17767,7 +20129,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSparseAttention);
@@ -17798,10 +20162,14 @@ protected:
    CParams        cExperts;
    CNeuronBaseOCL cWeightsConv;
 public:
-   //--- CNeuronMoEConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMoEConv - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronMoEConv(void){};
 
-   //--- ~CNeuronMoEConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMoEConv - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronMoEConv(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint window,uint window_out,
@@ -17809,7 +20177,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMoEConv);
@@ -17841,10 +20211,14 @@ protected:
    CNeuronBaseOCL              cResidual;
    CLayer                      caFFN;
 public:
-   //--- CNeuronSpikingBrain - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikingBrain - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSpikingBrain(void){};
 
-   //--- ~CNeuronSpikingBrain - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikingBrain - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikingBrain(void){};
 
    //---
@@ -17854,7 +20228,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikingBrain);
@@ -17870,7 +20246,9 @@ public:
    virtual void TrainMode(bool flag)override;
    virtual bool Clear(void)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17898,10 +20276,14 @@ public:
 
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CNeuronSpikeActivation - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeActivation - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronSpikeActivation(void){};
 
-   //--- ~CNeuronSpikeActivation - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeActivation - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeActivation(void){};
 
    //---
@@ -17909,7 +20291,9 @@ public:
                      uint neurons,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeActivation);
@@ -17925,19 +20309,25 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetRecurrentOutput - Read the recurrent output
+//+------------------------------------------------------------------+
+//| GetRecurrentOutput - Read the recurrent output                   |
+//+------------------------------------------------------------------+
    CBufferFloat *GetRecurrentOutput(void)
      {
       return(cHV.getOutput());
      }
 
-   //--- GetRecurrentPrevOutput - Read the previous recurrent output
+//+------------------------------------------------------------------+
+//| GetRecurrentPrevOutput - Read the previous recurrent output      |
+//+------------------------------------------------------------------+
    CBufferFloat *GetRecurrentPrevOutput(void)
      {
       return(cHV.getPrevOutput());
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -17962,10 +20352,14 @@ class CNeuronSpikeResNeXtBottleneck:public CNeuronSpikeActivation
 protected:
    CLayer cBottleneck;
 public:
-   //--- CNeuronSpikeResNeXtBottleneck - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeResNeXtBottleneck - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSpikeResNeXtBottleneck(void){};
 
-   //--- ~CNeuronSpikeResNeXtBottleneck - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeResNeXtBottleneck - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeResNeXtBottleneck(void){};
 
    //---
@@ -17975,7 +20369,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeResNeXtBottleneck);
@@ -18005,10 +20401,14 @@ protected:
 class CNeuronSpikeResNeXtResidual:public CNeuronSpikeResNeXtBottleneck
   {
 public:
-   //--- CNeuronSpikeResNeXtResidual - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeResNeXtResidual - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSpikeResNeXtResidual(void){};
 
-   //--- ~CNeuronSpikeResNeXtResidual - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeResNeXtResidual - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeResNeXtResidual(void){};
 
    //---
@@ -18018,7 +20418,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeResNeXtResidual);
@@ -18035,10 +20437,14 @@ protected:
    CNeuronSpikeResNeXtResidual   cResidual;
    CLayer                        cG;
 public:
-   //--- CNeuronSpikeResNeXtBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeResNeXtBlock - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronSpikeResNeXtBlock(void){};
 
-   //--- ~CNeuronSpikeResNeXtBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeResNeXtBlock - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeResNeXtBlock(void){};
 
    //---
@@ -18048,7 +20454,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeResNeXtBlock);
@@ -18067,13 +20475,17 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetChannelsOut - Read the channels out
+//+------------------------------------------------------------------+
+//| GetChannelsOut - Read the channels out                           |
+//+------------------------------------------------------------------+
    virtual uint GetChannelsOut(void)const
      {
       return(caTranspose[1].GetCount());
      }
 
-   //--- GetUnitsOut - Read the units out
+//+------------------------------------------------------------------+
+//| GetUnitsOut - Read the units out                                 |
+//+------------------------------------------------------------------+
    virtual uint GetUnitsOut(void)const
      {
       return(caTranspose[1].GetWindow());
@@ -18103,10 +20515,14 @@ protected:
    CNeuronBaseOCL      cResidual;
    CNeuronBatchNormOCL cNorm;
 public:
-   //--- CNeuronSSAM - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronSSAM - Initialize the object state                        |
+//+------------------------------------------------------------------+
                      CNeuronSSAM(void):ciScore(INVALID_HANDLE){};
 
-   //--- ~CNeuronSSAM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSSAM - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronSSAM(void){};
 
    //---
@@ -18115,7 +20531,9 @@ public:
                      bool mask_future,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSSAM);
@@ -18149,10 +20567,14 @@ class CNeuronSSAMResNeXtBlock:public CNeuronSpikeResNeXtBlock
 protected:
    CNeuronSSAM caSSAM[2];
 public:
-   //--- CNeuronSSAMResNeXtBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSSAMResNeXtBlock - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSSAMResNeXtBlock(void){};
 
-   //--- ~CNeuronSSAMResNeXtBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSSAMResNeXtBlock - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronSSAMResNeXtBlock(void){};
 
    //---
@@ -18163,7 +20585,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSSAMResNeXtBlock);
@@ -18201,10 +20625,14 @@ protected:
    CNeuronTransposeVRCOCL caTranspose[2];
    CBufferFloat           cOne;
 public:
-   //--- CNeuronSTFS - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTFS - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronSTFS(void){};
 
-   //--- ~CNeuronSTFS - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTFS - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronSTFS(void){};
 
    //---
@@ -18213,7 +20641,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTFS);
@@ -18254,10 +20684,14 @@ protected:
    CNeuronBaseOCL      cH;
    CNeuronBatchNormOCL cNorm;
 public:
-   //--- CNeuronSpikeConvGRU - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeConvGRU - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSpikeConvGRU(void){};
 
-   //--- ~CNeuronSpikeConvGRU - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeConvGRU - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeConvGRU(void){};
 
    //---
@@ -18266,7 +20700,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeConvGRU);
@@ -18284,19 +20720,25 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- GetChanelsIn - Read the chanels in
+//+------------------------------------------------------------------+
+//| GetChanelsIn - Read the chanels in                               |
+//+------------------------------------------------------------------+
    virtual uint GetChanelsIn(void)const
      {
       return(cHt.GetWindow()-cHt.GetFilters());
      }
 
-   //--- GetChanelsOut - Read the chanels out
+//+------------------------------------------------------------------+
+//| GetChanelsOut - Read the chanels out                             |
+//+------------------------------------------------------------------+
    virtual uint GetChanelsOut(void)const
      {
       return(cHt.GetFilters());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cHt.GetUnits());
@@ -18318,10 +20760,14 @@ protected:
    uint iDimension;
    uint iVariables;
 public:
-   //--- CNeuronAddToStack - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAddToStack - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CNeuronAddToStack(void):iStackSize(0),iDimension(0),iVariables(0){};
 
-   //--- ~CNeuronAddToStack - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAddToStack - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronAddToStack(void){};
 
    //---
@@ -18330,7 +20776,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronAddToStack);
@@ -18342,25 +20790,33 @@ public:
    virtual bool Load(int const file_handle)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
    //---
-   //--- GetStackSize - Read the stack size
+//+------------------------------------------------------------------+
+//| GetStackSize - Read the stack size                               |
+//+------------------------------------------------------------------+
    virtual uint GetStackSize(void)const
      {
       return(iStackSize);
      }
 
-   //--- GetDimension - Read the dimension
+//+------------------------------------------------------------------+
+//| GetDimension - Read the dimension                                |
+//+------------------------------------------------------------------+
    virtual uint GetDimension(void)const
      {
       return(iDimension);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(iVariables);
@@ -18370,7 +20826,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -18385,10 +20843,14 @@ class CNeuronStackCorrelation:public CNeuronBaseOCL
 protected:
    CNeuronAddToStack cStack;
 public:
-   //--- CNeuronStackCorrelation - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronStackCorrelation - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronStackCorrelation(void){};
 
-   //--- ~CNeuronStackCorrelation - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronStackCorrelation - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronStackCorrelation(void){};
 
    //---
@@ -18397,7 +20859,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronStackCorrelation);
@@ -18412,19 +20876,25 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetStackSize - Read the stack size
+//+------------------------------------------------------------------+
+//| GetStackSize - Read the stack size                               |
+//+------------------------------------------------------------------+
    virtual uint GetStackSize(void)const
      {
       return(cStack.GetStackSize());
      }
 
-   //--- GetDimension - Read the dimension
+//+------------------------------------------------------------------+
+//| GetDimension - Read the dimension                                |
+//+------------------------------------------------------------------+
    virtual uint GetDimension(void)const
      {
       return(cStack.GetDimension());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(cStack.GetVariables());
@@ -18434,7 +20904,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -18451,10 +20923,14 @@ protected:
    CLayer cFlow;
    CLayer cCorrelation;
 public:
-   //--- CNeuronSTEFlowNetEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTEFlowNetEncoder - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronSTEFlowNetEncoder(void){};
 
-   //--- ~CNeuronSTEFlowNetEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTEFlowNetEncoder - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronSTEFlowNetEncoder(void){};
 
    //---
@@ -18466,14 +20942,18 @@ public:
    //---
    virtual CNeuronBaseOCL *GetLayer(uint layer);
 
-   //--- Layers - Return the layers
+//+------------------------------------------------------------------+
+//| Layers - Return the layers                                       |
+//+------------------------------------------------------------------+
    virtual uint           Layers(void)const
      {
       return((cRecurrentLine.Total()+1)/3);
      }
 
    //--- --
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTEFlowNetEncoder);
@@ -18505,10 +20985,14 @@ class CNeuronSTEFlowNetResidualBlock:public CNeuronBaseOCL
 protected:
    CLayer cBlock;
 public:
-   //--- CNeuronSTEFlowNetResidualBlock - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTEFlowNetResidualBlock - Use default initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSTEFlowNetResidualBlock(void){};
 
-   //--- ~CNeuronSTEFlowNetResidualBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTEFlowNetResidualBlock - Use automatic member cleanup   |
+//+------------------------------------------------------------------+
                     ~CNeuronSTEFlowNetResidualBlock(void){};
 
    //---
@@ -18517,7 +21001,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //--- --
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTEFlowNetResidualBlock);
@@ -18533,7 +21019,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -18556,10 +21044,14 @@ protected:
    CLayer                   cFlow;
    CNeuronSTEFlowNetEncoder *cEncoder;
 public:
-   //--- CNeuronSTEFlowNetDecoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTEFlowNetDecoder - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronSTEFlowNetDecoder(void){};
 
-   //--- ~CNeuronSTEFlowNetDecoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTEFlowNetDecoder - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronSTEFlowNetDecoder(void){};
 
    //---
@@ -18570,7 +21062,9 @@ public:
                      ENUM_OPTIMIZATION        optimization_type,uint batch);
 
    //--- --
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTEFlowNetDecoder);
@@ -18583,7 +21077,9 @@ public:
    //---
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetEncoder - Set encoder
+//+------------------------------------------------------------------+
+//| SetEncoder - Set encoder                                         |
+//+------------------------------------------------------------------+
    virtual void SetEncoder(CNeuronSTEFlowNetEncoder*encoder)
      {
       cEncoder=encoder;
@@ -18611,10 +21107,14 @@ protected:
    CNeuronSTEFlowNetEncoder       cSTEEncoder;
    CNeuronSTEFlowNetResidualBlock cSTEResidualBlock;
 public:
-   //--- CNeuronSTEFlowNet - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTEFlowNet - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronSTEFlowNet(void){};
 
-   //--- ~CNeuronSTEFlowNet - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTEFlowNet - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronSTEFlowNet(void){};
 
    //---
@@ -18624,7 +21124,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //--- --
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTEFlowNet);
@@ -18657,10 +21159,14 @@ protected:
    uint           iLevels;
    CNeuronBaseOCL cScales;
 public:
-   //--- CNeuronMultiScaleStackCorrelation - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleStackCorrelation - Use default initialization   |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleStackCorrelation(void){};
 
-   //--- ~CNeuronMultiScaleStackCorrelation - Clean up members
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleStackCorrelation - Clean up members            |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleStackCorrelation(void){};
 
    //---
@@ -18670,7 +21176,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleStackCorrelation);
@@ -18684,13 +21192,17 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
    //---
-   //--- GetLevels - Read the levels
+//+------------------------------------------------------------------+
+//| GetLevels - Read the levels                                      |
+//+------------------------------------------------------------------+
    virtual uint GetLevels(void)const
      {
       return(iLevels);
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)override const
      {
       return(cStack.GetVariables()/iLevels);
@@ -18720,10 +21232,14 @@ protected:
    CNeuronBaseOCL      cH2;
    CNeuronTransposeOCL cTranspose[3];
 public:
-   //--- CNeuronSpikeConvGRU2D - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeConvGRU2D - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikeConvGRU2D(void){};
 
-   //--- ~CNeuronSpikeConvGRU2D - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeConvGRU2D - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeConvGRU2D(void){};
 
    //---
@@ -18732,7 +21248,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeConvGRU2D);
@@ -18768,10 +21286,14 @@ protected:
    CNeuronSpikeResNeXtResidual cResidual;
    CLayer                      cG;
 public:
-   //--- CNeuronRAFT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronRAFT - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronRAFT(void){};
 
-   //--- ~CNeuronRAFT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronRAFT - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronRAFT(void){};
 
    //---
@@ -18781,7 +21303,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronRAFT);
@@ -18813,10 +21337,14 @@ class CNeuronMultScalStackCorrelBySegments:public CNeuronAddToStack
 protected:
    CNeuronMultiScaleStackCorrelation cCorrelation;
 public:
-   //--- CNeuronMultScalStackCorrelBySegments - Use member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultScalStackCorrelBySegments - Use member initialization |
+//+------------------------------------------------------------------+
                      CNeuronMultScalStackCorrelBySegments(void){};
 
-   //--- ~CNeuronMultScalStackCorrelBySegments - Clean up members
+//+------------------------------------------------------------------+
+//| ~CNeuronMultScalStackCorrelBySegments - Clean up members         |
+//+------------------------------------------------------------------+
                     ~CNeuronMultScalStackCorrelBySegments(void){};
 
    //---
@@ -18826,7 +21354,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultScalStackCorrelBySegments);
@@ -18844,13 +21374,17 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetLevels - Read the levels
+//+------------------------------------------------------------------+
+//| GetLevels - Read the levels                                      |
+//+------------------------------------------------------------------+
    virtual uint GetLevels(void)const
      {
       return(cCorrelation.GetLevels());
      }
 
-   //--- SetSegmentSize - Return the set segment size
+//+------------------------------------------------------------------+
+//| SetSegmentSize - Return the set segment size                     |
+//+------------------------------------------------------------------+
    virtual uint SetSegmentSize(void)const
      {
       return(cCorrelation.GetStackSize());
@@ -18869,10 +21403,14 @@ class CNeuronTMAMFE:public CNeuronConvOCL
 protected:
    CLayer cEncoder;
 public:
-   //--- CNeuronTMAMFE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTMAMFE - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronTMAMFE(void){};
 
-   //--- ~CNeuronTMAMFE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTMAMFE - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronTMAMFE(void){};
 
    //---
@@ -18881,7 +21419,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTMAMFE);
@@ -18913,10 +21453,14 @@ protected:
    CNeuronRelativeCrossAttention cCrossAttention;
    CLayer                        cProjection;
 public:
-   //--- CNeuronTMAMPA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTMAMPA - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronTMAMPA(void){};
 
-   //--- ~CNeuronTMAMPA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTMAMPA - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronTMAMPA(void){};
 
    //---
@@ -18926,7 +21470,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTMAMPA);
@@ -18940,7 +21486,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -18959,10 +21507,14 @@ class CNeuronTMA:public CNeuronRAFT
 protected:
    CNeuronAddToStack cStatesStack;
 public:
-   //--- CNeuronTMA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronTMA - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronTMA(void){};
 
-   //--- ~CNeuronTMA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronTMA - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronTMA(void){};
 
    //---
@@ -18973,7 +21525,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronTMA);
@@ -19008,10 +21562,14 @@ protected:
    CNeuronTransposeRCDOCL     cS;
    CNeuronBatchNormOCL        cNorm;
 public:
-   //--- CNeuronSpikeSTConvGRU - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSTConvGRU - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSTConvGRU(void){};
 
-   //--- ~CNeuronSpikeSTConvGRU - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSTConvGRU - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSTConvGRU(void){};
 
    //---
@@ -19020,7 +21578,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSTConvGRU);
@@ -19038,13 +21598,17 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- GetChanels - Read the chanels
+//+------------------------------------------------------------------+
+//| GetChanels - Read the chanels                                    |
+//+------------------------------------------------------------------+
    virtual uint GetChanels(void)const
      {
       return(cOt.GetFilters());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cOt.GetUnits());
@@ -19056,21 +21620,27 @@ protected:
    virtual bool GRU_grad(void);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -19086,10 +21656,14 @@ class CNeuronFERENet:public CNeuronSpikeConvGRU
 protected:
    CLayer cFlow;
 public:
-   //--- CNeuronFERENet - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFERENet - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronFERENet(void){};
 
-   //--- ~CNeuronFERENet - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFERENet - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronFERENet(void){};
 
    //---
@@ -19098,7 +21672,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFERENet);
@@ -19115,13 +21691,17 @@ public:
    //---
    virtual bool           WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetLayer - Read the layer
+//+------------------------------------------------------------------+
+//| GetLayer - Read the layer                                        |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *GetLayer(int index)const
      {
       return(cFlow[index]);
      }
 
-   //--- operator[] - Access the flow layer by index
+//+------------------------------------------------------------------+
+//| operator[] - Access the flow layer by index                      |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *operator[](const int index)const{return(GetLayer(index));}
 protected:
 
@@ -19143,10 +21723,14 @@ protected:
    CNeuronBaseOCL             cConcatenated;
    CNeuronMultiWindowsConvOCL cXH;
 public:
-   //--- CNeuronFGDModule - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFGDModule - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronFGDModule(void){};
 
-   //--- ~CNeuronFGDModule - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFGDModule - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronFGDModule(void){};
 
    //---
@@ -19155,7 +21739,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronFGDModule);
@@ -19171,13 +21757,17 @@ public:
    //---
    virtual bool           WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetD - Read the d
+//+------------------------------------------------------------------+
+//| GetD - Read the d                                                |
+//+------------------------------------------------------------------+
    virtual CNeuronConvOCL *GetD(void)
      {
       return(cD.AsObject());
      }
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void           SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -19188,21 +21778,27 @@ protected:
    virtual bool GRU_grad(void);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -19220,10 +21816,14 @@ protected:
    CNeuronSTEFlowNetResidualBlock cNeck;
    CLayer                         cDecoder;
 public:
-   //--- CNeuronEVMGRFlowNet - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronEVMGRFlowNet - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronEVMGRFlowNet(void){};
 
-   //--- ~CNeuronEVMGRFlowNet - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronEVMGRFlowNet - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronEVMGRFlowNet(void){};
 
    //---
@@ -19232,7 +21832,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronEVMGRFlowNet);
@@ -19249,7 +21851,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -19277,10 +21881,14 @@ public:
 
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CNeuronSpikeConvBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeConvBlock - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikeConvBlock(void){};
 
-   //--- ~CNeuronSpikeConvBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeConvBlock - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeConvBlock(void){};
 
    //---
@@ -19289,7 +21897,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeConvBlock);
@@ -19308,44 +21918,58 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual bool AppendParameterFingerprint(ulong&fingerprint)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cConv.GetWindow());
      }
 
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint GetFilters(void)const
      {
       return(cConv.GetFilters());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(cConv.GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cConv.GetUnits());
      }
 
-   //--- GetForwardStateSpikeOutput - Read the forward state spike output
+//+------------------------------------------------------------------+
+//| GetForwardStateSpikeOutput - Read the forward state spike output |
+//+------------------------------------------------------------------+
    CBufferFloat *GetForwardStateSpikeOutput(void)
      {
       return(cActivation.GetRecurrentOutput());
      }
 
-   //--- GetForwardStateSpikePrevOutput - Read the previous spike output
+//+------------------------------------------------------------------+
+//| GetForwardStateSpikePrevOutput - Read the previous spike output  |
+//+------------------------------------------------------------------+
    CBufferFloat *GetForwardStateSpikePrevOutput(void)
      {
       return(cActivation.GetRecurrentPrevOutput());
      }
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -19371,10 +21995,14 @@ public:
    bool         ForwardRowsReadOnly(CBufferFloat*source,const uint rows,const SLayerReadState&state,
                                     SLayerRowsWorkspace &work,CBufferFloat*output,CBufferFloat*flags);
 
-   //--- CNeuronMSRes - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMSRes - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronMSRes(void){};
 
-   //--- ~CNeuronMSRes - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMSRes - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronMSRes(void){};
 
    //---
@@ -19383,7 +22011,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMSRes);
@@ -19402,32 +22032,42 @@ public:
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual bool         AppendParameterFingerprint(ulong&fingerprint)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void         SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
    virtual void         TrainMode(bool flag)override;
    virtual bool         Clear(void)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint         GetWindow(void)const
      {
       return(((CNeuronSpikeConvBlock*)cFlow[0]).GetWindow());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint         GetVariables(void)const
      {
       return(((CNeuronSpikeConvBlock*)cFlow[0]).GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint         GetUnits(void)const
      {
       return(((CNeuronSpikeConvBlock*)cFlow[0]).GetUnits());
      }
 
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)override
      {
       return(!!cFlow[-1]?cFlow[-1].getWeights():NULL);
@@ -19453,10 +22093,14 @@ protected:
    CNeuronSpikeActivation     cSpikeScore;
    CLayer                     cProject;
 public:
-   //--- CNeuronSpikeQKAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeQKAttention - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronSpikeQKAttention(void){};
 
-   //--- ~CNeuronSpikeQKAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeQKAttention - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeQKAttention(void){};
 
    //---
@@ -19465,7 +22109,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeQKAttention);
@@ -19481,7 +22127,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -19502,10 +22150,14 @@ class CNeuronSDSA:public CNeuronMSRes
 protected:
    CNeuronSpikeQKAttention cAttention;
 public:
-   //--- CNeuronSDSA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSDSA - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronSDSA(void){};
 
-   //--- ~CNeuronSDSA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSDSA - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronSDSA(void){};
 
    //---
@@ -19514,7 +22166,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSDSA);
@@ -19548,10 +22202,14 @@ protected:
    CNeuronBaseOCL *cNeck;
    CNeuronBaseOCL cConcat;
 public:
-   //--- CNeuronSDformerUBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSDformerUBlock - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSDformerUBlock(void){};
 
-   //--- ~CNeuronSDformerUBlock - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronSDformerUBlock - Release owned objects                   |
+//+------------------------------------------------------------------+
                     ~CNeuronSDformerUBlock(void){DeleteObj(cNeck)};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint&windows[],uint&heads[],
@@ -19559,7 +22217,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSDformerUBlock);
@@ -19592,10 +22252,14 @@ class CNeuronSDformerFlow:public CNeuronSDformerUBlock
 protected:
    CLayer cFlow;
 public:
-   //--- CNeuronSDformerFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSDformerFlow - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSDformerFlow(void){};
 
-   //--- ~CNeuronSDformerFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSDformerFlow - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSDformerFlow(void){};
    virtual bool Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                      uint              units,uint&windows[],uint&heads[],
@@ -19603,7 +22267,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSDformerFlow);
@@ -19635,10 +22301,14 @@ class CNeuronSpikePatchStak:public CNeuronAddToStack
 protected:
    CNeuronSpikeConvBlock cBlock;
 public:
-   //--- CNeuronSpikePatchStak - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikePatchStak - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikePatchStak(void){};
 
-   //--- ~CNeuronSpikePatchStak - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikePatchStak - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikePatchStak(void){};
 
    //---
@@ -19648,7 +22318,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikePatchStak);
@@ -19695,10 +22367,14 @@ protected:
    CNeuronSpikeConvBlock cDelta_Time;
    CNeuronSpikeConvBlock cDelta_Variable;
 public:
-   //--- CNeuronSpike2DSSMOCL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpike2DSSMOCL - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronSpike2DSSMOCL(void){};
 
-   //--- ~CNeuronSpike2DSSMOCL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpike2DSSMOCL - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronSpike2DSSMOCL(void){};
 
    //---
@@ -19707,7 +22383,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSpike2DSSMOCL);
@@ -19721,7 +22399,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -19753,10 +22433,14 @@ protected:
    CNeuronSpike2DSSMOCL  cSSM;
    CNeuronBaseOCL        cZSSM;
 public:
-   //--- CNeuronSpikeMamba2D - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeMamba2D - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronSpikeMamba2D(void){};
 
-   //--- ~CNeuronSpikeMamba2D - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeMamba2D - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeMamba2D(void){};
 
    //---
@@ -19765,7 +22449,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSpikeMamba2D);
@@ -19798,10 +22484,14 @@ protected:
    CLayer                cProjection;
    CLayer                cSSM;
 public:
-   //--- CNeuronSpikeSTSSM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSTSSM - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSTSSM(void){};
 
-   //--- ~CNeuronSpikeSTSSM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSTSSM - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSTSSM(void){};
 
    //---
@@ -19811,7 +22501,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSTSSM);
@@ -19843,10 +22535,14 @@ class CNeuronESTMEncoder:public CNeuronSpikeConvBlock
 protected:
    CLayer cFlow;
 public:
-   //--- CNeuronESTMEncoder - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronESTMEncoder - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronESTMEncoder(void){};
 
-   //--- ~CNeuronESTMEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronESTMEncoder - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronESTMEncoder(void){};
 
    //---
@@ -19856,7 +22552,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronESTMEncoder);
@@ -19888,10 +22586,14 @@ class CNeuronCreateFlow:public CNeuronSpikePatchStak
 protected:
    CNeuronBaseOCL cState;
 public:
-   //--- CNeuronCreateFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCreateFlow - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronCreateFlow(void){};
 
-   //--- ~CNeuronCreateFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCreateFlow - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronCreateFlow(void){};
 
    //---
@@ -19901,7 +22603,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCreateFlow);
@@ -19917,7 +22621,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetState - Read the state
+//+------------------------------------------------------------------+
+//| GetState - Read the state                                        |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *GetState(void)
      {
       return(cState.AsObject());
@@ -19944,10 +22650,14 @@ protected:
    CNeuronBaseOCL             cCorrelation;
    CNeuronBaseOCL             cConcat;
 public:
-   //--- CNeuronBiDirectCorrelation - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronBiDirectCorrelation - Use default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronBiDirectCorrelation(void){};
 
-   //--- ~CNeuronBiDirectCorrelation - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronBiDirectCorrelation - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronBiDirectCorrelation(void){};
 
    //---
@@ -19956,7 +22666,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronBiDirectCorrelation);
@@ -19987,10 +22699,14 @@ protected:
    CNeuronRelativeCrossAttention cCrossAttention;
    CNeuronConvOCL                cSpatialAttention;
 public:
-   //--- CNeuronSATMA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSATMA - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronSATMA(void){};
 
-   //--- ~CNeuronSATMA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSATMA - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronSATMA(void){};
 
    //---
@@ -20000,7 +22716,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSATMA);
@@ -20014,7 +22732,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual void SetOpenCL(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20038,10 +22758,14 @@ protected:
    CNeuronSpikeConvGRU2D  cGRU;
    CNeuronTransposeRCDOCL cTranspose;
 public:
-   //--- CNeuronBAT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronBAT - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronBAT(void){};
 
-   //--- ~CNeuronBAT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronBAT - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronBAT(void){};
 
    //---
@@ -20051,7 +22775,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronBAT);
@@ -20085,10 +22811,14 @@ protected:
    CLayer         cScale;
    CNeuronBaseOCL cConcat;
 public:
-   //--- CNeuronSpikeSCM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSCM - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSCM(void){};
 
-   //--- ~CNeuronSpikeSCM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSCM - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSCM(void){};
 
    //---
@@ -20097,7 +22827,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSCM);
@@ -20113,14 +22845,18 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(!cScale[0]?0:((CNeuronSpikeConvBlock*)cScale[0]).GetWindow());
      }
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20143,10 +22879,14 @@ protected:
    CNeuronMultiWindowsConvWPadOCL cDepthConv;
    CNeuronBatchNormOCL            cNorm;
 public:
-   //--- CNeuronSpikeDepthWiseConv - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeDepthWiseConv - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikeDepthWiseConv(void){};
 
-   //--- ~CNeuronSpikeDepthWiseConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeDepthWiseConv - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeDepthWiseConv(void){};
 
    //---
@@ -20157,7 +22897,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeDepthWiseConv);
@@ -20190,10 +22932,14 @@ protected:
    CNeuronSpikeActivation    cActivation;
    CNeuronSpikeDepthWiseConv cConv;
 public:
-   //--- CNeuronSpikeFAM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeFAM - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeFAM(void){};
 
-   //--- ~CNeuronSpikeFAM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeFAM - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeFAM(void){};
 
    //---
@@ -20202,7 +22948,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeFAM);
@@ -20218,26 +22966,34 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cConv.GetWindow());
      }
 
-   //--- GetVariables - Access the variable buffer
+//+------------------------------------------------------------------+
+//| GetVariables - Access the variable buffer                        |
+//+------------------------------------------------------------------+
    virtual uint GetVariables(void)const
      {
       return(cConv.GetVariables());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cConv.GetUnits());
      }
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20246,21 +23002,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -20283,10 +23045,14 @@ protected:
    CLayer         cFeatExtracts;
    CNeuronBaseOCL cConcatOut;
 public:
-   //--- CNeuronSpikeMDC - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeMDC - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeMDC(void){};
 
-   //--- ~CNeuronSpikeMDC - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeMDC - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeMDC(void){};
 
    //---
@@ -20296,7 +23062,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeMDC);
@@ -20313,7 +23081,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20339,10 +23109,14 @@ protected:
    CLayer                 cScores;
    CNeuronTransposeVRCOCL cTranspose;
 public:
-   //--- CNeuronMDS - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMDS - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronMDS(void){};
 
-   //--- ~CNeuronMDS - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMDS - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronMDS(void){};
 
    //---
@@ -20351,7 +23125,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMDS);
@@ -20367,28 +23143,36 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -20406,10 +23190,14 @@ protected:
    CNeuronSpikeConvBlock cConv;
    CNeuronSpikeMDC       cMDC;
 public:
-   //--- CNeuronSpikeADM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeADM - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeADM(void){};
 
-   //--- ~CNeuronSpikeADM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeADM - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeADM(void){};
 
    //---
@@ -20418,7 +23206,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeADM);
@@ -20435,7 +23225,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20446,21 +23238,27 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override
      {
       return(updateInputWeights(NeuronOCL));
      }
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,
                                    CBufferFloat    *SecondInput,
                                    CBufferFloat    *SecondGradient,
@@ -20476,10 +23274,14 @@ protected:
 class CNeuronBATvADM:public CNeuronBAT
   {
 public:
-   //--- CNeuronBATvADM - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronBATvADM - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronBATvADM(void){};
 
-   //--- ~CNeuronBATvADM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronBATvADM - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronBATvADM(void){};
 
    //---
@@ -20489,7 +23291,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronBATvADM);
@@ -20505,10 +23309,14 @@ protected:
    uint   iVariables;
    CLayer cEstimator;
 public:
-   //--- CNeuronCDCSelfCorrector - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCDCSelfCorrector - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronCDCSelfCorrector(void){};
 
-   //--- ~CNeuronCDCSelfCorrector - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCDCSelfCorrector - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronCDCSelfCorrector(void){};
 
    //---
@@ -20518,7 +23326,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCDCSelfCorrector);
@@ -20533,7 +23343,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20558,10 +23370,14 @@ protected:
    CNeuronBaseOCL               cFlowMask;
    CNeuronBaseOCL               cFlow;
 public:
-   //--- CNeuronSpikeCDC - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeCDC - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeCDC(void){};
 
-   //--- ~CNeuronSpikeCDC - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeCDC - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeCDC(void){};
 
    //---
@@ -20571,7 +23387,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeCDC);
@@ -20609,10 +23427,14 @@ protected:
    CNeuronBaseOCL cConcat[3];
    CLayer         cDecoder[4];
 public:
-   //--- CNeuronSpikeEEMFLow - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronSpikeEEMFLow - Initialize the object state                |
+//+------------------------------------------------------------------+
                      CNeuronSpikeEEMFLow(void):ibShifts(INVALID_HANDLE){};
 
-   //--- ~CNeuronSpikeEEMFLow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeEEMFLow - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeEEMFLow(void){};
 
    //---
@@ -20623,7 +23445,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeEEMFLow);
@@ -20638,7 +23462,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void         SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20660,10 +23486,14 @@ class CNeuronMultiScaleExcitation:public CNeuronBaseOCL
 protected:
    CLayer cExcitation;
 public:
-   //--- CNeuronMultiScaleExcitation - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleExcitation - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleExcitation(void){};
 
-   //--- ~CNeuronMultiScaleExcitation - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleExcitation - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleExcitation(void){};
 
    //---
@@ -20672,7 +23502,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleExcitation);
@@ -20687,7 +23519,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -20714,10 +23548,14 @@ protected:
    CLayer cExcitation;
    CLayer cProjection;
 public:
-   //--- CNeuronMultiScaleDifference - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMultiScaleDifference - Initialize the object state        |
+//+------------------------------------------------------------------+
                      CNeuronMultiScaleDifference(void):ibShifts(INVALID_HANDLE){};
 
-   //--- ~CNeuronMultiScaleDifference - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiScaleDifference - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiScaleDifference(void){};
 
    //---
@@ -20726,7 +23564,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMultiScaleDifference);
@@ -20763,10 +23603,14 @@ protected:
    CNeuronSpikeConvBlock cWarpInps;
    CLayer                cProjection;
 public:
-   //--- CNeuronCorrelationEncoder - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCorrelationEncoder - Initialize the object state          |
+//+------------------------------------------------------------------+
                      CNeuronCorrelationEncoder(void):ibShifts(INVALID_HANDLE){};
 
-   //--- ~CNeuronCorrelationEncoder - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCorrelationEncoder - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronCorrelationEncoder(void){};
 
    //---
@@ -20776,7 +23620,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCorrelationEncoder);
@@ -20814,10 +23660,14 @@ protected:
    CLayer                      cCorrelationUpsampling;
    CLayer                      cFlow;
 public:
-   //--- CNeuronEDCFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronEDCFlow - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronEDCFlow(void){};
 
-   //--- ~CNeuronEDCFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronEDCFlow - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronEDCFlow(void){};
 
    //---
@@ -20828,7 +23678,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronEDCFlow);
@@ -20863,10 +23715,14 @@ class CNeuronCreateICEFlow:public CNeuronCreateFlow
 protected:
    CNeuronBaseOCL cConcat;
 public:
-   //--- CNeuronCreateICEFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronCreateICEFlow - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronCreateICEFlow(void){};
 
-   //--- ~CNeuronCreateICEFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCreateICEFlow - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronCreateICEFlow(void){};
 
    //---
@@ -20876,7 +23732,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCreateICEFlow);
@@ -20905,10 +23763,14 @@ class CNeuronSpikeMFE:public CNeuronSpikeConvBlock
 protected:
    CLayer cEncoder;
 public:
-   //--- CNeuronSpikeMFE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeMFE - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeMFE(void){};
 
-   //--- ~CNeuronSpikeMFE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeMFE - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeMFE(void){};
 
    //---
@@ -20917,7 +23779,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeMFE);
@@ -20957,10 +23821,14 @@ protected:
    CNeuronBaseOCL        cAttentionOut;
    CNeuronBaseOCL        cContext;
 public:
-   //--- CNeuronSpikeMHCrossAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronSpikeMHCrossAttention - Initialize the object state       |
+//+------------------------------------------------------------------+
                      CNeuronSpikeMHCrossAttention(void):ibScoreIndex(INVALID_HANDLE){};
 
-   //--- ~CNeuronSpikeMHCrossAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeMHCrossAttention - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeMHCrossAttention(void){};
 
    //---
@@ -20971,7 +23839,9 @@ public:
                      uint              batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronSpikeMHCrossAttention);
@@ -20995,7 +23865,9 @@ protected:
    virtual bool AttentionGradients(void);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -21009,13 +23881,17 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -21031,10 +23907,14 @@ protected:
    CLayer         cMain;
    CNeuronConvOCL cResidual;
 public:
-   //--- CNeuronSpikeMixFusion - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeMixFusion - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronSpikeMixFusion(void){};
 
-   //--- ~CNeuronSpikeMixFusion - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeMixFusion - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeMixFusion(void){};
 
    //---
@@ -21044,7 +23924,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeMixFusion);
@@ -21060,7 +23942,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cResidual.GetWindow());
@@ -21102,10 +23986,14 @@ protected:
    CNeuronSpikeMixFusion        cMixFusion;
    CLayer                       cFlow;
 public:
-   //--- CNeuronSTFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTFlow - Use the default member initialization            |
+//+------------------------------------------------------------------+
                      CNeuronSTFlow(void){};
 
-   //--- ~CNeuronSTFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTFlow - Use automatic member cleanup                    |
+//+------------------------------------------------------------------+
                     ~CNeuronSTFlow(void){};
 
    //---
@@ -21115,7 +24003,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSTFlow);
@@ -21169,10 +24059,14 @@ protected:
    CNeuronBaseOCL cHc;
    CNeuronBaseOCL cCHc;
 public:
-   //--- CNeuronPSSE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPSSE - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronPSSE(void){};
 
-   //--- ~CNeuronPSSE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPSSE - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronPSSE(void){};
 
    //---
@@ -21182,7 +24076,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPSSE);
@@ -21214,10 +24110,14 @@ class CNeuronSpikeDepthWiseResidual:public CNeuronSpikeDepthWiseConv
 protected:
    CNeuronSpikeConvBlock cResidual;
 public:
-   //--- CNeuronSpikeDepthWiseResidual - Use default initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeDepthWiseResidual - Use default initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSpikeDepthWiseResidual(void){};
 
-   //--- ~CNeuronSpikeDepthWiseResidual - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeDepthWiseResidual - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeDepthWiseResidual(void){};
 
    //---
@@ -21228,7 +24128,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeDepthWiseResidual);
@@ -21259,10 +24161,14 @@ class CNeuronSpikeSuperKernelBlock:public CNeuronMSRes
 protected:
    CLayer cSKFlow;
 public:
-   //--- CNeuronSpikeSuperKernelBlock - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSuperKernelBlock - Use default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSuperKernelBlock(void){};
 
-   //--- ~CNeuronSpikeSuperKernelBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSuperKernelBlock - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSuperKernelBlock(void){};
 
    //---
@@ -21273,7 +24179,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSuperKernelBlock);
@@ -21314,10 +24222,14 @@ protected:
    CNeuronBaseOCL         cV;
    CLayer                 cScore;
 public:
-   //--- CNeuronSpikeGMA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeGMA - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeGMA(void){};
 
-   //--- ~CNeuronSpikeGMA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeGMA - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeGMA(void){};
 
    //---
@@ -21326,7 +24238,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeGMA);
@@ -21343,7 +24257,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -21369,10 +24285,14 @@ protected:
    CNeuronSpikeSuperKernelBlock cContext;
    CLayer                       cMotionEncoder;
 public:
-   //--- CNeuronETROF - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronETROF - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronETROF(void){};
 
-   //--- ~CNeuronETROF - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronETROF - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronETROF(void){};
 
    //---
@@ -21381,7 +24301,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronETROF);
@@ -21416,10 +24338,14 @@ protected:
    CLayer                       cGlobal;
    CLayer                       cUpdateFlow;
 public:
-   //--- CNeuronPSSEFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPSSEFlow - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronPSSEFlow(void){};
 
-   //--- ~CNeuronPSSEFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPSSEFlow - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronPSSEFlow(void){};
 
    //---
@@ -21428,7 +24354,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronPSSEFlow);
@@ -21460,10 +24388,14 @@ class CNeuronSpikeUSR:public CNeuronSpikeADM
 protected:
    CNeuronCreateICEFlow cFlow;
 public:
-   //--- CNeuronSpikeUSR - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeUSR - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeUSR(void){};
 
-   //--- ~CNeuronSpikeUSR - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeUSR - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeUSR(void){};
 
    //---
@@ -21473,7 +24405,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeUSR);
@@ -21507,10 +24441,14 @@ protected:
    CLayer            cScores;
    CNeuronAddToStack cStack;
 public:
-   //--- CNeuronInitialFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronInitialFlow - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronInitialFlow(void){};
 
-   //--- ~CNeuronInitialFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronInitialFlow - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronInitialFlow(void){};
 
    //---
@@ -21520,7 +24458,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronInitialFlow);
@@ -21539,7 +24479,9 @@ public:
    virtual void TrainMode(bool flag)override;
 
    //---
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -21560,10 +24502,14 @@ protected:
    CNeuronBaseOCL               cConcat;
    CNeuronSpikeConvGRU2D        cConvGRU;
 public:
-   //--- CNeuronSpikeSMR - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSpikeSMR - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronSpikeSMR(void){};
 
-   //--- ~CNeuronSpikeSMR - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSpikeSMR - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronSpikeSMR(void){};
 
    //---
@@ -21572,7 +24518,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronSpikeSMR);
@@ -21590,7 +24538,9 @@ public:
    virtual void         TrainMode(bool flag)override;
    virtual bool         Clear(void)override;
 
-   //--- GetHidden - Read the hidden
+//+------------------------------------------------------------------+
+//| GetHidden - Read the hidden                                      |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetHidden()const
      {
       return(cConvGRU.getOutput());
@@ -21598,21 +24548,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -21632,10 +24588,14 @@ protected:
    CNeuronInitialFlow cInitFlow;
    CLayer             cDecoder;
 public:
-   //--- CNeuronEVAFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronEVAFlow - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronEVAFlow(void){};
 
-   //--- ~CNeuronEVAFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronEVAFlow - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronEVAFlow(void){};
 
    //---
@@ -21645,7 +24605,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronEVAFlow);
@@ -21668,7 +24630,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements feedForward.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(feedForward(NeuronOCL));
@@ -21676,14 +24640,18 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override
      {
       return(updateInputWeights(NeuronOCL));
      }
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput,
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)override
@@ -21702,10 +24670,14 @@ protected:
    CNeuronBaseOCL        cContextVsMF;
    CNeuronSpikeConvGRU2D cGRU;
 public:
-   //--- CNeuronResFlowHTR - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResFlowHTR - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronResFlowHTR(void){};
 
-   //--- ~CNeuronResFlowHTR - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResFlowHTR - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronResFlowHTR(void){};
 
    //---
@@ -21715,7 +24687,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResFlowHTR);
@@ -21735,21 +24709,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -21773,10 +24753,14 @@ protected:
    CNeuronResFlowHTR cHTR;
    CNeuronBaseOCL    cUpdatedFlow;
 public:
-   //--- CNeuronResFlow - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResFlow - Use the default member initialization           |
+//+------------------------------------------------------------------+
                      CNeuronResFlow(void){};
 
-   //--- ~CNeuronResFlow - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResFlow - Use automatic member cleanup                   |
+//+------------------------------------------------------------------+
                     ~CNeuronResFlow(void){};
 
    //---
@@ -21787,7 +24771,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResFlow);
@@ -21825,10 +24811,14 @@ protected:
    CNeuronAddToStack cScoreStack;
    CNeuronBaseOCL    cDensity;
 public:
-   //--- CNeuronConfGateTailAwareMoE - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronConfGateTailAwareMoE - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronConfGateTailAwareMoE(void){};
 
-   //--- ~CNeuronConfGateTailAwareMoE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronConfGateTailAwareMoE - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronConfGateTailAwareMoE(void){};
 
    //---
@@ -21838,7 +24828,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronConfGateTailAwareMoE);
@@ -21856,7 +24848,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
    virtual bool Clear(void)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -21881,10 +24875,14 @@ protected:
    CNeuronBaseOCL               cConcat;
    CNeuronSpikeSuperKernelBlock cAdaptFlow;
 public:
-   //--- CNeuronResFlowLattice - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronResFlowLattice - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronResFlowLattice(void){};
 
-   //--- ~CNeuronResFlowLattice - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronResFlowLattice - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronResFlowLattice(void){};
 
    //---
@@ -21895,7 +24893,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronResFlowLattice);
@@ -21930,10 +24930,14 @@ protected:
    CParams cFieldEmbeddings;
    CLayer  cScore;
 public:
-   //--- CFieldAwareParams - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CFieldAwareParams - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CFieldAwareParams(void){};
 
-   //--- ~CFieldAwareParams - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CFieldAwareParams - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CFieldAwareParams(void){};
 
    //---
@@ -21951,7 +24955,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defFieldAwareParams);
@@ -21962,7 +24968,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetFields - Read the fields
+//+------------------------------------------------------------------+
+//| GetFields - Read the fields                                      |
+//+------------------------------------------------------------------+
    virtual uint GetFields(void)const
      {
       return(iFields);
@@ -21970,20 +24978,26 @@ public:
 protected:
 
    //---
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       return(FeedForward());
      }
 
    //---\ingroup neuron_base_opt
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(UpdateInputWeights());
      }
 
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -21997,10 +25011,14 @@ class CNeuronFieldAwareConv:public CNeuronBaseOCL
 protected:
    CFieldAwareParams cParams;
 public:
-   //--- CNeuronFieldAwareConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFieldAwareConv - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronFieldAwareConv(void){};
 
-   //--- ~CNeuronFieldAwareConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFieldAwareConv - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronFieldAwareConv(void){};
 
    //---
@@ -22014,7 +25032,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronFieldAwareConv);
@@ -22025,19 +25045,25 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cParams.Neurons()/Neurons());
      }
 
-   //--- GetFields - Read the fields
+//+------------------------------------------------------------------+
+//| GetFields - Read the fields                                      |
+//+------------------------------------------------------------------+
    virtual uint GetFields(void)const
      {
       return(cParams.GetFields());
      }
 
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint GetFilters(void)const
      {
       return(Neurons()/GetFields());
@@ -22066,10 +25092,14 @@ protected:
    CNeuronSpikeConvBlock cW0;
    CNeuronBaseOCL        cAttentionOut;
 public:
-   //--- CNeuronMHFAT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHFAT - Use the default member initialization             |
+//+------------------------------------------------------------------+
                      CNeuronMHFAT(void){};
 
-   //--- ~CNeuronMHFAT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHFAT - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronMHFAT(void){};
 
    //---
@@ -22079,7 +25109,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMHFAT);
@@ -22114,10 +25146,14 @@ class CNeuronMHCrossFAT:public CNeuronMHFAT
 protected:
    CNeuronBaseOCL cContext;
 public:
-   //--- CNeuronMHCrossFAT - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHCrossFAT - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronMHCrossFAT(void){};
 
-   //--- ~CNeuronMHCrossFAT - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHCrossFAT - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronMHCrossFAT(void){};
 
    //---
@@ -22128,7 +25164,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defNeuronMHCrossFAT);
@@ -22142,7 +25180,9 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -22156,13 +25196,17 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -22180,10 +25224,14 @@ protected:
    CParams cCandidates;
    CLayer  cScore;
 public:
-   //--- CNeuronFieldPatternEmbedding - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFieldPatternEmbedding - Use default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronFieldPatternEmbedding(void){};
 
-   //--- ~CNeuronFieldPatternEmbedding - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFieldPatternEmbedding - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronFieldPatternEmbedding(void){};
 
    //---
@@ -22197,7 +25245,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronFieldPatternEmbedding);
@@ -22208,13 +25258,17 @@ public:
    //---
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetFields - Read the fields
+//+------------------------------------------------------------------+
+//| GetFields - Read the fields                                      |
+//+------------------------------------------------------------------+
    virtual uint         GetFields(void)const
      {
       return(iFields);
      }
 
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)override
      {
       return(!!cScore[-2]?((CNeuronConvOCL*)cScore[-2]).GetWeightsConv():NULL);
@@ -22241,10 +25295,14 @@ protected:
    CLayer cDNN;
    CLayer cW;
 public:
-   //--- CNeuronAutoToken - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronAutoToken - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronAutoToken(void){};
 
-   //--- ~CNeuronAutoToken - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronAutoToken - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronAutoToken(void){};
 
    //---
@@ -22259,7 +25317,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronAutoToken);
@@ -22267,7 +25327,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -22290,10 +25352,14 @@ class CNeuronMultiMixAttention:public CNeuronBaseOCL
 protected:
    CFieldAwareParams cParams;
 public:
-   //--- CNeuronMultiMixAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMultiMixAttention - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronMultiMixAttention(void){};
 
-   //--- ~CNeuronMultiMixAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMultiMixAttention - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronMultiMixAttention(void){};
 
    //---
@@ -22307,7 +25373,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMultiMixAttention);
@@ -22315,7 +25383,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -22324,19 +25394,25 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- GetHeads - Read the heads
+//+------------------------------------------------------------------+
+//| GetHeads - Read the heads                                        |
+//+------------------------------------------------------------------+
    virtual uint GetHeads(void)
      {
       return(cParams.GetFields());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)
      {
       return(uint(MathSqrt(cParams.Neurons()/GetHeads())));
      }
 
-   //--- GetDimension - Read the dimension
+//+------------------------------------------------------------------+
+//| GetDimension - Read the dimension                                |
+//+------------------------------------------------------------------+
    virtual uint GetDimension(void)
      {
       return(Neurons()/GetUnits());
@@ -22356,10 +25432,14 @@ class CNeuronSparseMoEConv:public CNeuronBaseOCL
 protected:
    CNeuronFieldPatternEmbedding cParams;
 public:
-   //--- CNeuronSparseMoEConv - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSparseMoEConv - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronSparseMoEConv(void){};
 
-   //--- ~CNeuronSparseMoEConv - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSparseMoEConv - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronSparseMoEConv(void){};
 
    //---
@@ -22373,7 +25453,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSparseMoEConv);
@@ -22384,25 +25466,33 @@ public:
    //---
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint         GetWindow(void)const
      {
       return(cParams.Neurons()/Neurons());
      }
 
-   //--- GetFields - Read the fields
+//+------------------------------------------------------------------+
+//| GetFields - Read the fields                                      |
+//+------------------------------------------------------------------+
    virtual uint         GetFields(void)const
      {
       return(cParams.GetFields());
      }
 
-   //--- GetFilters - Read the filters
+//+------------------------------------------------------------------+
+//| GetFilters - Read the filters                                    |
+//+------------------------------------------------------------------+
    virtual uint         GetFilters(void)const
      {
       return(Neurons()/GetFields());
      }
 
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)override
      {
       return(cParams.getWeights());
@@ -22425,10 +25515,14 @@ protected:
    CLayer                   cFieldMoE;
    CLayer                   cSceneMoE;
 public:
-   //--- CNeuronMTmixAttBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMTmixAttBlock - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronMTmixAttBlock(void){};
 
-   //--- ~CNeuronMTmixAttBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMTmixAttBlock - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronMTmixAttBlock(void){};
 
    //---
@@ -22442,7 +25536,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMTmixAttBlock);
@@ -22450,7 +25546,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -22480,10 +25578,14 @@ public:
    virtual bool CaptureEvaluationState(SLayerReadState&state);
    virtual bool RestoreEvaluationState(SLayerReadState&state);
 
-   //--- CCrossMHFlashAttention - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CCrossMHFlashAttention - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CCrossMHFlashAttention(void){};
 
-   //--- ~CCrossMHFlashAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CCrossMHFlashAttention - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CCrossMHFlashAttention(void){};
 
    //---
@@ -22493,7 +25595,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the object type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the object type identifier                         |
+//+------------------------------------------------------------------+
    virtual int Type(void)const
      {
       return(defCrossMHFlashAttention);
@@ -22508,14 +25612,18 @@ public:
    virtual bool SupportsOpenCLChecked(void)const override;
    virtual bool SetOpenCLChecked(COpenCLMy*obj)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -22527,19 +25635,25 @@ protected:
                                    ENUM_ACTIVATION SecondActivation=None
                                        )override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
      }
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(true);
@@ -22555,10 +25669,14 @@ protected:
    CLayer cFieldMoE;
    CLayer cSceneMoE;
 public:
-   //--- CNeuronMixFeedForward - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMixFeedForward - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMixFeedForward(void){};
 
-   //--- ~CNeuronMixFeedForward - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMixFeedForward - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronMixFeedForward(void){};
 
    //---
@@ -22572,7 +25690,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMixFeedForward);
@@ -22580,7 +25700,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -22588,7 +25710,9 @@ public:
    //---
    virtual bool         WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- getWeights - Access the layer weights
+//+------------------------------------------------------------------+
+//| getWeights - Access the layer weights                            |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getWeights(void)override
      {
       return(!!cSceneMoE[-1]?cSceneMoE[-1].getWeights():NULL);
@@ -22613,10 +25737,14 @@ protected:
    CNeuronAddToStack    cStackKVSequence;
    CLayer               cFlow;
 public:
-   //--- CNeuronOneTrans - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronOneTrans - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronOneTrans(void){};
 
-   //--- ~CNeuronOneTrans - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronOneTrans - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronOneTrans(void){};
 
    //---
@@ -22631,7 +25759,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronOneTrans);
@@ -22666,10 +25796,14 @@ protected:
    CLayer       cPrepareQ;
    CLayer       cW0;
 public:
-   //--- CNeuronMHTHCrossAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMHTHCrossAttention - Use default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronMHTHCrossAttention(void){};
 
-   //--- ~CNeuronMHTHCrossAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMHTHCrossAttention - Use automatic member cleanup        |
+//+------------------------------------------------------------------+
                     ~CNeuronMHTHCrossAttention(void){};
 
    //---
@@ -22685,7 +25819,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMHTHCrossAttention);
@@ -22704,7 +25840,9 @@ protected:
                                          ENUM_ACTIVATION SecondActivation=None);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -22714,13 +25852,17 @@ protected:
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -22740,10 +25882,14 @@ protected:
    CFieldAwareParams cScenarios;
    CLayer            cFlow;
 public:
-   //--- CNeuronSTCA - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSTCA - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronSTCA(void){};
 
-   //--- ~CNeuronSTCA - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSTCA - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronSTCA(void){};
 
    //---
@@ -22758,7 +25904,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSTCA);
@@ -22784,10 +25932,14 @@ class CNeuronWeightGenerator:public CNeuronConvOCL
 protected:
    CNeuronConvOCL cInputProjection;
 public:
-   //--- CNeuronWeightGenerator - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronWeightGenerator - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronWeightGenerator(void){};
 
-   //--- ~CNeuronWeightGenerator - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronWeightGenerator - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronWeightGenerator(void){};
 
    //---
@@ -22800,7 +25952,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronWeightGenerator);
@@ -22843,10 +25997,14 @@ protected:
    CNeuronTransposeOCL    cWK;
    CNeuronBaseOCL         cQueryMod;
 public:
-   //--- CNeuronPCGR - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPCGR - Use the default member initialization              |
+//+------------------------------------------------------------------+
                      CNeuronPCGR(void){};
 
-   //--- ~CNeuronPCGR - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPCGR - Use automatic member cleanup                      |
+//+------------------------------------------------------------------+
                     ~CNeuronPCGR(void){};
 
    //---
@@ -22860,7 +26018,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronPCGR);
@@ -22868,7 +26028,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -22895,10 +26057,14 @@ protected:
    CNeuronPCGR       cQuerys;
    CLayer            cFlow;
 public:
-   //--- CNeuronADS - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronADS - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronADS(void){};
 
-   //--- ~CNeuronADS - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronADS - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronADS(void){};
 
    //---
@@ -22913,7 +26079,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronADS);
@@ -22939,10 +26107,14 @@ class CNeuronPerTokenFFN:public CNeuronFieldAwareConv
 protected:
    CNeuronFieldAwareConv cProj;
 public:
-   //--- CNeuronPerTokenFFN - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPerTokenFFN - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronPerTokenFFN(void){};
 
-   //--- ~CNeuronPerTokenFFN - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPerTokenFFN - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronPerTokenFFN(void){};
 
    //---
@@ -22957,7 +26129,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronPerTokenFFN);
@@ -22965,13 +26139,17 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const override
      {
       return(cProj.GetWindow());
@@ -22991,10 +26169,14 @@ class CNeuronScenariosToken:public CNeuronFieldPatternEmbedding
 protected:
    CNeuron2DSSMOCL cScenariosGenerator;
 public:
-   //--- CNeuronScenariosToken - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronScenariosToken - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronScenariosToken(void){};
 
-   //--- ~CNeuronScenariosToken - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronScenariosToken - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronScenariosToken(void){};
 
    //---
@@ -23008,7 +26190,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronScenariosToken);
@@ -23035,10 +26219,14 @@ protected:
    CNeuronBatchNormOCL        cNorm;
    CNeuronMultiWindowsConvOCL cProj;
 public:
-   //--- CNeuronUnifiedTokenizer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUnifiedTokenizer - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronUnifiedTokenizer(void){};
 
-   //--- ~CNeuronUnifiedTokenizer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUnifiedTokenizer - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronUnifiedTokenizer(void){};
 
    //---
@@ -23052,7 +26240,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronUnifiedTokenizer);
@@ -23085,10 +26275,14 @@ protected:
    CLayer       cPrepareQ;
    CLayer       cW0;
 public:
-   //--- CNeuronDomainAwareAttention - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDomainAwareAttention - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronDomainAwareAttention(void){};
 
-   //--- ~CNeuronDomainAwareAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDomainAwareAttention - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronDomainAwareAttention(void){};
 
    //---
@@ -23103,7 +26297,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronDomainAwareAttention);
@@ -23122,7 +26318,9 @@ protected:
                                          ENUM_ACTIVATION SecondActivation=None);
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -23132,13 +26330,17 @@ protected:
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer)override
      {
       ReturnFalse
      }
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -23153,10 +26355,14 @@ class CNeuronFeatureSelfIteration:public CNeuronDomainAwareAttention
 protected:
    CNeuronAddToStack cStack;
 public:
-   //--- CNeuronFeatureSelfIteration - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronFeatureSelfIteration - Use default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronFeatureSelfIteration(void){};
 
-   //--- ~CNeuronFeatureSelfIteration - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronFeatureSelfIteration - Use automatic member cleanup      |
+//+------------------------------------------------------------------+
                     ~CNeuronFeatureSelfIteration(void){};
 
    //---
@@ -23170,7 +26376,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronFeatureSelfIteration);
@@ -23183,7 +26391,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetStack - Read the stack
+//+------------------------------------------------------------------+
+//| GetStack - Read the stack                                        |
+//+------------------------------------------------------------------+
    virtual CNeuronAddToStack *GetStack(void)
      {
       return(cStack.AsObject());
@@ -23194,13 +26404,17 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements feedForward.
-   //--- feedForward - Compute the layer output
+//+------------------------------------------------------------------+
+//| feedForward - Compute the layer output                           |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(feedForward(NeuronOCL));
      }
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer,CBufferFloat*SecondInput,
                                    CBufferFloat    *SecondGradient,
                                    ENUM_ACTIVATION SecondActivation=None)override
@@ -23211,7 +26425,9 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
 
    //--- implements updateInputWeights.
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*Context)override
      {
       return(updateInputWeights(NeuronOCL));
@@ -23229,10 +26445,14 @@ protected:
    CNeuronBaseOCL cScenariosToTask;
    CNeuronBaseOCL cConcat;
 public:
-   //--- CNeuronDomainFused - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDomainFused - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronDomainFused(void){};
 
-   //--- ~CNeuronDomainFused - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDomainFused - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronDomainFused(void){};
 
    //---
@@ -23247,7 +26467,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronDomainFused);
@@ -23274,10 +26496,14 @@ protected:
    CNeuronScenariosToken   cScenarios;
    CLayer                  cFlow;
 public:
-   //--- CNeuronMDL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronMDL - Use the default member initialization               |
+//+------------------------------------------------------------------+
                      CNeuronMDL(void){};
 
-   //--- ~CNeuronMDL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMDL - Use automatic member cleanup                       |
+//+------------------------------------------------------------------+
                     ~CNeuronMDL(void){};
 
    //---
@@ -23292,7 +26518,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMDL);
@@ -23318,10 +26546,14 @@ class CNeuronUniMixerTokenizer:public CNeuronFieldAwareConv
 protected:
    CNeuronUnifiedTokenizer cTokenizer;
 public:
-   //--- CNeuronUniMixerTokenizer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUniMixerTokenizer - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronUniMixerTokenizer(void){};
 
-   //--- ~CNeuronUniMixerTokenizer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUniMixerTokenizer - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronUniMixerTokenizer(void){};
 
    //---
@@ -23335,7 +26567,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronUnifiedTokenizer);
@@ -23361,10 +26595,14 @@ protected:
    CNeuronFieldAwareConv cGate;
    CNeuronBaseOCL        cAfterGate;
 public:
-   //--- CNeuronPerTokenSwiGLU - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronPerTokenSwiGLU - Use the default member initialization    |
+//+------------------------------------------------------------------+
                      CNeuronPerTokenSwiGLU(void){};
 
-   //--- ~CNeuronPerTokenSwiGLU - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronPerTokenSwiGLU - Use automatic member cleanup            |
+//+------------------------------------------------------------------+
                     ~CNeuronPerTokenSwiGLU(void){};
 
    //---
@@ -23379,7 +26617,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronPerTokenSwiGLU);
@@ -23407,10 +26647,14 @@ protected:
    CParams           cG[2];
    CNeuronBaseOCL    cGlobalMixing[2];
 public:
-   //--- CNeuronUniMixer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUniMixer - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronUniMixer(void){};
 
-   //--- ~CNeuronUniMixer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUniMixer - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronUniMixer(void){};
 
    //---
@@ -23425,7 +26669,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronUniMixer);
@@ -23450,10 +26696,14 @@ protected:
    CNeuronUniMixer cMixer;
    CNeuronBaseOCL  cYOut;
 public:
-   //--- CNeuronSiameseNorm - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSiameseNorm - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronSiameseNorm(void){};
 
-   //--- ~CNeuronSiameseNorm - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSiameseNorm - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronSiameseNorm(void){};
 
    //---
@@ -23469,7 +26719,9 @@ public:
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSiameseNorm);
@@ -23477,26 +26729,34 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
 
    //---
-   //--- GetYOut - Read the y out
+//+------------------------------------------------------------------+
+//| GetYOut - Read the y out                                         |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *GetYOut(void)
      {
       return(cYOut.AsObject());
      }
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cMixer.GetWindow());
      }
 
-   //--- GetFields - Read the fields
+//+------------------------------------------------------------------+
+//| GetFields - Read the fields                                      |
+//+------------------------------------------------------------------+
    virtual uint GetFields(void)const
      {
       return(cMixer.GetFields());
@@ -23526,10 +26786,14 @@ protected:
    CLayer                   cFlow;
    CLayer                   cOutputProj;
 public:
-   //--- CNeuronUniMixerBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUniMixerBlock - Use the default member initialization     |
+//+------------------------------------------------------------------+
                      CNeuronUniMixerBlock(void){};
 
-   //--- ~CNeuronUniMixerBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUniMixerBlock - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronUniMixerBlock(void){};
 
    //---
@@ -23544,7 +26808,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronUniMixerBlock);
@@ -23572,10 +26838,14 @@ protected:
    CLayer cContext;
    CLayer cGlobal;
 public:
-   //--- CNeuronINFNetScenarios - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronINFNetScenarios - Use the default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronINFNetScenarios(void){};
 
-   //--- ~CNeuronINFNetScenarios - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronINFNetScenarios - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronINFNetScenarios(void){};
 
    //---
@@ -23589,7 +26859,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronINFNetScenarios);
@@ -23597,7 +26869,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
       activation=None;
@@ -23621,10 +26895,14 @@ class CNeuronINFNetHUBSequence:public CNeuronSpikeConvBlock
 protected:
    CNeuronSpikeConvBlock cProjection;
 public:
-   //--- CNeuronINFNetHUBSequence - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronINFNetHUBSequence - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronINFNetHUBSequence(void){};
 
-   //--- ~CNeuronINFNetHUBSequence - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronINFNetHUBSequence - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronINFNetHUBSequence(void){};
 
    //---
@@ -23633,7 +26911,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronINFNetHUBSequence);
@@ -23648,13 +26928,17 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cProjection.GetWindow());
      }
 
-   //--- GetUnits - Return the number of units
+//+------------------------------------------------------------------+
+//| GetUnits - Return the number of units                            |
+//+------------------------------------------------------------------+
    virtual uint GetUnits(void)const
      {
       return(cProjection.GetUnits());
@@ -23687,10 +26971,14 @@ protected:
    CLayer                   cScenarios;
    CLayer                   cHUBs;
 public:
-   //--- CNeuronINFNetBlock - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronINFNetBlock - Use the default member initialization       |
+//+------------------------------------------------------------------+
                      CNeuronINFNetBlock(void){};
 
-   //--- ~CNeuronINFNetBlock - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronINFNetBlock - Use automatic member cleanup               |
+//+------------------------------------------------------------------+
                     ~CNeuronINFNetBlock(void){};
 
    //---
@@ -23704,7 +26992,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronINFNetBlock);
@@ -23749,10 +27039,14 @@ protected:
    CNeuronBatchNormOCL   cNorm;
    CNeuronSpikeConvBlock cProj[2];
 public:
-   //--- CNeuronSequenceTokenizer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronSequenceTokenizer - Use the default member initialization |
+//+------------------------------------------------------------------+
                      CNeuronSequenceTokenizer(void){};
 
-   //--- ~CNeuronSequenceTokenizer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronSequenceTokenizer - Use automatic member cleanup         |
+//+------------------------------------------------------------------+
                     ~CNeuronSequenceTokenizer(void){};
 
    //---
@@ -23765,7 +27059,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronSequenceTokenizer);
@@ -23776,7 +27072,9 @@ public:
    //---
    virtual bool                WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetNorm - Read the norm
+//+------------------------------------------------------------------+
+//| GetNorm - Read the norm                                          |
+//+------------------------------------------------------------------+
    virtual CNeuronBatchNormOCL *GetNorm(void)
      {
       return(cNorm.AsObject());
@@ -23796,10 +27094,14 @@ class CNeuronDifferenceTokenizer:public CNeuronBaseOCL
 protected:
    CLayer cFlow;
 public:
-   //--- CNeuronDifferenceTokenizer - Use default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronDifferenceTokenizer - Use default member initialization   |
+//+------------------------------------------------------------------+
                      CNeuronDifferenceTokenizer(void){};
 
-   //--- ~CNeuronDifferenceTokenizer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronDifferenceTokenizer - Use automatic member cleanup       |
+//+------------------------------------------------------------------+
                     ~CNeuronDifferenceTokenizer(void){};
 
    //---
@@ -23811,7 +27113,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronDifferenceTokenizer);
@@ -23824,21 +27128,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*second)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -23859,10 +27169,14 @@ protected:
    CLayer                     cRecurrent;
    CNeuronDifferenceTokenizer cDifference;
 public:
-   //--- CNeuronReGENTADBackbone - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronReGENTADBackbone - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronReGENTADBackbone(void){};
 
-   //--- ~CNeuronReGENTADBackbone - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronReGENTADBackbone - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronReGENTADBackbone(void){};
 
    //---
@@ -23876,7 +27190,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronReGENTADBackbone);
@@ -23884,7 +27200,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -23908,10 +27226,14 @@ class CNeuronReGENTADHead:public CNeuronRevINDenormOCL
 protected:
    CLayer cFlow;
 public:
-   //--- CNeuronReGENTADHead - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronReGENTADHead - Use the default member initialization      |
+//+------------------------------------------------------------------+
                      CNeuronReGENTADHead(void){};
 
-   //--- ~CNeuronReGENTADHead - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronReGENTADHead - Use automatic member cleanup              |
+//+------------------------------------------------------------------+
                     ~CNeuronReGENTADHead(void){};
 
    //---
@@ -23925,7 +27247,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronReGENTADHead);
@@ -23933,7 +27257,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -23958,10 +27284,14 @@ protected:
    CNeuronReGENTADBackbone *cBackbone;
    CLayer                  cHeads[3];
 public:
-   //--- CNeuronReGENTAD - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronReGENTAD - Initialize the object state                    |
+//+------------------------------------------------------------------+
                      CNeuronReGENTAD(void):cBackbone(NULL){};
 
-   //--- ~CNeuronReGENTAD - Release owned objects
+//+------------------------------------------------------------------+
+//| ~CNeuronReGENTAD - Release owned objects                         |
+//+------------------------------------------------------------------+
                     ~CNeuronReGENTAD(void){DeleteObj(cBackbone)}
 
    //---
@@ -23975,7 +27305,9 @@ public:
    virtual bool Load(const int file_handle)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronReGENTAD);
@@ -23983,7 +27315,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- SetActivationFunction - Keep the fixed activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Keep the fixed activation function       |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
      };
@@ -23998,7 +27332,9 @@ protected:
    virtual bool                    updateInputWeights(CNeuronBaseOCL*NeuronOCL)override;
    virtual bool                    calcInputGradients(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- CreateBackbone - Return the create backbone
+//+------------------------------------------------------------------+
+//| CreateBackbone - Return the create backbone                      |
+//+------------------------------------------------------------------+
    virtual CNeuronReGENTADBackbone *CreateBackbone(void)
      {
       return(new CNeuronReGENTADBackbone());
@@ -24025,10 +27361,14 @@ protected:
    CNeuronSpikeConv      cProjSimilarity;
    CNeuronSpikeConvBlock cFeedForward0;
 public:
-   //--- CNeuronDictionaryCrossAtt - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronDictionaryCrossAtt - Initialize the object state          |
+//+------------------------------------------------------------------+
                      CNeuronDictionaryCrossAtt(void):bufLogSumExp(INVALID_HANDLE){};
 
-   //--- ~CNeuronDictionaryCrossAtt - Release object resources
+//+------------------------------------------------------------------+
+//| ~CNeuronDictionaryCrossAtt - Release object resources            |
+//+------------------------------------------------------------------+
                     ~CNeuronDictionaryCrossAtt(void){if(bufLogSumExp>=0&&!!OpenCL)OpenCL.BufferFree(bufLogSumExp);}
 
    //---
@@ -24037,7 +27377,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronDictionaryCrossAtt);
@@ -24053,7 +27395,9 @@ public:
    //---
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- GetWindow - Return the window size
+//+------------------------------------------------------------------+
+//| GetWindow - Return the window size                               |
+//+------------------------------------------------------------------+
    virtual uint GetWindow(void)const
      {
       return(cQuerys.GetWindow());
@@ -24064,7 +27408,9 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- GetSimilarity - Read the similarity
+//+------------------------------------------------------------------+
+//| GetSimilarity - Read the similarity                              |
+//+------------------------------------------------------------------+
    virtual CNeuronBaseOCL *GetSimilarity(void)
      {
       return(cSimilarity.AsObject());
@@ -24219,49 +27565,65 @@ public:
              CLayerDescription &description);
    bool      SetOnlineMemorySize(const uint value);
 
-   //--- OnlineMemorySize - Return the online memory size
+//+------------------------------------------------------------------+
+//| OnlineMemorySize - Return the online memory size                 |
+//+------------------------------------------------------------------+
    uint      OnlineMemorySize(void)const
      {
       return(iOnlineMemorySize);
      }
 
-   //--- ScenarioCount - Return the scenario count
+//+------------------------------------------------------------------+
+//| ScenarioCount - Return the scenario count                        |
+//+------------------------------------------------------------------+
    uint      ScenarioCount(void)const
      {
       return(iScenarioCount);
      }
 
-   //--- ScenarioCapacity - Return the scenario capacity
+//+------------------------------------------------------------------+
+//| ScenarioCapacity - Return the scenario capacity                  |
+//+------------------------------------------------------------------+
    uint      ScenarioCapacity(void)const
      {
       return(iScenarioCapacity);
      }
 
-   //--- ActionCapacity - Return the action capacity
+//+------------------------------------------------------------------+
+//| ActionCapacity - Return the action capacity                      |
+//+------------------------------------------------------------------+
    uint      ActionCapacity(void)const
      {
       return(iActionCapacity);
      }
 
-   //--- TopK - Return the top k
+//+------------------------------------------------------------------+
+//| TopK - Return the top k                                          |
+//+------------------------------------------------------------------+
    uint      TopK(void)const
      {
       return(iTopK);
      }
 
-   //--- TokenCount - Return the token count
+//+------------------------------------------------------------------+
+//| TokenCount - Return the token count                              |
+//+------------------------------------------------------------------+
    uint      TokenCount(void)const
      {
       return(iTopK*iActionCapacity);
      }
 
-   //--- TokenWidth - Return the token width
+//+------------------------------------------------------------------+
+//| TokenWidth - Return the token width                              |
+//+------------------------------------------------------------------+
    uint      TokenWidth(void)const
      {
       return(iTokenWidth);
      }
 
-   //--- GetOpenCL - Return the OpenCL context
+//+------------------------------------------------------------------+
+//| GetOpenCL - Return the OpenCL context                            |
+//+------------------------------------------------------------------+
    COpenCLMy *GetOpenCL(void)const
      {
       return(OpenCL);
@@ -24294,13 +27656,17 @@ public:
    bool         Retrieve(CNet*scenario_model,const uint layer);
    bool         Retrieve(CBufferFloat*scenario_embedding);
 
-   //--- Tokens - Return the tokens
+//+------------------------------------------------------------------+
+//| Tokens - Return the tokens                                       |
+//+------------------------------------------------------------------+
    CBufferFloat *Tokens(void)const
      {
       return(m_inference==NULL?NULL:m_inference.tokens);
      }
 
-   //--- AbsoluteRelevance - Return the absolute relevance
+//+------------------------------------------------------------------+
+//| AbsoluteRelevance - Return the absolute relevance                |
+//+------------------------------------------------------------------+
    CBufferFloat *AbsoluteRelevance(void)const
      {
       return(m_inference==NULL?NULL:m_inference.absoluteRelevance);
@@ -24310,7 +27676,9 @@ public:
    bool AddCompletedRecord(const float&scenario_embedding[],const float&action[],
                            const SRAGTerminalOutcome &terminal);
 
-   //--- PendingRecordCount - Count pending records
+//+------------------------------------------------------------------+
+//| PendingRecordCount - Count pending records                       |
+//+------------------------------------------------------------------+
    uint                      PendingRecordCount(void)const
      {
       return((uint)ArraySize(pending_records));
@@ -24334,20 +27702,26 @@ public:
    virtual bool              Load(const int file_handle)override;
    virtual CLayerDescription *GetLayerInfo(void)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronRAGMemory);
      }
    virtual void              SetOpenCL(COpenCLMy*obj)override;
 
-   //--- TrainMode - Keep the layer in inference mode
+//+------------------------------------------------------------------+
+//| TrainMode - Keep the layer in inference mode                     |
+//+------------------------------------------------------------------+
    virtual void              TrainMode(bool flag)override
      {
       CNeuronBaseOCL::TrainMode(false);
      }
 
-   //--- WeightsUpdate - Report success without changing state
+//+------------------------------------------------------------------+
+//| WeightsUpdate - Report success without changing state            |
+//+------------------------------------------------------------------+
    virtual bool              WeightsUpdate(CNeuronBaseOCL*source,float tau)override
      {
       return(true);
@@ -24357,13 +27731,17 @@ protected:
 
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
      }
 
-   //--- calcInputGradients - Complete without accumulating gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Complete without accumulating gradients     |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -24446,10 +27824,14 @@ protected:
 class CNeuronGDformerBackbone:public CNeuronReGENTADBackbone
   {
 public:
-   //--- CNeuronGDformerBackbone - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGDformerBackbone - Use the default member initialization  |
+//+------------------------------------------------------------------+
                      CNeuronGDformerBackbone(void){};
 
-   //--- ~CNeuronGDformerBackbone - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGDformerBackbone - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronGDformerBackbone(void){};
 
    //---
@@ -24459,7 +27841,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGDformerBackbone);
@@ -24477,20 +27861,28 @@ protected:
 class CNeuronGDformer:public CNeuronReGENTAD
   {
 public:
-   //--- CNeuronGDformer - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronGDformer - Use the default member initialization          |
+//+------------------------------------------------------------------+
                      CNeuronGDformer(void){};
 
-   //--- ~CNeuronGDformer - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronGDformer - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronGDformer(void){};
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronGDformer);
      }
 protected:
-   //--- CreateBackbone - Return the create backbone
+//+------------------------------------------------------------------+
+//| CreateBackbone - Return the create backbone                      |
+//+------------------------------------------------------------------+
    virtual CNeuronReGENTADBackbone *CreateBackbone(void)override
      {
       return(new CNeuronGDformerBackbone());
@@ -24511,13 +27903,17 @@ protected:
    CNeuronSparseSoftMax cScores;
    CBufferFloat         cCandidatesGradient;
 public:
-   //--- CNeuronMomADTTM - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMomADTTM - Initialize the object state                    |
+//+------------------------------------------------------------------+
                      CNeuronMomADTTM(void):iCandidates(0),
                      iDecisions(0),
                      iDimension(0),
                      iTopK(0){};
 
-   //--- ~CNeuronMomADTTM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMomADTTM - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronMomADTTM(void){};
 
    //---
@@ -24526,7 +27922,9 @@ public:
                      uint topK,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMomADTTM);
@@ -24545,26 +27943,34 @@ protected:
    virtual bool MeanScores(void);
    virtual bool MeanScoresGradient(void);
 
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
      }
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override
      {
       return(true);
      }
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -24585,10 +27991,14 @@ protected:
    CNeuronCrossAttention cPolicyMarket;
    CNeuronCrossAttention cTTMHistory;
 public:
-   //--- CNeuronMomADMPI - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMomADMPI - Initialize the object state                    |
+//+------------------------------------------------------------------+
                      CNeuronMomADMPI(void){cContext=NULL;};
 
-   //--- ~CNeuronMomADMPI - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronMomADMPI - Use automatic member cleanup                  |
+//+------------------------------------------------------------------+
                     ~CNeuronMomADMPI(void){};
 
    //---
@@ -24599,7 +28009,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronMomADMPI);
@@ -24614,21 +28026,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloat*SecondInput)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -24669,10 +28087,14 @@ protected:
    CBufferFloat          cRAGResidualGradient;
    CBufferFloat          cRAGGradient;
 public:
-   //--- CNeuronVLADriverRAGMPI - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronVLADriverRAGMPI - Initialize the object state             |
+//+------------------------------------------------------------------+
                      CNeuronVLADriverRAGMPI(void):pRAGTokens(NULL),pRAGAbsoluteRelevance(NULL),iRAGTokenCount(0),iRAGTokenWidth(0),iMarketEmbeddingSize(0){};
 
-   //--- ~CNeuronVLADriverRAGMPI - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronVLADriverRAGMPI - Use automatic member cleanup           |
+//+------------------------------------------------------------------+
                     ~CNeuronVLADriverRAGMPI(void){};
 
    //---
@@ -24684,7 +28106,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronVLADriverRAGMPI);
@@ -24692,19 +28116,25 @@ public:
    bool        SetRAGTokens(CBufferFloat*tokens,CBufferFloat*absolute_relevance,
                             const uint token_width);
 
-   //--- GetRAGTokens - Read the RAG tokens
+//+------------------------------------------------------------------+
+//| GetRAGTokens - Read the RAG tokens                               |
+//+------------------------------------------------------------------+
    CBufferFloat *GetRAGTokens(void)const
      {
       return(pRAGTokens);
      }
 
-   //--- RAGTokenCount - Return the RAG token count
+//+------------------------------------------------------------------+
+//| RAGTokenCount - Return the RAG token count                       |
+//+------------------------------------------------------------------+
    uint         RAGTokenCount(void)const
      {
       return(iRAGTokenCount);
      }
 
-   //--- RAGTokenWidth - Return the RAG token width
+//+------------------------------------------------------------------+
+//| RAGTokenWidth - Return the RAG token width                       |
+//+------------------------------------------------------------------+
    uint         RAGTokenWidth(void)const
      {
       return(iRAGTokenWidth);
@@ -24743,10 +28173,14 @@ protected:
    uint  iQuantiles;
    float fQuantSize;
 public:
-   //--- CNeuronUncAD_MSD - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUncAD_MSD - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronUncAD_MSD(void){};
 
-   //--- ~CNeuronUncAD_MSD - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUncAD_MSD - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronUncAD_MSD(void){};
 
    //---
@@ -24755,7 +28189,9 @@ public:
                      float range,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronUncAD_MSD);
@@ -24770,13 +28206,17 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
      }
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       return(!!NeuronOCL&&NeuronOCL.getGradient().Fill(0));
@@ -24803,7 +28243,9 @@ protected:
 public:
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CNeuronCogDriverData - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCogDriverData - Initialize the object state               |
+//+------------------------------------------------------------------+
                      CNeuronCogDriverData(void):iWindow(0),
                      iVariables(0),
                      iStateStackSize(0),
@@ -24811,7 +28253,9 @@ public:
                      iQuantiles(0),
                      fRange(0){};
 
-   //--- ~CNeuronCogDriverData - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCogDriverData - Use automatic member cleanup             |
+//+------------------------------------------------------------------+
                     ~CNeuronCogDriverData(void){};
 
    //---
@@ -24821,7 +28265,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronCogDriverData);
@@ -24885,7 +28331,9 @@ protected:
 public:
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CNeuronCogDriverRankTCM - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCogDriverRankTCM - Initialize the object state            |
+//+------------------------------------------------------------------+
                      CNeuronCogDriverRankTCM(void):iInputDim(0),
                      iQueryDim(0),
                      iVariables(0),
@@ -24897,7 +28345,9 @@ public:
                      iMemoryCount(0),
                      bLastQueryValid(false){};
 
-   //--- ~CNeuronCogDriverRankTCM - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCogDriverRankTCM - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronCogDriverRankTCM(void){};
 
    //---
@@ -24906,19 +28356,25 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronCogDriverRankTCM);
      }
 
-   //--- MemoryCount - Return the memory count
+//+------------------------------------------------------------------+
+//| MemoryCount - Return the memory count                            |
+//+------------------------------------------------------------------+
    virtual uint MemoryCount(void)const
      {
       return(iMemoryCount);
      }
 
-   //--- LastQueryValid - Check last query
+//+------------------------------------------------------------------+
+//| LastQueryValid - Check last query                                |
+//+------------------------------------------------------------------+
    virtual bool LastQueryValid(void)const
      {
       return(bLastQueryValid);
@@ -24981,10 +28437,14 @@ protected:
    CBufferFloat        cConfidence;
    CBufferFloat        cErrorTarget;
 public:
-   //--- CNeuronCogDriverForecastHead - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCogDriverForecastHead - Initialize the object state       |
+//+------------------------------------------------------------------+
                      CNeuronCogDriverForecastHead(void):iVariables(0){};
 
-   //--- ~CNeuronCogDriverForecastHead - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCogDriverForecastHead - Use automatic member cleanup     |
+//+------------------------------------------------------------------+
                     ~CNeuronCogDriverForecastHead(void){};
 
    //---
@@ -24993,25 +28453,33 @@ public:
                      uint heads,ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int          Type(void)override const
      {
       return(defNeuronCogDriverForecastHead);
      }
 
-   //--- GetExpectedError - Read the expected error
+//+------------------------------------------------------------------+
+//| GetExpectedError - Read the expected error                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetExpectedError(void)
      {
       return(cErrorHead.getOutput());
      }
 
-   //--- GetConfidence - Read the confidence
+//+------------------------------------------------------------------+
+//| GetConfidence - Read the confidence                              |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetConfidence(void)
      {
       return(GetPointer(cConfidence));
      }
 
-   //--- GetPlanDeltaNorm - Read the plan delta norm
+//+------------------------------------------------------------------+
+//| GetPlanDeltaNorm - Read the plan delta norm                      |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *GetPlanDeltaNorm(void)
      {
       return(GetPointer(cPlanDeltaNorm));
@@ -25061,10 +28529,14 @@ protected:
    CNeuronRoPE  cRoPE;
    CBufferFloat cConfidenceGradient;
 public:
-   //--- CNeuronCogDriverForecastToken - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronCogDriverForecastToken - Initialize the object state      |
+//+------------------------------------------------------------------+
                      CNeuronCogDriverForecastToken(void):iDimension(0),iHorizon(0){};
 
-   //--- ~CNeuronCogDriverForecastToken - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronCogDriverForecastToken - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronCogDriverForecastToken(void){};
 
    //---
@@ -25073,7 +28545,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronCogDriverForecastToken);
@@ -25087,7 +28561,9 @@ public:
    virtual void SetOpenCL(COpenCLMy*obj)override;
    virtual void TrainMode(bool flag)override;
 
-   //--- WeightsUpdate - Report success without changing state
+//+------------------------------------------------------------------+
+//| WeightsUpdate - Report success without changing state            |
+//+------------------------------------------------------------------+
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override
      {
       return(true);
@@ -25098,7 +28574,9 @@ protected:
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
 
-   //--- updateInputWeights - Complete without updating weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Complete without updating weights           |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       return(true);
@@ -25115,10 +28593,14 @@ protected:
    CLayer         cUncertainty;
    CNeuronBaseOCL cConcatenated;
 public:
-   //--- CNeuronUncAD_MUE - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUncAD_MUE - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronUncAD_MUE(void){};
 
-   //--- ~CNeuronUncAD_MUE - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUncAD_MUE - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronUncAD_MUE(void){};
 
    //---
@@ -25128,7 +28610,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronUncAD_MUE);
@@ -25160,10 +28644,14 @@ class CNeuronUncAD_UGP:public CNeuronSpikeMHCrossAttention
 protected:
    CNeuronMultiMixAttention cSelfAttention;
 public:
-   //--- CNeuronUncAD_UGP - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUncAD_UGP - Use the default member initialization         |
+//+------------------------------------------------------------------+
                      CNeuronUncAD_UGP(void){};
 
-   //--- ~CNeuronUncAD_UGP - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUncAD_UGP - Use automatic member cleanup                 |
+//+------------------------------------------------------------------+
                     ~CNeuronUncAD_UGP(void){};
 
    //---
@@ -25174,7 +28662,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronUncAD_UGP);
@@ -25207,10 +28697,14 @@ protected:
    CParams                      cMode;
    CNeuronSpikeMHCrossAttention cModeFusion;
 public:
-   //--- CNeuronUncAD_UGPL - Use the default member initialization
+//+------------------------------------------------------------------+
+//| CNeuronUncAD_UGPL - Use the default member initialization        |
+//+------------------------------------------------------------------+
                      CNeuronUncAD_UGPL(void){};
 
-   //--- ~CNeuronUncAD_UGPL - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUncAD_UGPL - Use automatic member cleanup                |
+//+------------------------------------------------------------------+
                     ~CNeuronUncAD_UGPL(void){};
 
    //---
@@ -25221,7 +28715,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronUncAD_UGPL);
@@ -25281,7 +28777,9 @@ protected:
    //--- selection/fusion
    CNeuronBaseOCL cFusionInput;
 public:
-   //--- CNeuronUncAD - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronUncAD - Initialize the object state                       |
+//+------------------------------------------------------------------+
                      CNeuronUncAD(void):iInputDim(0),
                      iAgentUnits(0),
                      iContextUnits(0),
@@ -25290,7 +28788,9 @@ public:
                      iCandidates(0),
                      iTopK(0){};
 
-   //--- ~CNeuronUncAD - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronUncAD - Use automatic member cleanup                     |
+//+------------------------------------------------------------------+
                     ~CNeuronUncAD(void){};
 
    //---
@@ -25301,7 +28801,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch);
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronUncAD);
@@ -25336,10 +28838,14 @@ protected:
    CNeuronMomADMPI cMPI;
    bool            bTauELinked;
 public:
-   //--- CNeuronMomAD - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronMomAD - Initialize the object state                       |
+//+------------------------------------------------------------------+
                      CNeuronMomAD(void):bTauELinked(false){};
 
-   //--- ~CNeuronMomAD - Release object resources
+//+------------------------------------------------------------------+
+//| ~CNeuronMomAD - Release object resources                         |
+//+------------------------------------------------------------------+
                     ~CNeuronMomAD(void){DetachTauEFromMPI();};
 
    //---
@@ -25350,7 +28856,9 @@ public:
                      ENUM_OPTIMIZATION optimization_type,uint batch)override;
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void)override const
      {
       return(defNeuronMomAD);
@@ -25391,10 +28899,14 @@ protected:
    CBufferFloat cInactivityAge;
 
 public:
-   //--- CScenarioCodebook - Initialize the object state
+//+------------------------------------------------------------------+
+//| CScenarioCodebook - Initialize the object state                  |
+//+------------------------------------------------------------------+
                      CScenarioCodebook(void):iScenarios(0),iDimension(0),OpenCL(NULL){};
 
-   //--- ~CScenarioCodebook - Release object resources
+//+------------------------------------------------------------------+
+//| ~CScenarioCodebook - Release object resources                    |
+//+------------------------------------------------------------------+
                     ~CScenarioCodebook(void){OpenCL=NULL;};
 
    //---
@@ -25406,49 +28918,65 @@ public:
    bool         SetOpenCLChecked(COpenCLMy*open_cl);
    bool         AppendParameterFingerprint(ulong&fingerprint);
 
-   //--- Scenarios - Return the scenarios
+//+------------------------------------------------------------------+
+//| Scenarios - Return the scenarios                                 |
+//+------------------------------------------------------------------+
    uint         Scenarios(void)const
      {
       return(iScenarios);
      }
 
-   //--- Dimension - Return the dimension
+//+------------------------------------------------------------------+
+//| Dimension - Return the dimension                                 |
+//+------------------------------------------------------------------+
    uint         Dimension(void)const
      {
       return(iDimension);
      }
 
-   //--- GetPrototypes - Read the prototypes
+//+------------------------------------------------------------------+
+//| GetPrototypes - Read the prototypes                              |
+//+------------------------------------------------------------------+
    CBufferFloat *GetPrototypes(void)
      {
       return(GetPointer(cPrototypes));
      }
 
-   //--- GetEMASums - Read the EMA sums
+//+------------------------------------------------------------------+
+//| GetEMASums - Read the EMA sums                                   |
+//+------------------------------------------------------------------+
    CBufferFloat *GetEMASums(void)
      {
       return(GetPointer(cEMASums));
      }
 
-   //--- GetEMACounts - Read the EMA counts
+//+------------------------------------------------------------------+
+//| GetEMACounts - Read the EMA counts                               |
+//+------------------------------------------------------------------+
    CBufferFloat *GetEMACounts(void)
      {
       return(GetPointer(cEMACounts));
      }
 
-   //--- GetUsage - Read the usage
+//+------------------------------------------------------------------+
+//| GetUsage - Read the usage                                        |
+//+------------------------------------------------------------------+
    CBufferFloat *GetUsage(void)
      {
       return(GetPointer(cUsage));
      }
 
-   //--- GetInactive - Read the inactive
+//+------------------------------------------------------------------+
+//| GetInactive - Read the inactive                                  |
+//+------------------------------------------------------------------+
    CBufferFloat *GetInactive(void)
      {
       return(GetPointer(cInactive));
      }
 
-   //--- GetInactivityAge - Read the inactivity age
+//+------------------------------------------------------------------+
+//| GetInactivityAge - Read the inactivity age                       |
+//+------------------------------------------------------------------+
    CBufferFloat *GetInactivityAge(void)
      {
       return(GetPointer(cInactivityAge));
@@ -25500,12 +29028,16 @@ protected:
 public:
    virtual bool InferenceRuntimeSidecar(const int handle,const bool restore);
 
-   //--- CNeuronScenarioForecast - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronScenarioForecast - Initialize the object state            |
+//+------------------------------------------------------------------+
                      CNeuronScenarioForecast(void):iVariables(0),iScenarios(0),iTopK(0),iHorizon(0),iDimension(0),iRecoveryAge(256),
                      bLastTargetAccepted(false),bLastControlValid(false),bCodebookUpdate(true),
                      bGradientNormalization(true){};
 
-   //--- ~CNeuronScenarioForecast - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronScenarioForecast - Use automatic member cleanup          |
+//+------------------------------------------------------------------+
                     ~CNeuronScenarioForecast(void){};
 
    //---
@@ -25530,7 +29062,9 @@ public:
    bool ReadEpochAgeZeroEvents(uint&events[]);
    bool SetRecoveryAge(const uint age);
 
-   //--- SetCodebookUpdate - Set codebook update
+//+------------------------------------------------------------------+
+//| SetCodebookUpdate - Set codebook update                          |
+//+------------------------------------------------------------------+
    bool SetCodebookUpdate(const bool enabled)
      {
       bCodebookUpdate=enabled;
@@ -25538,13 +29072,17 @@ public:
       return(true);
      }
 
-   //--- CodebookUpdate - Update codebook
+//+------------------------------------------------------------------+
+//| CodebookUpdate - Update codebook                                 |
+//+------------------------------------------------------------------+
    bool CodebookUpdate(void)const
      {
       return(bCodebookUpdate);
      }
 
-   //--- SetGradientNormalization - Set gradient normalization
+//+------------------------------------------------------------------+
+//| SetGradientNormalization - Set gradient normalization            |
+//+------------------------------------------------------------------+
    bool SetGradientNormalization(const bool enabled)
      {
       bGradientNormalization=enabled;
@@ -25552,14 +29090,18 @@ public:
       return(true);
      }
 
-   //--- GradientNormalization - Check gradient normalization is enabled
+//+------------------------------------------------------------------+
+//| GradientNormalization - Check gradient normalization is enabled  |
+//+------------------------------------------------------------------+
    bool GradientNormalization(void)const
      {
       return(bGradientNormalization);
      }
 
    //---
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)override const
      {
       return(defNeuronScenarioForecast);
@@ -25577,123 +29119,163 @@ public:
    virtual bool Clear(void)override;
 
    //---
-   //--- Variables - Return the variables
+//+------------------------------------------------------------------+
+//| Variables - Return the variables                                 |
+//+------------------------------------------------------------------+
    uint Variables(void)const
      {
       return(iVariables);
      }
 
-   //--- Scenarios - Return the scenarios
+//+------------------------------------------------------------------+
+//| Scenarios - Return the scenarios                                 |
+//+------------------------------------------------------------------+
    uint Scenarios(void)const
      {
       return(iScenarios);
      }
 
-   //--- GetTopK - Read the top k
+//+------------------------------------------------------------------+
+//| GetTopK - Read the top k                                         |
+//+------------------------------------------------------------------+
    uint GetTopK(void)const
      {
       return(iTopK);
      }
 
-   //--- Horizon - Return the horizon
+//+------------------------------------------------------------------+
+//| Horizon - Return the horizon                                     |
+//+------------------------------------------------------------------+
    uint Horizon(void)const
      {
       return(iHorizon);
      }
 
-   //--- Dimension - Return the dimension
+//+------------------------------------------------------------------+
+//| Dimension - Return the dimension                                 |
+//+------------------------------------------------------------------+
    uint Dimension(void)const
      {
       return(iDimension);
      }
 
-   //--- RecoveryAge - Return the recovery age
+//+------------------------------------------------------------------+
+//| RecoveryAge - Return the recovery age                            |
+//+------------------------------------------------------------------+
    uint RecoveryAge(void)const
      {
       return(iRecoveryAge);
      }
 
    //---
-   //--- GetZ - Read the z
+//+------------------------------------------------------------------+
+//| GetZ - Read the z                                                |
+//+------------------------------------------------------------------+
    CBufferFloat *GetZ(void)
      {
       return(getOutput());
      }
 
-   //--- GetU - Read the u
+//+------------------------------------------------------------------+
+//| GetU - Read the u                                                |
+//+------------------------------------------------------------------+
    CBufferFloat *GetU(void)
      {
       return(GetPointer(cConfidence));
      }
 
-   //--- GetLogU - Read the log u
+//+------------------------------------------------------------------+
+//| GetLogU - Read the log u                                         |
+//+------------------------------------------------------------------+
    CBufferFloat *GetLogU(void)
      {
       return(GetPointer(cLogConfidence));
      }
 
-   //--- GetPi - Read the pi
+//+------------------------------------------------------------------+
+//| GetPi - Read the pi                                              |
+//+------------------------------------------------------------------+
    CBufferFloat *GetPi(void)
      {
       return(cRouterSoftmax.getOutput());
      }
 
-   //--- GetLogPi - Read the log pi
+//+------------------------------------------------------------------+
+//| GetLogPi - Read the log pi                                       |
+//+------------------------------------------------------------------+
    CBufferFloat *GetLogPi(void)
      {
       return(GetPointer(cLogProbabilities));
      }
 
-   //--- GetResponsibilities - Read the responsibilities
+//+------------------------------------------------------------------+
+//| GetResponsibilities - Read the responsibilities                  |
+//+------------------------------------------------------------------+
    CBufferFloat *GetResponsibilities(void)
      {
       return(GetPointer(cResponsibilities));
      }
 
    //---
-   //--- GetCodebook - Read the codebook
+//+------------------------------------------------------------------+
+//| GetCodebook - Read the codebook                                  |
+//+------------------------------------------------------------------+
    CScenarioCodebook    *GetCodebook(void)
      {
       return(GetPointer(cCodebook));
      }
 
-   //--- GetGenerator - Read the generator
+//+------------------------------------------------------------------+
+//| GetGenerator - Read the generator                                |
+//+------------------------------------------------------------------+
    CNeuronConvOCL       *GetGenerator(void)
      {
       return(GetPointer(cGenerator));
      }
 
-   //--- GetRouter - Read the router
+//+------------------------------------------------------------------+
+//| GetRouter - Read the router                                      |
+//+------------------------------------------------------------------+
    CNeuronConvOCL       *GetRouter(void)
      {
       return(GetPointer(cRouter));
      }
 
-   //--- GetConfidenceHead - Read the confidence head
+//+------------------------------------------------------------------+
+//| GetConfidenceHead - Read the confidence head                     |
+//+------------------------------------------------------------------+
    CNeuronConvOCL       *GetConfidenceHead(void)
      {
       return(GetPointer(cConfidenceHead));
      }
 
-   //--- GetConfidence - Read the confidence
+//+------------------------------------------------------------------+
+//| GetConfidence - Read the confidence                              |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetConfidence(void)
      {
       return(GetPointer(cConfidence));
      }
 
-   //--- GetTarget - Read the target
+//+------------------------------------------------------------------+
+//| GetTarget - Read the target                                      |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetTarget(void)
      {
       return(GetPointer(cTarget));
      }
 
-   //--- GetRouterSoftmax - Read the router softmax
+//+------------------------------------------------------------------+
+//| GetRouterSoftmax - Read the router softmax                       |
+//+------------------------------------------------------------------+
    CNeuronSoftMaxOCL    *GetRouterSoftmax(void)
      {
       return(GetPointer(cRouterSoftmax));
      }
 
-   //--- GetTopKSelector - Read the top k selector
+//+------------------------------------------------------------------+
+//| GetTopKSelector - Read the top k selector                        |
+//+------------------------------------------------------------------+
    CNeuronSparseSoftMax *GetTopKSelector(void)
      {
       return(GetPointer(cTopKSelector));
@@ -25705,13 +29287,17 @@ public:
                         CBufferFloat *pi,CBufferFloat*log_pi);
    uint TrainableWeights(void);
 
-   //--- LastTargetAccepted - Check if the previous target was accepted
+//+------------------------------------------------------------------+
+//| LastTargetAccepted - Check if the previous target was accepted   |
+//+------------------------------------------------------------------+
    bool LastTargetAccepted(void)const
      {
       return(bLastTargetAccepted);
      }
 
-   //--- LastBatchControlValid - Check the last batch control result
+//+------------------------------------------------------------------+
+//| LastBatchControlValid - Check the last batch control result      |
+//+------------------------------------------------------------------+
    bool LastBatchControlValid(void)const
      {
       return(bLastControlValid);
@@ -25761,7 +29347,9 @@ public:
    bool PrepareLatentSupervision(CBufferFloat*full_future,CBufferFloat*delta_future);
    bool CancelTrainingFrame(void);
 
-   //--- PriceSupervisionPrepared - Implement PriceSupervisionPrepared
+//+------------------------------------------------------------------+
+//| PriceSupervisionPrepared - Implement PriceSupervisionPrepared    |
+//+------------------------------------------------------------------+
    bool PriceSupervisionPrepared(void)const
      {
       return(m_frameState==defForecastPriceFrameLive&&m_nativePrepared&&
@@ -25769,25 +29357,33 @@ public:
              bLastTargetAccepted&&bLastControlValid);
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronScenarioForecastPriceOCL);
      }
 
-   //--- ABI - Return the ABI version
+//+------------------------------------------------------------------+
+//| ABI - Return the ABI version                                     |
+//+------------------------------------------------------------------+
    uint                      ABI(void)const
      {
       return(defScenarioForecastPriceABI);
      }
 
-   //--- Generation - Return the generation
+//+------------------------------------------------------------------+
+//| Generation - Return the generation                               |
+//+------------------------------------------------------------------+
    ulong                     Generation(void)const
      {
       return(m_generation);
      }
 
-   //--- PricePhase - Return the price phase
+//+------------------------------------------------------------------+
+//| PricePhase - Return the price phase                              |
+//+------------------------------------------------------------------+
    uint                      PricePhase(void)const
      {
       return(m_pricePhase);
@@ -25803,7 +29399,9 @@ public:
    virtual bool              OwnsBufferOrDeviceSlot(CBufferFloat*candidate)override;
    virtual void              TrainMode(bool flag)override;
 
-   //--- TrainMode - Return the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Return the training mode                             |
+//+------------------------------------------------------------------+
    virtual bool              TrainMode(void)override
      {
       return(bTrain);
@@ -25873,11 +29471,15 @@ public:
                                     CBufferFloat        *pi,const int forecast_type,const SLayerReadState&state,
                                     SLayerRowsWorkspace &work,CBufferFloat*output,CBufferFloat*flags);
 
-   //--- CNeuronScenarioCrossAttention - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronScenarioCrossAttention - Initialize the object state      |
+//+------------------------------------------------------------------+
                      CNeuronScenarioCrossAttention(void):iVariables(0),iScenarios(0),iHorizon(0),iDimension(0),
                      iQueries(0),iStackSize(0),iTopK(0),bCritic(false){}
 
-   //--- ~CNeuronScenarioCrossAttention - Use automatic member cleanup
+//+------------------------------------------------------------------+
+//| ~CNeuronScenarioCrossAttention - Use automatic member cleanup    |
+//+------------------------------------------------------------------+
                     ~CNeuronScenarioCrossAttention(void){}
 
    //---
@@ -25887,7 +29489,9 @@ public:
                      uint batch=1,uint variables=1,uint stack_size=1,
                      uint top_k=1);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int                Type(void)override const
      {
       return(defNeuronScenarioCrossAttention);
@@ -25903,121 +29507,161 @@ public:
    virtual bool               AppendParameterFingerprint(ulong&fingerprint)override;
    virtual bool               Clear(void)override;
 
-   //--- Variables - Return the variables
+//+------------------------------------------------------------------+
+//| Variables - Return the variables                                 |
+//+------------------------------------------------------------------+
    uint                       Variables(void)const
      {
       return(iVariables);
      }
 
-   //--- Scenarios - Return the scenarios
+//+------------------------------------------------------------------+
+//| Scenarios - Return the scenarios                                 |
+//+------------------------------------------------------------------+
    uint                       Scenarios(void)const
      {
       return(iScenarios);
      }
 
-   //--- Horizon - Return the horizon
+//+------------------------------------------------------------------+
+//| Horizon - Return the horizon                                     |
+//+------------------------------------------------------------------+
    uint                       Horizon(void)const
      {
       return(iHorizon);
      }
 
-   //--- Latent - Return the latent
+//+------------------------------------------------------------------+
+//| Latent - Return the latent                                       |
+//+------------------------------------------------------------------+
    uint                       Latent(void)const
      {
       return(iDimension);
      }
 
-   //--- Queries - Return the queries
+//+------------------------------------------------------------------+
+//| Queries - Return the queries                                     |
+//+------------------------------------------------------------------+
    uint                       Queries(void)const
      {
       return(iQueries);
      }
 
-   //--- HistorySize - Return the history size
+//+------------------------------------------------------------------+
+//| HistorySize - Return the history size                            |
+//+------------------------------------------------------------------+
    uint                       HistorySize(void)const
      {
       return(iStackSize);
      }
 
-   //--- HistoryTopK - Return the history top k
+//+------------------------------------------------------------------+
+//| HistoryTopK - Return the history top k                           |
+//+------------------------------------------------------------------+
    uint                       HistoryTopK(void)const
      {
       return(iTopK);
      }
 
-   //--- IsCritic - Check critic
+//+------------------------------------------------------------------+
+//| IsCritic - Check critic                                          |
+//+------------------------------------------------------------------+
    bool                       IsCritic(void)const
      {
       return(bCritic);
      }
 
-   //--- GetWz - Read the wz
+//+------------------------------------------------------------------+
+//| GetWz - Read the wz                                              |
+//+------------------------------------------------------------------+
    CNeuronConvOCL             *GetWz(void)
      {
       return(GetPointer(cWz));
      }
 
-   //--- GetWu - Read the wu
+//+------------------------------------------------------------------+
+//| GetWu - Read the wu                                              |
+//+------------------------------------------------------------------+
    CNeuronConvOCL             *GetWu(void)
      {
       return(GetPointer(cWu));
      }
 
-   //--- GetQueryProjection - Read the query projection
+//+------------------------------------------------------------------+
+//| GetQueryProjection - Read the query projection                   |
+//+------------------------------------------------------------------+
    CNeuronMultiWindowsConvOCL *GetQueryProjection(void)
      {
       return(GetPointer(cQueryProjection));
      }
 
-   //--- GetAttentionOutput - Read the attention output
+//+------------------------------------------------------------------+
+//| GetAttentionOutput - Read the attention output                   |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetAttentionOutput(void)
      {
       return(cAttention.getOutput());
      }
 
-   //--- GetAttentionTransposeOutput - Read transposed attention output
+//+------------------------------------------------------------------+
+//| GetAttentionTransposeOutput - Read transposed attention output   |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetAttentionTransposeOutput(void)
      {
       return(cAttentionTranspose.getOutput());
      }
 
-   //--- GetOutputProjection - Read the output projection
+//+------------------------------------------------------------------+
+//| GetOutputProjection - Read the output projection                 |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetOutputProjection(void)
      {
       return(cOutputProjection.getOutput());
      }
 
-   //--- GetQueryResidual - Read the query residual
+//+------------------------------------------------------------------+
+//| GetQueryResidual - Read the query residual                       |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetQueryResidual(void)
      {
       return(cQueryResidual.getOutput());
      }
 
-   //--- GetMHAOutput - Read the MHA output
+//+------------------------------------------------------------------+
+//| GetMHAOutput - Read the MHA output                               |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetMHAOutput(void)
      {
       return(cMHAOutput.getOutput());
      }
 
-   //--- GetHeadContexts - Read the head contexts
+//+------------------------------------------------------------------+
+//| GetHeadContexts - Read the head contexts                         |
+//+------------------------------------------------------------------+
    CBufferFloat               *GetHeadContexts(void)
      {
       return(bCritic?cAttention.getOutput():cScenarioHistory.getOutput());
      }
 
-   //--- HasHistory - Check history
+//+------------------------------------------------------------------+
+//| HasHistory - Check history                                       |
+//+------------------------------------------------------------------+
    bool                       HasHistory(void)const
      {
       return(!bCritic);
      }
 
-   //--- GetHistoryStack - Read the history stack
+//+------------------------------------------------------------------+
+//| GetHistoryStack - Read the history stack                         |
+//+------------------------------------------------------------------+
    CNeuronAddToStack          *GetHistoryStack(void)
      {
       return(bCritic?NULL:GetPointer(cHistoryStack));
      }
 
-   //--- ForwardStateBatchBlocks - Return the forward state batch blocks
+//+------------------------------------------------------------------+
+//| ForwardStateBatchBlocks - Return the forward state batch blocks  |
+//+------------------------------------------------------------------+
    uint                       ForwardStateBatchBlocks(void)const
      {
       return((uint)cFlow.Total());
@@ -26043,21 +29687,27 @@ public:
 protected:
 
    //---
-   //--- feedForward - Reject the unsupported forward path
+//+------------------------------------------------------------------+
+//| feedForward - Reject the unsupported forward path                |
+//+------------------------------------------------------------------+
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool feedForwardSecond(CNeuronBaseOCL*NeuronOCL,CNeuronBaseOCL*Forecast)override;
 
-   //--- calcInputGradients - Reject the unsupported gradient path
+//+------------------------------------------------------------------+
+//| calcInputGradients - Reject the unsupported gradient path        |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
      }
    virtual bool calcInputGradientsSecond(CNeuronBaseOCL*NeuronOCL,CNeuronBaseOCL*Forecast)override;
 
-   //--- updateInputWeights - Reject the unsupported weight update
+//+------------------------------------------------------------------+
+//| updateInputWeights - Reject the unsupported weight update        |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL)override
      {
       ReturnFalse
@@ -26162,13 +29812,17 @@ public:
                      uint batch=1,uint variables=1,uint stack_size=1,
                      uint top_k=1)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int               Type(void)const override
      {
       return(defNeuronScenarioCrossAttentionPriceOCL);
      }
 
-   //--- ABI - Return the ABI version
+//+------------------------------------------------------------------+
+//| ABI - Return the ABI version                                     |
+//+------------------------------------------------------------------+
    uint                      ABI(void)const
      {
       return(defScenarioCrossAttentionPriceABI);
@@ -26632,7 +30286,9 @@ protected:
 public:
 
    //--- last actual projection's native correction cost; NULL in P0/no publication.
-   //--- GetCorrectionCost - Read the correction cost
+//+------------------------------------------------------------------+
+//| GetCorrectionCost - Read the correction cost                     |
+//+------------------------------------------------------------------+
    CBufferFloat *GetCorrectionCost(void)
      {
       return(m_public_valid&&!m_failed&&!m_transfer_pending?m_projector.GetCorrectionCost():NULL);
@@ -26659,14 +30315,18 @@ public:
                      CNeuronDPCCOCL(void);
                     ~CNeuronDPCCOCL(void);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronDPCCOCL);
      }
    bool         Init(uint outputs,uint index,COpenCLMy*context,CLayerDescription*description);
 
-   //--- Init - Return the init
+//+------------------------------------------------------------------+
+//| Init - Return the init                                           |
+//+------------------------------------------------------------------+
    virtual bool Init(uint outputs,uint index,COpenCLMy*context,uint neurons,
                      ENUM_OPTIMIZATION method,uint batch)override
      {
@@ -26676,7 +30336,9 @@ public:
    bool Configure(const SDPCCRuntimeConfig&config);
    bool MatchesRuntimeConfig(const SDPCCRuntimeConfig&runtime)const;
 
-   //--- ActorABI - Return the actor ABI
+//+------------------------------------------------------------------+
+//| ActorABI - Return the actor ABI                                  |
+//+------------------------------------------------------------------+
    uint ActorABI(void)const
      {
       return(m_actor_abi);
@@ -26690,167 +30352,222 @@ public:
    bool                 SetProjectionMode(const ENUM_DPCC_MODE mode);
    bool                 SetSnapshotMeta(const SDPCCSnapshotMeta&meta);
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_DPCC_STATUS     LastStatus(void)const
      {
       return(m_status);
      }
 
-   //--- HasValidDecision - Check for a valid decision
+//+------------------------------------------------------------------+
+//| HasValidDecision - Check for a valid decision                    |
+//+------------------------------------------------------------------+
    bool                 HasValidDecision(void)const
      {
       return(m_public_valid&&!m_failed&&!m_transfer_pending&&m_status==DPCC_OK);
      }
 
-   //--- GetSelectedPlan - Read the selected plan
+//+------------------------------------------------------------------+
+//| GetSelectedPlan - Read the selected plan                         |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetSelectedPlan(void)
      {
       return(HasValidDecision()?m_work[DPCC_CW_SELECTED]:NULL);
      }
 
-   //--- GetCandidatePlans - Read the candidate plans
+//+------------------------------------------------------------------+
+//| GetCandidatePlans - Read the candidate plans                     |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetCandidatePlans(void)
      {
       return(HasValidDecision()?m_plan_source.getOutput():NULL);
      }
 
-   //--- GetScenarioReturns - Read the scenario returns
+//+------------------------------------------------------------------+
+//| GetScenarioReturns - Read the scenario returns                   |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetScenarioReturns(void)
      {
       return(HasValidDecision()?m_work[DPCC_CW_RETURNS]:NULL);
      }
 
-   //--- GetScores - Read the scores
+//+------------------------------------------------------------------+
+//| GetScores - Read the scores                                      |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetScores(void)
      {
       return(HasValidDecision()?m_work[DPCC_CW_SCORES]:NULL);
      }
 
-   //--- GetCandidateStatus - Read the candidate status
+//+------------------------------------------------------------------+
+//| GetCandidateStatus - Read the candidate status                   |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetCandidateStatus(void)
      {
       return(m_public_valid&&!m_failed?m_work[DPCC_CW_STATUS]:NULL);
      }
 
-   //--- GetDiagnostics - Read the diagnostics
+//+------------------------------------------------------------------+
+//| GetDiagnostics - Read the diagnostics                            |
+//+------------------------------------------------------------------+
    CBufferFloat         *GetDiagnostics(void)
      {
       return(m_public_valid&&!m_failed?m_work[DPCC_CW_DIAGNOSTICS]:NULL);
      }
 
-   //--- getOutput - Return the layer output buffer
+//+------------------------------------------------------------------+
+//| getOutput - Return the layer output buffer                       |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getOutput(void)const override
      {
       return(m_public_valid&&!m_failed&&!m_transfer_pending?Output:NULL);
      }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int          getOutputIndex(void)const override
      {
       return(getOutput()?Output.GetIndex():INVALID_HANDLE);
      }
 
-   //--- getPrevOutput - Access the previous layer output
+//+------------------------------------------------------------------+
+//| getPrevOutput - Access the previous layer output                 |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getPrevOutput(void)const override
      {
       return(NULL);
      }
 
-   //--- getGradient - Access the layer gradient
+//+------------------------------------------------------------------+
+//| getGradient - Access the layer gradient                          |
+//+------------------------------------------------------------------+
    virtual CBufferFloat *getGradient(void)const override
      {
       return(m_actor_abi==3&&m_action_gradient_bound&&!m_failed?Gradient:NULL);
      }
 
-   //--- getGradientIndex - Return the gradient buffer index
+//+------------------------------------------------------------------+
+//| getGradientIndex - Return the gradient buffer index              |
+//+------------------------------------------------------------------+
    virtual int getGradientIndex(void)const override
      {
       return(getGradient()?Gradient.GetIndex():INVALID_HANDLE);
      }
 
-   //--- getPrevOutIndex - Return the previous output buffer index
+//+------------------------------------------------------------------+
+//| getPrevOutIndex - Return the previous output buffer index        |
+//+------------------------------------------------------------------+
    virtual int  getPrevOutIndex(void)const override
      {
       return(INVALID_HANDLE);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int  getOutputVal(float&values[])override
      {
       return(getOutput()?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int  getOutputVal(CArrayFloat*values)override
      {
       return(getOutput()?Output.GetData(values):0);
      }
 
-   //--- getOutputVal - Read the layer output values
+//+------------------------------------------------------------------+
+//| getOutputVal - Read the layer output values                      |
+//+------------------------------------------------------------------+
    virtual int  getOutputVal(vector<float>&values)override
      {
       return(getOutput()?Output.GetData(values):0);
      }
 
-   //--- SetOutput - Set output
+//+------------------------------------------------------------------+
+//| SetOutput - Set output                                           |
+//+------------------------------------------------------------------+
    virtual bool SetOutput(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradient - Set gradient
+//+------------------------------------------------------------------+
+//| SetGradient - Set gradient                                       |
+//+------------------------------------------------------------------+
    virtual bool SetGradient(CBufferFloat*buffer,bool delete_previous=true)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetGradientIndex - Set the gradient buffer index
+//+------------------------------------------------------------------+
+//| SetGradientIndex - Set the gradient buffer index                 |
+//+------------------------------------------------------------------+
    virtual bool SetGradientIndex(int index)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
 
-   //--- SetActivationFunction - Set the activation function
+//+------------------------------------------------------------------+
+//| SetActivationFunction - Set the activation function              |
+//+------------------------------------------------------------------+
    virtual void SetActivationFunction(ENUM_ACTIVATION value)override
      {
-      if(value!=None)Fail(DPCC_CONTRACT_MISMATCH);
+      if(value!=None)
+         Fail(DPCC_CONTRACT_MISMATCH);
      }
 
-   //--- calcOutputGradients - Compute the output gradients
+//+------------------------------------------------------------------+
+//| calcOutputGradients - Compute the output gradients               |
+//+------------------------------------------------------------------+
    virtual bool calcOutputGradients(CBufferFloat*target,float&error)override
      {
       return(Fail(DPCC_BACKWARD_UNSUPPORTED));
      }
    virtual bool UpdateInputWeights(CObject*source,CBufferFloat*second=NULL)override;
 
-   //--- UpdateInputWeightsSecond - Update weights for the second input
+//+------------------------------------------------------------------+
+//| UpdateInputWeightsSecond - Update weights for the second input   |
+//+------------------------------------------------------------------+
    virtual bool UpdateInputWeightsSecond(CObject*source,CNeuronBaseOCL*second)override
      {
       return(Fail(DPCC_BACKWARD_UNSUPPORTED));
      }
    virtual bool UpdateInputState(CObject*source,CBufferFloat*second=NULL)override;
 
-   //--- UpdateInputStateSecond - Update state for the second input
+//+------------------------------------------------------------------+
+//| UpdateInputStateSecond - Update state for the second input       |
+//+------------------------------------------------------------------+
    virtual bool UpdateInputStateSecond(CObject*source,CNeuronBaseOCL*second)override
      {
       return(Fail(DPCC_BACKWARD_UNSUPPORTED));
      }
    virtual bool WeightsUpdate(CNeuronBaseOCL*source,float tau)override;
 
-   //--- numOutputs - Return the num outputs
+//+------------------------------------------------------------------+
+//| numOutputs - Return the num outputs                              |
+//+------------------------------------------------------------------+
    virtual bool numOutputs(const uint outputs,ENUM_OPTIMIZATION method)override
      {
       return(Fail(DPCC_CONTRACT_MISMATCH));
      }
    virtual void TrainMode(bool flag)override;
 
-   //--- TrainMode - Return the training mode
+//+------------------------------------------------------------------+
+//| TrainMode - Return the training mode                             |
+//+------------------------------------------------------------------+
    virtual bool TrainMode(void)override
      {
       return(m_actor_abi==3&&bTrain);
      }
 
-   //--- CanStartForward - Check forward pass readiness
+//+------------------------------------------------------------------+
+//| CanStartForward - Check forward pass readiness                   |
+//+------------------------------------------------------------------+
    virtual bool CanStartForward(void)const override
      {
       return(!m_failed&&!m_busy&&!m_transfer_pending&&m_configured&&
@@ -26865,7 +30582,9 @@ public:
    virtual bool              SupportsOpenCLChecked(void)const override;
    virtual bool              SetOpenCLChecked(COpenCLMy*context)override;
 
-   //--- SetOpenCL - Assign the OpenCL context
+//+------------------------------------------------------------------+
+//| SetOpenCL - Assign the OpenCL context                            |
+//+------------------------------------------------------------------+
    virtual void              SetOpenCL(COpenCLMy*context)override
      {
       SetOpenCLChecked(context);
@@ -26985,13 +30704,17 @@ protected:
    virtual bool calcInputGradients(CNeuronBaseOCL*source,CBufferFloat*second,
                                    CBufferFloat *gradient,ENUM_ACTIVATION function=None)override;
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*source)override
      {
       return(Fail(DPCC_BACKWARD_UNSUPPORTED));
      }
 
-   //--- updateInputWeights - Update the input weights
+//+------------------------------------------------------------------+
+//| updateInputWeights - Update the input weights                    |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL*source,CBufferFloat*second)override
      {
       return(Fail(DPCC_BACKWARD_UNSUPPORTED));
@@ -27052,7 +30775,9 @@ protected:
    int          m_iCapacity;
 
 public:
-   //--- CNeuronAlphaGenEvaluatorOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAlphaGenEvaluatorOCL - Initialize the object state        |
+//+------------------------------------------------------------------+
                      CNeuronAlphaGenEvaluatorOCL(void):m_iWindow(0),m_iMaxTokens(0),m_iCapacity(0){};
    bool Configure(COpenCLMy*context,const float&config[]);
    bool Mask(CBufferFloat*tokens,const int length);
@@ -27067,31 +30792,41 @@ public:
    bool         NumericBatch(CBufferFloat*a,CBufferFloat*b,CBufferFloat*c,CBufferFloat*d,const bool reset);
    bool         NumericOK(void);
 
-   //--- NumericResult - Return the numeric result
+//+------------------------------------------------------------------+
+//| NumericResult - Return the numeric result                        |
+//+------------------------------------------------------------------+
    CBufferFloat *NumericResult(void)
      {
       return(GetPointer(m_cNumeric));
      }
 
-   //--- Config - Return the config
+//+------------------------------------------------------------------+
+//| Config - Return the config                                       |
+//+------------------------------------------------------------------+
    CBufferFloat *Config(void)
      {
       return(GetPointer(m_cConfig));
      }
 
-   //--- MaskBuffer - Return the mask buffer
+//+------------------------------------------------------------------+
+//| MaskBuffer - Return the mask buffer                              |
+//+------------------------------------------------------------------+
    CBufferFloat *MaskBuffer(void)
      {
       return(GetPointer(m_cMask));
      }
 
-   //--- Validity - Return the validity
+//+------------------------------------------------------------------+
+//| Validity - Return the validity                                   |
+//+------------------------------------------------------------------+
    CBufferFloat *Validity(void)
      {
       return(GetPointer(m_cRowStatus));
      }
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronAlphaGenEvaluatorOCL);
@@ -27112,7 +30847,9 @@ protected:
    int          m_iCapacity;
 
 public:
-   //--- CNeuronAlphaGenLSTMOCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CNeuronAlphaGenLSTMOCL - Initialize the object state             |
+//+------------------------------------------------------------------+
                      CNeuronAlphaGenLSTMOCL(void):m_iLength(0),m_iCapacity(0){};
    bool         Configure(COpenCLMy*context,const int inputs,const int hidden,const int capacity);
    bool         RestoreWorkspace(COpenCLMy*context,const int capacity);
@@ -27123,31 +30860,41 @@ public:
    bool         SetAnchor(CBufferFloat*anchor);
    bool         CommitAnchor(void);
 
-   //--- SequenceOutput - Return the sequence output
+//+------------------------------------------------------------------+
+//| SequenceOutput - Return the sequence output                      |
+//+------------------------------------------------------------------+
    CBufferFloat *SequenceOutput(void)
      {
       return(GetPointer(m_cSequence));
      }
 
-   //--- SequenceGradient - Return the sequence gradient
+//+------------------------------------------------------------------+
+//| SequenceGradient - Return the sequence gradient                  |
+//+------------------------------------------------------------------+
    CBufferFloat *SequenceGradient(void)
      {
       return(GetPointer(m_cSequenceGradient));
      }
 
-   //--- Anchor - Return the anchor
+//+------------------------------------------------------------------+
+//| Anchor - Return the anchor                                       |
+//+------------------------------------------------------------------+
    CBufferFloat *Anchor(void)
      {
       return(GetPointer(m_cAnchor));
      }
 
-   //--- Tape - Return the tape
+//+------------------------------------------------------------------+
+//| Tape - Return the tape                                           |
+//+------------------------------------------------------------------+
    CBufferFloat *Tape(void)
      {
       return(GetPointer(m_cTape));
      }
 
-   //--- WeightGradient - Return the weight gradient
+//+------------------------------------------------------------------+
+//| WeightGradient - Return the weight gradient                      |
+//+------------------------------------------------------------------+
    int          WeightGradient(void)const
      {
       return(m_iWeightsGradient);
@@ -27242,9 +30989,14 @@ protected:
    bool                            m_bNextReady;
 public:
 #ifdef NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| PoolHistory - Return the pool history buffer                     |
+//+------------------------------------------------------------------+
    CBufferFloat *PoolHistory(void) { return(m_cPool.History()); }
 #endif
-   //--- SetPoolWarmupHistory - Set pool warmup history
+//+------------------------------------------------------------------+
+//| SetPoolWarmupHistory - Set pool warmup history                   |
+//+------------------------------------------------------------------+
    bool SetPoolWarmupHistory(const float&history[],const int count)
      {
       return(m_bPoolWarmup&&m_cPool.SetWarmupHistory(history,count));
@@ -27255,31 +31007,41 @@ public:
                      ENUM_OPTIMIZATION method,uint batch)override;
    bool Configure(const float&config[],const ulong seed);
 
-   //--- Phase - Process phase
+//+------------------------------------------------------------------+
+//| Phase - Process phase                                            |
+//+------------------------------------------------------------------+
    void Phase(const int phase)
      {
       m_iPhase=phase;
      }
 
-   //--- SetContext - Set context
+//+------------------------------------------------------------------+
+//| SetContext - Set context                                         |
+//+------------------------------------------------------------------+
    void SetContext(CBufferFloat*context)
      {
       m_cService=context;
      }
 
-   //--- Status - Return the status
+//+------------------------------------------------------------------+
+//| Status - Return the status                                       |
+//+------------------------------------------------------------------+
    int  Status(void)const
      {
       return(m_iStatus);
      }
 
-   //--- HasTraining - Check training
+//+------------------------------------------------------------------+
+//| HasTraining - Check training                                     |
+//+------------------------------------------------------------------+
    bool HasTraining(void)const
      {
       return(m_iTrainingKind!=0);
      }
 
-   //--- TrainingTotal - Implement TrainingTotal
+//+------------------------------------------------------------------+
+//| TrainingTotal - Implement TrainingTotal                          |
+//+------------------------------------------------------------------+
    int TrainingTotal(void)const
      {
       int count=m_iTrainingKind==1?m_iTokenCount:m_iTradeCount;
@@ -27287,7 +31049,9 @@ public:
       return(HasTraining()?count*(int)m_fConfig[AG_CFG_PASSES]:0);
      }
 
-   //--- TrainingCompleted - Implement TrainingCompleted
+//+------------------------------------------------------------------+
+//| TrainingCompleted - Implement TrainingCompleted                  |
+//+------------------------------------------------------------------+
    int TrainingCompleted(void)const
      {
       int count=m_iTrainingKind==1?m_iTokenCount:m_iTradeCount;
@@ -27301,20 +31065,26 @@ public:
    bool         ResetWorking(void);
    bool         CancelTraining(void);
 
-   //--- InitialSeed - Return the initial seed
+//+------------------------------------------------------------------+
+//| InitialSeed - Return the initial seed                            |
+//+------------------------------------------------------------------+
    ulong        InitialSeed(void)const
      {
       return(m_uSeed);
      }
 
-   //--- NeedsPoolWarmup - Check whether the pool needs warmup
+//+------------------------------------------------------------------+
+//| NeedsPoolWarmup - Check whether the pool needs warmup            |
+//+------------------------------------------------------------------+
    bool         NeedsPoolWarmup(void)const
      {
       return(m_bPoolWarmup);
      }
 
 #ifdef ALPHAGEN_CUT_REVERSAL
-   //--- RecordTradeSide - Keep the filled position for the pending decision
+//+------------------------------------------------------------------+
+//| RecordTradeSide - Keep the filled position for the pending de... |
+//+------------------------------------------------------------------+
    void         RecordTradeSide(const double volume)
      {
       if(m_iPendingTrade>=0)
@@ -27322,7 +31092,9 @@ public:
      }
 #endif
 
-   //--- DiscardDecision - Discard the pending trade decision
+//+------------------------------------------------------------------+
+//| DiscardDecision - Discard the pending trade decision             |
+//+------------------------------------------------------------------+
    bool         DiscardDecision(void)
      {
       m_iPendingTrade=-1;
@@ -27330,68 +31102,90 @@ public:
       return(true);
      }
 
-   //--- SafeToSave - Save safe to
+//+------------------------------------------------------------------+
+//| SafeToSave - Save safe to                                        |
+//+------------------------------------------------------------------+
    bool         SafeToSave(void)const
      {
       return(m_bConfigured&&!m_bCorrupted&&!m_bFrame);
      }
 
-   //--- ConfigValue - Return the config value
+//+------------------------------------------------------------------+
+//| ConfigValue - Return the config value                            |
+//+------------------------------------------------------------------+
    float        ConfigValue(const int slot)const
      {
       return(slot>=0&&slot<AG_CFG_SIZE?m_fConfig[slot]:0);
      }
 
-   //--- TokenUpdates - Return the token updates
+//+------------------------------------------------------------------+
+//| TokenUpdates - Return the token updates                          |
+//+------------------------------------------------------------------+
    ulong        TokenUpdates(void)const
      {
       return(m_uTokenUpdates);
      }
    bool         EnableParallelSearch(void);
 
-   //--- BatchGenerated - Return the batch generated
+//+------------------------------------------------------------------+
+//| BatchGenerated - Return the batch generated                      |
+//+------------------------------------------------------------------+
    int          BatchGenerated(void)const
      {
       return(m_iBatchGenerated);
      }
 
-   //--- BatchProcessed - Return the batch processed
+//+------------------------------------------------------------------+
+//| BatchProcessed - Return the batch processed                      |
+//+------------------------------------------------------------------+
    int          BatchProcessed(void)const
      {
       return(m_iBatchProcessed);
      }
 
-   //--- SearchTrials - Return the search trials
+//+------------------------------------------------------------------+
+//| SearchTrials - Return the search trials                          |
+//+------------------------------------------------------------------+
    int          SearchTrials(void)const
      {
       return(m_iTrials);
      }
 
-   //--- SearchBudget - Return the search budget
+//+------------------------------------------------------------------+
+//| SearchBudget - Return the search budget                          |
+//+------------------------------------------------------------------+
    int          SearchBudget(void)const
      {
       return(m_iBudget);
      }
 
-   //--- SearchPrefixLength - Return the search prefix length
+//+------------------------------------------------------------------+
+//| SearchPrefixLength - Return the search prefix length             |
+//+------------------------------------------------------------------+
    int          SearchPrefixLength(void)const
      {
       return(m_iPrefixLength);
      }
 
-   //--- SearchTransitions - Return the search transitions
+//+------------------------------------------------------------------+
+//| SearchTransitions - Return the search transitions                |
+//+------------------------------------------------------------------+
    int          SearchTransitions(void)const
      {
       return(m_iTokenCount);
      }
 
-   //--- SearchRolloutTarget - Return the search rollout target
+//+------------------------------------------------------------------+
+//| SearchRolloutTarget - Return the search rollout target           |
+//+------------------------------------------------------------------+
    int          SearchRolloutTarget(void)const
      {
       return((int)m_fConfig[AG_CFG_TOKEN_ROLLOUT]);
      }
 
-   //--- TradeUpdates - Return the trade updates
+//+------------------------------------------------------------------+
+//| TradeUpdates - Return the trade updates                          |
+//+------------------------------------------------------------------+
    ulong        TradeUpdates(void)const
      {
       return(m_uTradeUpdates);
@@ -27400,7 +31194,9 @@ public:
    int          ActiveCount(void);
    double       FinancialUniform(void);
 
-   //--- CanStartForward - Check forward pass readiness
+//+------------------------------------------------------------------+
+//| CanStartForward - Check forward pass readiness                   |
+//+------------------------------------------------------------------+
    virtual bool CanStartForward(void)const override
      {
       return(!m_bFrame&&!m_bCorrupted);
@@ -27409,7 +31205,9 @@ public:
    virtual bool Save(const int handle)override;
    virtual bool Load(const int handle)override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int  Type(void)const override
      {
       return(defNeuronAlphaGenOCL);
@@ -27438,7 +31236,9 @@ protected:
    virtual bool feedForward(CNeuronBaseOCL*source,CBufferFloat*context)override;
    virtual bool feedForward(CNeuronBaseOCL*source)override;
 
-   //--- calcInputGradients - Compute the input gradients
+//+------------------------------------------------------------------+
+//| calcInputGradients - Compute the input gradients                 |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL*source)override
      {
       return(m_bFrame);
@@ -27466,15 +31266,27 @@ protected:
    bool         m_skip;
 
 public:
+//+------------------------------------------------------------------+
+//| Type - Identify the network layer type                           |
+//+------------------------------------------------------------------+
    virtual int  Type(void) const override { return(defNeuronAlphaEvalNormOCL); }
    virtual bool Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
+//+------------------------------------------------------------------+
+//| NewSession - Detect a fresh or rewound history                   |
+//+------------------------------------------------------------------+
    bool         NewSession(datetime latest) const { return(!m_last||latest<m_last); }
    bool         Stage(CBufferFloat *buffer,const MqlRates &bars[],int end,int count,bool training);
    bool         Prepare(const float &metadata[],int phase,bool training,bool account);
 protected:
+//+------------------------------------------------------------------+
+//| calcInputGradients - Report input gradient support               |
+//+------------------------------------------------------------------+
    virtual bool calcInputGradients(CNeuronBaseOCL *source) override { return(true); }
+//+------------------------------------------------------------------+
+//| updateInputWeights - Report parameter update support             |
+//+------------------------------------------------------------------+
    virtual bool updateInputWeights(CNeuronBaseOCL *source) override { return(true); }
    bool         Workspace(void);
    bool         Normalize(CBufferFloat *source,CBufferFloat *output,int width,bool staging);
@@ -27486,6 +31298,9 @@ protected:
 class CNeuronAlphaEvalGenOCL:public CNeuronAlphaGenOCL
   {
 public:
+//+------------------------------------------------------------------+
+//| Type - Identify the network layer type                           |
+//+------------------------------------------------------------------+
    virtual int  Type(void) const override { return(defNeuronAlphaEvalGenOCL); }
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
@@ -27645,10 +31460,14 @@ struct SAQCInferenceView
 class CAlphaQCMRecurrentOwner : public CNeuronAlphaGenPolicyLSTMOCL
   {
 public:
-   //--- FirstIndex - Return the first index
+//+------------------------------------------------------------------+
+//| FirstIndex - Return the first index                              |
+//+------------------------------------------------------------------+
    int FirstIndex(void) const { return(m_cFirstMomentumLSTM.GetIndex()); }
 
-   //--- SecondIndex - Return the second index
+//+------------------------------------------------------------------+
+//| SecondIndex - Return the second index                            |
+//+------------------------------------------------------------------+
    int SecondIndex(void) const { return(m_cSecondMomentumLSTM.GetIndex()); }
   };
 
@@ -27713,7 +31532,9 @@ public:
    CNeuronAlphaQCMEncoderOCL(void);
    ~CNeuronAlphaQCMEncoderOCL(void);
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int Type(void) const override { return(defNeuronAlphaQCMEncoderOCL); }
    bool Configure(COpenCLMy *context,const bool iqn,const int length,const int actions,
                   const int embedding,const int hidden,const int frequencies);
@@ -27725,10 +31546,14 @@ public:
    bool BindBatch(const int tokens,const int lengths,const int tau,const int rows,const int quantiles,
                   const int first,const float position_scale);
 
-   //--- Result - Return the result
+//+------------------------------------------------------------------+
+//| Result - Return the result                                       |
+//+------------------------------------------------------------------+
    int Result(void) const { return(m_work[AQX_RESULT].GetIndex()); }
 
-   //--- getOutputIndex - Return the output buffer index
+//+------------------------------------------------------------------+
+//| getOutputIndex - Return the output buffer index                  |
+//+------------------------------------------------------------------+
    virtual int getOutputIndex(void) const override { return(Result()); }
    bool BeginUpdate(void);
    bool PrepareGradient(const int gradient);
@@ -27740,7 +31565,9 @@ public:
    virtual bool Load(const int handle) override;
 
 protected:
-   //--- MatrixCount - Return the matrix count
+//+------------------------------------------------------------------+
+//| MatrixCount - Return the matrix count                            |
+//+------------------------------------------------------------------+
    int  MatrixCount(void) const { return(m_iqn?6:5); }
    bool MatrixView(const int id,SAQCMatrix &v);
    bool Geometry(void);
@@ -27878,16 +31705,24 @@ public:
              const ulong next_candidate,const bool restore);
    bool Restore(void);
 
-   //--- Size - Return the size
+//+------------------------------------------------------------------+
+//| Size - Return the size                                           |
+//+------------------------------------------------------------------+
    int Size(void) const { return(m_iSize); }
 
-   //--- Verified - Return the verified
+//+------------------------------------------------------------------+
+//| Verified - Return the verified                                   |
+//+------------------------------------------------------------------+
    ulong Verified(void) const { return(m_uVerified); }
 
-   //--- Consistent - Check consistent
+//+------------------------------------------------------------------+
+//| Consistent - Check consistent                                    |
+//+------------------------------------------------------------------+
    bool Consistent(void) const { return(m_bConsistent); }
 
-   //--- LastStatus - Return the last status
+//+------------------------------------------------------------------+
+//| LastStatus - Return the last status                              |
+//+------------------------------------------------------------------+
    ENUM_AQC_REPLAY_STATUS LastStatus(void) const { return(m_eStatus); }
 
 private:
@@ -27921,12 +31756,16 @@ private:
    long              m_max_allocation;
 
 public:
-   //--- CAlphaQCMOpenCL - Initialize the object state
+//+------------------------------------------------------------------+
+//| CAlphaQCMOpenCL - Initialize the object state                    |
+//+------------------------------------------------------------------+
    CAlphaQCMOpenCL(void):m_collecting(false),m_mode(AQCM_TRAIN),m_required_count(0),
                                            m_local_memory(0),m_global_memory(0),m_max_allocation(0) {}
    bool Begin(const int device=CL_USE_GPU_ONLY);
 
-   //--- IsCollectingSelectiveKernels - Check selective kernel collection
+//+------------------------------------------------------------------+
+//| IsCollectingSelectiveKernels - Check selective kernel collection |
+//+------------------------------------------------------------------+
    virtual bool IsCollectingSelectiveKernels(void) const override
      {
       return(m_collecting&&GetContext()!=INVALID_HANDLE);
@@ -27974,13 +31813,19 @@ private:
    float m_bonus;
 
 public:
-   //--- CAlphaQCMGenerator - Initialize the object state
+//+------------------------------------------------------------------+
+//| CAlphaQCMGenerator - Initialize the object state                 |
+//+------------------------------------------------------------------+
    CAlphaQCMGenerator():OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL) {}
 
-   //--- Results - Return the results
+//+------------------------------------------------------------------+
+//| Results - Return the results                                     |
+//+------------------------------------------------------------------+
    CBufferFloat      *Results(void) { return(GetPointer(m_packed)); }
 
-   //--- Status - Return the status
+//+------------------------------------------------------------------+
+//| Status - Return the status                                       |
+//+------------------------------------------------------------------+
    int               Status(void) const { return(m_status); }
    bool Configure(COpenCLMy *context,const int candidates,const int length,const int embed,
                   const int hidden,const int points,const float epsilon,const float bonus,const int frequencies=0);
@@ -28015,19 +31860,29 @@ protected:
    bool         m_ready;
 
 public:
-   //--- CAlphaQCMObjective - Initialize the object state
+//+------------------------------------------------------------------+
+//| CAlphaQCMObjective - Initialize the object state                 |
+//+------------------------------------------------------------------+
    CAlphaQCMObjective(void):OpenCL(NULL),m_chunk(0),m_status(AG_OK),m_ready(false) {}
 
-   //--- Status - Return the status
+//+------------------------------------------------------------------+
+//| Status - Return the status                                       |
+//+------------------------------------------------------------------+
    int  Status(void) const { return(m_status); }
 
-   //--- QGradient - Return the q gradient
+//+------------------------------------------------------------------+
+//| QGradient - Return the q gradient                                |
+//+------------------------------------------------------------------+
    int  QGradient(void) const { return(m_qGradient.GetIndex()); }
 
-   //--- ZGradient - Return the z gradient
+//+------------------------------------------------------------------+
+//| ZGradient - Return the z gradient                                |
+//+------------------------------------------------------------------+
    int  ZGradient(void) const { return(m_zGradient.GetIndex()); }
 
-   //--- PriorityLoss - Return the priority loss
+//+------------------------------------------------------------------+
+//| PriorityLoss - Return the priority loss                          |
+//+------------------------------------------------------------------+
    int  PriorityLoss(void) const { return(m_priority.GetIndex()); }
    bool Prepare(COpenCLMy *context,AQCReplayBatch &batch,const int q,const int z,const int qt,const int zt,
                 const int rows,const int actions,const int n,const int nt,const float gamma,const float kappa,
@@ -28085,7 +31940,9 @@ public:
    CNeuronAlphaQCMOCL(void);
    virtual bool      Init(uint outputs,uint index,COpenCLMy *context,uint count,ENUM_OPTIMIZATION method,uint batch) override;
 
-   //--- Type - Return the layer type identifier
+//+------------------------------------------------------------------+
+//| Type - Return the layer type identifier                          |
+//+------------------------------------------------------------------+
    virtual int       Type(void) const override { return(defNeuronAlphaQCMOCL); }
    virtual bool      Save(const int handle) override;
    virtual bool      Load(const int handle) override;
@@ -28093,61 +31950,91 @@ public:
    bool              AfterBuild(const bool created);
    bool              FinishSearch(const bool drain=true);
 
-   //--- BootstrapPending - Check whether bootstrap is pending
+//+------------------------------------------------------------------+
+//| BootstrapPending - Check whether bootstrap is pending            |
+//+------------------------------------------------------------------+
    bool              BootstrapPending(void) const { return(m_bootstrap&&m_bSearchBudgetPending); }
    bool              ContinueBootstrap(void);
 
-   //--- SetBoundedLearner - Set bounded learner
+//+------------------------------------------------------------------+
+//| SetBoundedLearner - Set bounded learner                          |
+//+------------------------------------------------------------------+
    void              SetBoundedLearner(const bool bounded) { m_boundedLearner=bounded; }
    bool              HasSearchDebt(void);
    bool              DrainSearchStep(void);
    bool              CanRecover(void) const;
    bool              ResumeRecovery(void);
 
-   //--- SearchAttempts - Return the search attempts
+//+------------------------------------------------------------------+
+//| SearchAttempts - Return the search attempts                      |
+//+------------------------------------------------------------------+
    ulong             SearchAttempts(void) const { return(m_searchAttempts); }
 
-   //--- SearchEpisodes - Return the search episodes
+//+------------------------------------------------------------------+
+//| SearchEpisodes - Return the search episodes                      |
+//+------------------------------------------------------------------+
    ulong             SearchEpisodes(void) const { return(m_searchEpisodes); }
    bool              SafeToSave(void) const;
    bool              CausalIdentity(const string symbol,const ENUM_TIMEFRAMES timeframe);
 
-   //--- LastServiceEvent - Return the last service event
+//+------------------------------------------------------------------+
+//| LastServiceEvent - Return the last service event                 |
+//+------------------------------------------------------------------+
    ulong             LastServiceEvent(void) const { return(m_lastEvent); }
 
-   //--- LastServiceDecision - Return the last service decision
+//+------------------------------------------------------------------+
+//| LastServiceDecision - Return the last service decision           |
+//+------------------------------------------------------------------+
    ulong             LastServiceDecision(void) const { return(m_lastDecision); }
    bool              IssueEvent(ulong &id);
    bool              IssueDecision(ulong &id);
 
-   //--- SearchV - Return the search v
+//+------------------------------------------------------------------+
+//| SearchV - Return the search v                                    |
+//+------------------------------------------------------------------+
    ulong             SearchV(void) { return(m_replay.Verified()); }
 
-   //--- SearchU - Return the search u
+//+------------------------------------------------------------------+
+//| SearchU - Return the search u                                    |
+//+------------------------------------------------------------------+
    ulong             SearchU(void) const { return(m_updates); }
 
-   //--- TargetSyncs - Return the target syncs
+//+------------------------------------------------------------------+
+//| TargetSyncs - Return the target syncs                            |
+//+------------------------------------------------------------------+
    ulong             TargetSyncs(void) const { return(m_syncs); }
 
-   //--- ActiveGeneration - Return the active generation
+//+------------------------------------------------------------------+
+//| ActiveGeneration - Return the active generation                  |
+//+------------------------------------------------------------------+
    ulong             ActiveGeneration(void) const { return(m_activeGeneration); }
 
-   //--- PreparedRevision - Return the prepared revision
+//+------------------------------------------------------------------+
+//| PreparedRevision - Return the prepared revision                  |
+//+------------------------------------------------------------------+
    ulong             PreparedRevision(void) const { return(m_preparedRevision); }
 
-   //--- CausalWatermark - Return the causal watermark
+//+------------------------------------------------------------------+
+//| CausalWatermark - Return the causal watermark                    |
+//+------------------------------------------------------------------+
    ulong             CausalWatermark(void) const { return(m_observationWatermark); }
 
-   //--- SetPoolWarmupHistory - Set pool warmup history
+//+------------------------------------------------------------------+
+//| SetPoolWarmupHistory - Set pool warmup history                   |
+//+------------------------------------------------------------------+
    bool              SetPoolWarmupHistory(const float &history[],const int count)
      {
       return(m_cPool.SetWarmupHistory(history,count));
      }
 
-   //--- PoolStatus - Return the raw Active pool status
+//+------------------------------------------------------------------+
+//| PoolStatus - Return the raw Active pool status                   |
+//+------------------------------------------------------------------+
    int               PoolStatus(void){return((int)m_cPool.Control().At(AG_POOL_STATUS));}
 
-   //--- RewarmFailure - Read failure details from the Active pool
+//+------------------------------------------------------------------+
+//| RewarmFailure - Read failure details from the Active pool        |
+//+------------------------------------------------------------------+
    bool              RewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens)
      {
       return(m_cPool.QCMRewarmFailure(span,row,raw_status,factor,tokens));
@@ -28178,6 +32065,9 @@ protected:
 class CNeuronAlphaEvalQCMOCL:public CNeuronAlphaQCMOCL
   {
 public:
+//+------------------------------------------------------------------+
+//| Type - Identify the network layer type                           |
+//+------------------------------------------------------------------+
    virtual int  Type(void) const override { return(defNeuronAlphaEvalQCMOCL); }
    virtual bool Save(const int handle) override;
    virtual bool Load(const int handle) override;
@@ -28276,8 +32166,13 @@ private:
    float              m_cached_values[];
 
 public:
-   //--- CAlphaQCMProfileData - Start with no configured features
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileData - Start with no configured features         |
+//+------------------------------------------------------------------+
                      CAlphaQCMProfileData():m_window(0) {}
+//+------------------------------------------------------------------+
+//| ~CAlphaQCMProfileData - Release the object state                 |
+//+------------------------------------------------------------------+
                     ~CAlphaQCMProfileData() { Clear(); }
    bool              Configure(const SAQCMProfileFeature &features[],const string clock_symbol,
                                const ENUM_TIMEFRAMES clock_period,const int window);
@@ -28287,10 +32182,19 @@ public:
    int               Value(const int feature,const datetime boundary,float &out);
    int               ClockValue(const int feature,const datetime boundary,float &out);
    datetime          LastCutoff() const;
+//+------------------------------------------------------------------+
+//| Error - Return the last error                                    |
+//+------------------------------------------------------------------+
    string            Error() const { return(m_error); }
+//+------------------------------------------------------------------+
+//| Identity - Return the current profile identity                   |
+//+------------------------------------------------------------------+
    string            Identity() const { return(m_identity); }
    string            CsvIdentity(const datetime cutoff);
 
+//+------------------------------------------------------------------+
+//| BarClose - Determine the bar closing time                        |
+//+------------------------------------------------------------------+
    static datetime   BarClose(const datetime open,const ENUM_TIMEFRAMES period) { return(CloseTime(open,period)); }
 private:
    void              Clear();
@@ -28305,13 +32209,22 @@ private:
    static string     CsvDigest(const SAQCMProfileSeries &series,const int count);
    bool              Fresh(const SAQCMProfileFeature &feature,const datetime observed,const datetime cutoff) const;
    int               HistoryStatus(const string source,const int error);
+//+------------------------------------------------------------------+
+//| Fail - Record a technical failure                                |
+//+------------------------------------------------------------------+
    int               Fail(const string message) { m_error=message; return(-1); }
+//+------------------------------------------------------------------+
+//| Missing - Record an unavailable observation                      |
+//+------------------------------------------------------------------+
    int               Missing(const string message) { m_error=message; return(0); }
    static datetime   CloseTime(const datetime open,const ENUM_TIMEFRAMES period);
    static bool       ParseTimestamp(const string text,datetime &value);
    static bool       ParseValue(const string text,float &value);
    static string     CsvLine(const uchar &bytes[],int &position);
    static int        ReadDigits(const string text,int &position);
+//+------------------------------------------------------------------+
+//| IdentityField - Encode a length-prefixed identity field          |
+//+------------------------------------------------------------------+
    static string     IdentityField(const string value) { return(IntegerToString(StringLen(value))+":"+value); }
   };
 
@@ -28367,6 +32280,9 @@ private:
    bool             m_generated;
 
 public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileGenerator - Initialize the object state          |
+//+------------------------------------------------------------------+
                      CAlphaQCMProfileGenerator(void):OpenCL(NULL),m_capacity(0),m_status(AG_TECHNICAL),
                                                      m_generated(false) {}
    static bool       Register(CAlphaQCMOpenCL *context);
@@ -28376,7 +32292,13 @@ public:
                                const float position_scale);
    bool              Generate(const SAQCInferenceView &q,const SAQCInferenceView &iqn,const ulong seed,
                               const ulong first_candidate,const int count,const bool warmup);
+//+------------------------------------------------------------------+
+//| Results - Return generated results                               |
+//+------------------------------------------------------------------+
    CBufferFloat     *Results(void) { return(m_generated?GetPointer(m_packed):NULL); }
+//+------------------------------------------------------------------+
+//| Status - Return the generator status                             |
+//+------------------------------------------------------------------+
    int               Status(void) const { return(m_status); }
 
 private:
@@ -28458,7 +32380,9 @@ private:
    AQCProfileFormula m_formulas[];
 
 public:
-   //--- CAlphaQCMProfileSearch - Start without a profile
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileSearch - Start without a profile                 |
+//+------------------------------------------------------------------+
    CAlphaQCMProfileSearch(void):m_channels(0),m_window(0),m_max_tokens(0),m_budget(0),m_pool_size(0),
                                m_horizon(0),m_score_kind(0),m_actions(0),m_attempts(0),m_seed(0),
                                m_has_binary(false),m_intercept(0.0) {}
@@ -28475,10 +32399,14 @@ public:
    bool Save(const int file) const;
    bool Load(const int file);
 
-   //--- Count - Return the number of selected formulas
+//+------------------------------------------------------------------+
+//| Count - Return the number of selected formulas                   |
+//+------------------------------------------------------------------+
    int Count(void) const { return(ArraySize(m_formulas)); }
 
-   //--- Attempts - Return the number of candidate attempts
+//+------------------------------------------------------------------+
+//| Attempts - Return the number of candidate attempts               |
+//+------------------------------------------------------------------+
    int Attempts(void) const { return(m_attempts); }
 
 private:
@@ -28568,12 +32496,27 @@ public:
    virtual bool              Commit(const float reward) override;
    bool                      Save(const int handle);
    bool                      Load(const int handle,const bool restore);
+//+------------------------------------------------------------------+
+//| Verified - Report checkpoint verification status                 |
+//+------------------------------------------------------------------+
    ulong                     Verified(void) const { return(m_replay.Verified()); }
+//+------------------------------------------------------------------+
+//| Updates - Return the update count                                |
+//+------------------------------------------------------------------+
    ulong                     Updates(void) const { return(m_updates); }
+//+------------------------------------------------------------------+
+//| Syncs - Return the synchronization count                         |
+//+------------------------------------------------------------------+
    ulong                     Syncs(void) const { return(m_syncs); }
+//+------------------------------------------------------------------+
+//| Boundary - Return the current decision boundary                  |
+//+------------------------------------------------------------------+
    ulong                     Boundary(void) const { return(m_boundary); }
 
 private:
+//+------------------------------------------------------------------+
+//| Layer - Return the selected network layer                        |
+//+------------------------------------------------------------------+
    CNeuronAlphaQCMEncoderOCL *Layer(CNet &net) { return((CNeuronAlphaQCMEncoderOCL *)net.Layer(1)); }
    bool                      Graph(CNet &net,const bool iqn,const bool configure);
    bool                      Begin(const bool create);
@@ -28620,7 +32563,9 @@ private:
    string             m_error;
 
 public:
-   //--- CAlphaQCMProfileHeads - Initialize an empty output model
+//+------------------------------------------------------------------+
+//| CAlphaQCMProfileHeads - Initialize an empty output model         |
+//+------------------------------------------------------------------+
    CAlphaQCMProfileHeads(void):m_context(NULL),m_net(NULL),m_updates(0),m_failed(false) {}
    ~CAlphaQCMProfileHeads(void);
 
@@ -28632,10 +32577,14 @@ public:
    bool   Load(const int file);
    bool   Load(const string path);
 
-   //--- Error - Report the latest operation error
+//+------------------------------------------------------------------+
+//| Error - Report the latest operation error                        |
+//+------------------------------------------------------------------+
    string Error(void) const { return(m_error); }
 
-   //--- Updates - Report the number of applied training examples
+//+------------------------------------------------------------------+
+//| Updates - Report the number of applied training examples         |
+//+------------------------------------------------------------------+
    int    Updates(void) const { return(m_updates); }
 
 private:
@@ -28788,6 +32737,9 @@ public:
    double            intended_tp;
 
 public:
+//+------------------------------------------------------------------+
+//| CAlphaQCMEnvironment - Initialize the object state               |
+//+------------------------------------------------------------------+
    //--- CAlphaQCMEnvironment - Initialize the object state
    //--- Initialize owned runtime state and diagnostic counters.
                      CAlphaQCMEnvironment():virtual_mode(false),
@@ -28809,6 +32761,9 @@ public:
    bool              Snapshot(double bid,double ask,datetime time);
    bool              Account(datetime time,float &a[]);
 
+//+------------------------------------------------------------------+
+//| Commit - Record the confirmed state                              |
+//+------------------------------------------------------------------+
    //--- Commit - Record the confirmed state
    //--- Record the confirmed starting snapshot before execution.
    void              Commit()
@@ -29025,7 +32980,9 @@ private:
    ulong             processed_bars;
 
 public:
-   //--- CAlphaQCMApplication - Initialize the object state
+//+------------------------------------------------------------------+
+//| CAlphaQCMApplication - Initialize the object state               |
+//+------------------------------------------------------------------+
    CAlphaQCMApplication(void) :
       save_retry_pending(false),qcm(NULL),checkpoint_stage(0),working_boundary(0),resume_boundary(0),
       blocked_action_boundary(0),publication_checked_boundary(0),publication_only(false),pool_warmup_staged(false),
@@ -29067,7 +33024,7 @@ private:
    bool              ReconcileTradingHistory(datetime now,bool reuse);
   };
 
-// The runtime must outlive the inherited CNet and every borrowed buffer.
+//--- The runtime must outlive the inherited CNet and every borrowed buffer.
 #define AQCM_DECLARE_ADVISOR_INSTANCES \
    CAlphaQCMOpenCL AlphaQCMRuntime;   \
    CAlphaQCMApplication App;

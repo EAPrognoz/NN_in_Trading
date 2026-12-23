@@ -1,23 +1,25 @@
 //+------------------------------------------------------------------+
 //|                                                        Study.mq5 |
 //|                                                        AlphaEval |
+//|                                                     NeuroNet_DNG |
+//|                           https://www.mql5.com/ru/articles/26450 |
 //+------------------------------------------------------------------+
 #define ALPHAGEN_STUDY
 //+------------------------------------------------------------------+
 //| Input parameters                                                 |
 //+------------------------------------------------------------------+
 input bool PPOProfile=false;
-input uint SessionBars=0; // QCM virtual session length before flush and save (0 = full period)
+input uint SessionBars=0;          // QCM virtual session length before flush and save (0 = full period)
 #define ALPHAGEN_PPO_PROFILE PPOProfile
-input int TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
+input int  TradeBackwardBars=64;   // Trading LSTM backpropagation bars (0 = full context)
 #define ALPHAGEN_TRADE_BACKWARD_BARS TradeBackwardBars
-input int TradeMiniBatch=8;       // Valid examples per trading Adam step (1 to 128)
+input int  TradeMiniBatch=8;       // Valid examples per trading Adam step (1 to 128)
 #define ALPHAGEN_TRADE_MINI_BATCH TradeMiniBatch
 input bool ClipTradeExample=false; // Limit the L2 norm before mini-batch averaging
 #define ALPHAGEN_CLIP_TRADE_EXAMPLE ClipTradeExample
-input bool CutReversalGAE=true;   // Stop GAE carry on a direct position reversal
+input bool CutReversalGAE=true;    // Stop GAE carry on a direct position reversal
 #define ALPHAGEN_CUT_REVERSAL CutReversalGAE
-input bool WideActor=false; // Use 128 shared units in the final hidden layer of new models
+input bool WideActor=false;        // Use 128 shared units in the final hidden layer of new models
 #define ALPHAEVAL_WIDE_ACTOR WideActor
 #include "Trajectory.mqh"
 //+------------------------------------------------------------------+
@@ -43,7 +45,7 @@ int OnInit()
   }
 
 //+------------------------------------------------------------------+
-//| StartStudy - Wait for terminal history before allocating OpenCL   |
+//| StartStudy - Wait for history before allocating OpenCL           |
 //+------------------------------------------------------------------+
 void StartStudy()
   {

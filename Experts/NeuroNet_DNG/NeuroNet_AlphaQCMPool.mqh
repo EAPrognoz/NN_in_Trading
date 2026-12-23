@@ -127,7 +127,7 @@ bool CAlphaGenPool::QCMReadStatus(const int changes,const uint offset)
       ReturnFalse
      }
    const float status=m_cControl.At(AG_POOL_STATUS);
-   // Matches the private numeric status in AlphaQCM_Pool.cl.
+//--- Matches the private numeric status in AlphaQCM_Pool.cl.
    if(status!=-1.0f&&status!=AG_TECHNICAL)
       return(true);
    if(changes>=0)
@@ -517,7 +517,7 @@ bool CAlphaGenPool::QCMSignalStep(CBufferFloat *market,const int mode,const bool
         }
       begin=end;
      }
-   // A numerical failure after a chronological ring update cannot be retried.
+//--- A numerical failure after a chronological ring update cannot be retried.
    return(QCMReadStatus(m_cQCMScores.GetIndex(),(uint)(2*(long)span*sizeof(float))));
   }
 
@@ -578,7 +578,7 @@ bool CAlphaGenPool::QCMRewarmActive(CBufferFloat *market,const bool allow_refit,
   }
 
 //+------------------------------------------------------------------+
-//| QCMRewarmFailure - Read the rejected Active row and factor      |
+//| QCMRewarmFailure - Read the rejected Active row and factor       |
 //+------------------------------------------------------------------+
 bool CAlphaGenPool::QCMRewarmFailure(const int span,int &row,int &raw_status,string &factor,string &tokens)
   {

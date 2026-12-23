@@ -151,7 +151,7 @@ bool CNeuronBase::Init(uint numOutputs,uint myIndex,ENUM_OPTIMIZATION optimizati
    return(true);
   }
 //+------------------------------------------------------------------+
-//| GradientL2Scale - Limit CPU gradients without amplifying small norms |
+//| GradientL2Scale - Limit CPU gradients without increasing norms   |
 //+------------------------------------------------------------------+
 double GradientL2Scale(const double squares)
   {
@@ -499,7 +499,7 @@ bool COpenCLMy::PrepareAdamGradient(const int source,const uint count,const bool
    return(true);
   }
 //+------------------------------------------------------------------+
-//| MeasureGradient - Complete reduction before publishing any update |
+//| MeasureGradient - Finish reduction before publishing an update   |
 //+------------------------------------------------------------------+
 bool COpenCLMy::MeasureGradient(const int kernel,const int argument,const int dimensions,
                                const uint&offset[],const uint&global[],const uint&local[])
@@ -1004,7 +1004,10 @@ bool CLayer::CreateElement(int index)
            {
             CNeuronBaseOCL *habi=HabiNew(type);
 
-            if(!habi)return(false);
+            if(!habi)
+              {
+               ReturnFalse
+              }
             habi.AttachOpenCL(OpenCL);
             m_data[index]=habi;
 
@@ -1135,7 +1138,7 @@ bool CLayer::CreateElement(int index)
 
                return(true);
               }
-            delete temp_con_ocl;
+            DeleteObj(temp_con_ocl)
             break;
          case defNeuronConvOCL:
 
@@ -1402,8 +1405,7 @@ bool CLayer::CreateElement(int index)
 
             if(!alphagen||!alphagen.Init(0,index,OpenCL,AG_ACTIONS,ADAM,1))
               {
-               DeleteObj(alphagen)
-               ReturnFalse
+               DeleteObjAndFalse(alphagen)
               }
             m_data[index]=alphagen;
 
@@ -1562,8 +1564,7 @@ bool CLayer::CreateElement(int index)
 
             if(!emb.Init(iOutputs,index,OpenCL,1,1,windows))
               {
-               DeleteObj(emb)
-               ReturnFalse
+               DeleteObjAndFalse(emb)
               }
             m_data[index]=emb;
 
@@ -1585,8 +1586,7 @@ bool CLayer::CreateElement(int index)
 
             if(!pe.Init(iOutputs,index,OpenCL,1,1,ADAM,1))
               {
-               DeleteObj(pe)
-               ReturnFalse
+               DeleteObjAndFalse(pe)
               }
             m_data[index]=pe;
 
@@ -1608,8 +1608,7 @@ bool CLayer::CreateElement(int index)
 
             if(!tr.Init(iOutputs,index,OpenCL,1,1,ADAM,1))
               {
-               DeleteObj(tr)
-               ReturnFalse
+               DeleteObjAndFalse(tr)
               }
             m_data[index]=tr;
 
@@ -6987,10 +6986,7 @@ bool CNeuronBase::Save(int file_handle)
    dFileWriteUInt(file_handle,optimization)
 
 //---
-   if(FileWriteInteger(file_handle,t,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,t)
 
 //---
    return(Connections.Save(file_handle));
@@ -7064,7 +7060,7 @@ bool CNet::PrepareOpenCLRuntime(void)
       if(bOwnOpenCL&&CheckPointer(opencl)!=POINTER_INVALID)
         {
          opencl.Shutdown();
-         delete opencl;
+         DeleteObj(opencl)
         }
       opencl=NULL;
       bOwnOpenCL=false;
@@ -7117,7 +7113,9 @@ bool CNet::Create(CArrayObj*Description)
    backPropCount=0;
 
    if(!Description)
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //---
    int total=Description.Total();
@@ -7516,9 +7514,8 @@ bool CNet::Create(CArrayObj*Description)
                if(!habi||!habi.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch)||
                   !HabiConfigure(habi,desc))
                  {
-                  if(habi)delete habi;
-                  DeleteObj(temp)
-                  return(false);
+                  DeleteObj(habi)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(habi))
@@ -7536,23 +7533,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_ocl.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(neuron_ocl)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                neuron_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_ocl))
                  {
                   DeleteObj(neuron_ocl)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                neuron_ocl=NULL;
                break;
@@ -7574,8 +7568,7 @@ bool CNet::Create(CArrayObj*Description)
                   !temp.Add(alphaqcm))
                  {
                   DeleteObj(alphaqcm)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                break;
               }
@@ -7589,8 +7582,7 @@ bool CNet::Create(CArrayObj*Description)
                   !temp.Add(alphaqcm))
                  {
                   DeleteObj(alphaqcm)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                break;
               }
@@ -7602,8 +7594,7 @@ bool CNet::Create(CArrayObj*Description)
                if(!norm||!norm.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch)||!temp.Add(norm))
                  {
                   DeleteObj(norm)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                break;
               }
@@ -7622,15 +7613,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!alphagen||!alphagen.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(alphagen)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(alphagen))
                  {
                   DeleteObj(alphagen)
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                break;
               }
@@ -7639,23 +7628,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(sam_base)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sam_base.Init(outputs,0,opencl,desc.count,desc.probability,desc.optimization,desc.batch))
                  {
-                  delete sam_base;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(sam_base)
+                  DeleteObjAndFalse(temp)
                  }
                sam_base.SetActivationFunction(desc.activation);
 
                if(!temp.Add(sam_base))
                  {
-                  delete sam_base;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(sam_base)
+                  DeleteObjAndFalse(temp)
                  }
                sam_base=NULL;
                break;
@@ -7666,23 +7652,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_conv_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_conv_ocl.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete neuron_conv_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_conv_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_conv_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_conv_ocl))
                  {
-                  delete neuron_conv_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_conv_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_conv_ocl=NULL;
                break;
@@ -7693,23 +7676,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_conv_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_conv_ocl.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete neuron_conv_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_conv_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_conv_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_conv_ocl))
                  {
-                  delete neuron_conv_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_conv_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_conv_ocl=NULL;
                break;
@@ -7720,23 +7700,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(sam_conv)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sam_conv.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,1,desc.probability,desc.optimization,desc.batch))
                  {
-                  delete sam_conv;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(sam_conv)
+                  DeleteObjAndFalse(temp)
                  }
                sam_conv.SetActivationFunction(desc.activation);
 
                if(!temp.Add(sam_conv))
                  {
-                  delete sam_conv;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(sam_conv)
+                  DeleteObjAndFalse(temp)
                  }
                sam_conv=NULL;
                break;
@@ -7747,23 +7724,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!neuron_proof_ocl)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_proof_ocl.Init(outputs,0,opencl,desc.window,desc.step,desc.count,desc.optimization,desc.batch))
                  {
-                  delete neuron_proof_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_proof_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_proof_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_proof_ocl))
                  {
-                  delete neuron_proof_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_proof_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_proof_ocl=NULL;
                break;
@@ -7774,23 +7748,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_attention_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_attention_ocl.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
-                  delete neuron_attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_attention_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_attention_ocl))
                  {
-                  delete neuron_attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_attention_ocl=NULL;
                break;
@@ -7801,23 +7772,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_attention_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_attention_ocl.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
-                  delete neuron_attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_attention_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_attention_ocl))
                  {
-                  delete neuron_attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_attention_ocl=NULL;
                break;
@@ -7828,23 +7796,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_mlattention_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_mlattention_ocl.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete neuron_mlattention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mlattention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mlattention_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_mlattention_ocl))
                  {
-                  delete neuron_mlattention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mlattention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mlattention_ocl=NULL;
                break;
@@ -7855,24 +7820,21 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_sparseattention)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_sparseattention.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete neuron_sparseattention;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_sparseattention)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_sparseattention.SetActivationFunction(desc.activation);
                neuron_sparseattention.Sparse(desc.probability);
 
                if(!temp.Add(neuron_sparseattention))
                  {
-                  delete neuron_mlattention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mlattention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_sparseattention=NULL;
                break;
@@ -7883,23 +7845,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_mlattention_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_mlattention_ocl.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete neuron_mlattention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mlattention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mlattention_ocl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(neuron_mlattention_ocl))
                  {
-                  delete neuron_mlattention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mlattention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mlattention_ocl=NULL;
                break;
@@ -7908,23 +7867,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(neuron_mh2attention_ocl)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!neuron_mh2attention_ocl.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.optimization,desc.batch))
                  {
-                  delete neuron_mh2attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mh2attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mh2attention_ocl.SetActivationFunction(None);
 
                if(!temp.Add(neuron_mh2attention_ocl))
                  {
-                  delete neuron_mh2attention_ocl;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(neuron_mh2attention_ocl)
+                  DeleteObjAndFalse(temp)
                  }
                neuron_mh2attention_ocl=NULL;
                break;
@@ -7935,22 +7891,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(xcit)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!xcit.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete xcit;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(xcit)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(xcit))
                  {
-                  delete xcit;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(xcit)
+                  DeleteObjAndFalse(temp)
                  }
                xcit=NULL;
                break;
@@ -7961,22 +7914,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(dropout)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!dropout.Init(outputs,0,opencl,desc.count,desc.probability,desc.optimization,desc.batch))
                  {
-                  delete dropout;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(dropout)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(dropout))
                  {
-                  delete dropout;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(dropout)
+                  DeleteObjAndFalse(temp)
                  }
                dropout=NULL;
                break;
@@ -7988,23 +7938,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(CheckPointer(batch)==POINTER_INVALID)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!batch.Init(outputs,0,opencl,desc.count,desc.batch,desc.optimization))
                  {
-                  delete batch;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(batch)
+                  DeleteObjAndFalse(temp)
                  }
                batch.SetActivationFunction(desc.activation);
 
                if(!temp.Add(batch))
                  {
-                  delete batch;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(batch)
+                  DeleteObjAndFalse(temp)
                  }
                batch=NULL;
                break;
@@ -8015,22 +7962,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!vae)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!vae.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
-                  delete vae;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(vae)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(vae))
                  {
-                  delete vae;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(vae)
+                  DeleteObjAndFalse(temp)
                  }
                vae=NULL;
                break;
@@ -8049,7 +7993,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!temp.Add(bayesian_linear))
                  {
-                  delete bayesian_linear;
+                  DeleteObj(bayesian_linear)
                   DeleteObjAndFalse(temp)
                  }
                bayesian_linear=NULL;
@@ -8071,7 +8015,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!temp.Add(ompb))
                  {
-                  delete ompb;
+                  DeleteObj(ompb)
                   DeleteObjAndFalse(temp)
                  }
                ompb=NULL;
@@ -8081,31 +8025,27 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!lstm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                desc.layers=MathMax(desc.layers,1);
 
                if(!lstm.Init(outputs,0,opencl,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
-                  delete lstm;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(lstm)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!!prev)
                   if(!lstm.SetInputs(prev.count/desc.layers))
                     {
-                     delete lstm;
-                     DeleteObj(temp)
-                     ReturnFalse
+                     DeleteObj(lstm)
+                     DeleteObjAndFalse(temp)
                     }
 
                if(!temp.Add(lstm))
                  {
-                  delete lstm;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(lstm)
+                  DeleteObjAndFalse(temp)
                  }
                lstm=NULL;
                break;
@@ -8116,23 +8056,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!softmax)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!softmax.Init(outputs,0,opencl,desc.count*desc.step,desc.optimization,desc.batch))
                  {
-                  delete softmax;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(softmax)
+                  DeleteObjAndFalse(temp)
                  }
                softmax.SetHeads(desc.step);
 
                if(!temp.Add(softmax))
                  {
-                  delete softmax;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(softmax)
+                  DeleteObjAndFalse(temp)
                  }
                softmax=NULL;
                break;
@@ -8143,22 +8080,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fqf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fqf.Init(outputs,0,opencl,desc.count,desc.window_out,prev.count*(prev.type==defNeuronConv?prev.window_out:1),desc.optimization,desc.batch))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(fqf.AsObject()))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
                fqf=NULL;
                break;
@@ -8167,23 +8101,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!multi_model)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!multi_model.Init(desc.window,0,opencl,desc.count,ADAM,desc.step))
                  {
-                  delete multi_model;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(multi_model)
+                  DeleteObjAndFalse(temp)
                  }
                multi_model.SetActivationFunction(desc.activation);
 
                if(!temp.Add(multi_model))
                  {
-                  delete multi_model;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(multi_model)
+                  DeleteObjAndFalse(temp)
                  }
                multi_model=NULL;
                break;
@@ -8192,23 +8123,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!concat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!concat.Init(outputs,0,opencl,desc.count,desc.window,desc.step,ADAM,desc.batch))
                  {
-                  delete concat;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(concat)
+                  DeleteObjAndFalse(temp)
                  }
                concat.SetActivationFunction(desc.activation);
 
                if(!temp.Add(concat))
                  {
-                  delete concat;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(concat)
+                  DeleteObjAndFalse(temp)
                  }
                concat=NULL;
                break;
@@ -8219,23 +8147,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fqf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fqf.Init(outputs,0,opencl,desc.count,desc.window_out,prev.count*(prev.type==defNeuronConv?prev.window_out:1),desc.optimization,desc.batch))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
                fqf.SetActivationFunction(desc.activation);
 
                if(!temp.Add(fqf.AsObject()))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
                fqf=NULL;
                break;
@@ -8244,23 +8169,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fqf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fqf.Init(outputs,0,opencl,desc.count,desc.window_out,prev.count*(prev.type==defNeuronConv?prev.window_out:1),desc.optimization,desc.batch))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
                fqf.SetActivationFunction(desc.activation);
 
                if(!temp.Add(fqf.AsObject()))
                  {
-                  delete fqf;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(fqf)
+                  DeleteObjAndFalse(temp)
                  }
                fqf=NULL;
                break;
@@ -8271,22 +8193,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!emb)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!emb.Init(outputs,0,opencl,desc.count,desc.window_out,desc.windows))
                  {
                   DeleteObj(temp)
-                  delete emb;
-                  ReturnFalse
+                  DeleteObjAndFalse(emb)
                  }
 
                if(!temp.Add(emb))
                  {
                   DeleteObj(temp)
-                  delete emb;
-                  ReturnFalse
+                  DeleteObjAndFalse(emb)
                  }
                break;
 
@@ -8296,22 +8215,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!pe)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!pe.Init(outputs,0,opencl,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pe;
-                  ReturnFalse
+                  DeleteObjAndFalse(pe)
                  }
 
                if(!temp.Add(pe))
                  {
                   DeleteObj(temp)
-                  delete pe;
-                  ReturnFalse
+                  DeleteObjAndFalse(pe)
                  }
                break;
 
@@ -8321,22 +8237,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tr.Init(outputs,0,opencl,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tr;
-                  ReturnFalse
+                  DeleteObjAndFalse(tr)
                  }
 
                if(!temp.Add(tr))
                  {
                   DeleteObj(temp)
-                  delete tr;
-                  ReturnFalse
+                  DeleteObjAndFalse(tr)
                  }
                break;
             case defNeuronCGConvOCL:
@@ -8344,22 +8257,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cgc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!cgc.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete cgc;
-                  ReturnFalse
+                  DeleteObjAndFalse(cgc)
                  }
 
                if(!temp.Add(cgc))
                  {
                   DeleteObj(temp)
-                  delete cgc;
-                  ReturnFalse
+                  DeleteObjAndFalse(cgc)
                  }
                break;
 
@@ -8369,23 +8279,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!dot)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                neurons=prev.count*MathMax((prev.type==defNeuronConv?prev.window_out:prev.window),1)/desc.count;
 
                if(!dot.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,neurons,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete dot;
-                  ReturnFalse
+                  DeleteObjAndFalse(dot)
                  }
 
                if(!temp.Add(dot))
                  {
                   DeleteObj(temp)
-                  delete dot;
-                  ReturnFalse
+                  DeleteObjAndFalse(dot)
                  }
                break;
 
@@ -8395,22 +8302,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!faq)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!faq.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.units[0],desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete faq;
-                  ReturnFalse
+                  DeleteObjAndFalse(faq)
                  }
 
                if(!temp.Add(faq))
                  {
                   DeleteObj(temp)
-                  delete faq;
-                  ReturnFalse
+                  DeleteObjAndFalse(faq)
                  }
                break;
 
@@ -8420,22 +8324,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cross)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!cross.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.step,desc.units[0],desc.windows[1],desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete cross;
-                  ReturnFalse
+                  DeleteObjAndFalse(cross)
                  }
 
                if(!temp.Add(cross))
                  {
                   DeleteObj(temp)
-                  delete cross;
-                  ReturnFalse
+                  DeleteObjAndFalse(cross)
                  }
                break;
 
@@ -8445,22 +8346,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!gte)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!gte.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete gte;
-                  ReturnFalse
+                  DeleteObjAndFalse(gte)
                  }
 
                if(!temp.Add(gte))
                  {
                   DeleteObj(temp)
-                  delete gte;
-                  ReturnFalse
+                  DeleteObjAndFalse(gte)
                  }
                break;
             case defNeuronCCMROCL:
@@ -8468,22 +8366,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ccmr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ccmr.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ccmr;
-                  ReturnFalse
+                  DeleteObjAndFalse(ccmr)
                  }
 
                if(!temp.Add(ccmr))
                  {
                   DeleteObj(temp)
-                  delete ccmr;
-                  ReturnFalse
+                  DeleteObjAndFalse(ccmr)
                  }
                break;
             case defNeuronNODEOCL:
@@ -8491,22 +8386,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!node)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!node.Init(outputs,0,opencl,desc.window,desc.step,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete node;
-                  ReturnFalse
+                  DeleteObjAndFalse(node)
                  }
 
                if(!temp.Add(node))
                  {
                   DeleteObj(temp)
-                  delete node;
-                  ReturnFalse
+                  DeleteObjAndFalse(node)
                  }
                break;
             case defNeuronConformerOCL:
@@ -8514,58 +8406,50 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!conf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!conf.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.layers,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete conf;
-                  ReturnFalse
+                  DeleteObjAndFalse(conf)
                  }
 
                if(!temp.Add(conf))
                  {
                   DeleteObj(temp)
-                  delete conf;
-                  ReturnFalse
+                  DeleteObjAndFalse(conf)
                  }
                break;
             case defNeuronRevInDenormOCL:
 
                if(int(desc.layers)>=layers.Total())
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!(((CLayer*)layers.At(desc.layers)).At(0).Type()==defNeuronBatchNormOCL||
                     ((CLayer*)layers.At(desc.layers)).At(0).Type()==defNeuronBatchNormWithNoise))
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
                revin=new CNeuronRevINDenormOCL();
 
                if(!revin)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!revin.Init(outputs,0,opencl,desc.count,desc.layers,((CLayer*)layers.At(desc.layers)).At(0)))
                  {
                   DeleteObj(temp)
-                  DeleteObj(revin)
-                  ReturnFalse
+                  DeleteObjAndFalse(revin)
                  }
 
                if(!temp.Add(revin))
                  {
                   DeleteObj(temp)
-                  DeleteObj(revin)
-                  ReturnFalse
+                  DeleteObjAndFalse(revin)
                  }
                break;
             case defNeuronClientOCL:
@@ -8573,22 +8457,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!client)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!client.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.layers,desc.count,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete client;
-                  ReturnFalse
+                  DeleteObjAndFalse(client)
                  }
 
                if(!temp.Add(client))
                  {
                   DeleteObj(temp)
-                  delete client;
-                  ReturnFalse
+                  DeleteObjAndFalse(client)
                  }
                break;
             case defNeuronLearnabledPE:
@@ -8596,22 +8477,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!lpe)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!lpe.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete lpe;
-                  ReturnFalse
+                  DeleteObjAndFalse(lpe)
                  }
 
                if(!temp.Add(lpe))
                  {
                   DeleteObj(temp)
-                  delete lpe;
-                  ReturnFalse
+                  DeleteObjAndFalse(lpe)
                  }
                break;
             case defNeuronUShapeAttention:
@@ -8619,22 +8497,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!usa)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!usa.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.batch,desc.optimization,1))
                  {
                   DeleteObj(temp)
-                  delete usa;
-                  ReturnFalse
+                  DeleteObjAndFalse(usa)
                  }
 
                if(!temp.Add(usa))
                  {
                   DeleteObj(temp)
-                  delete usa;
-                  ReturnFalse
+                  DeleteObjAndFalse(usa)
                  }
                break;
 
@@ -8644,23 +8519,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!patch)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!patch.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete patch;
-                  ReturnFalse
+                  DeleteObjAndFalse(patch)
                  }
                patch.SetActivationFunction(desc.activation);
 
                if(!temp.Add(patch))
                  {
                   DeleteObj(temp)
-                  delete patch;
-                  ReturnFalse
+                  DeleteObjAndFalse(patch)
                  }
                break;
 
@@ -8670,22 +8542,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tide)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tide.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tide;
-                  ReturnFalse
+                  DeleteObjAndFalse(tide)
                  }
 
                if(!temp.Add(tide))
                  {
                   DeleteObj(temp)
-                  delete tide;
-                  ReturnFalse
+                  DeleteObjAndFalse(tide)
                  }
                break;
 
@@ -8695,22 +8564,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fedw)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fedw.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fedw;
-                  ReturnFalse
+                  DeleteObjAndFalse(fedw)
                  }
 
                if(!temp.Add(fedw))
                  {
                   DeleteObj(temp)
-                  delete fedw;
-                  ReturnFalse
+                  DeleteObjAndFalse(fedw)
                  }
                break;
 
@@ -8720,22 +8586,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fits)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fits.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fits;
-                  ReturnFalse
+                  DeleteObjAndFalse(fits)
                  }
 
                if(!temp.Add(fits))
                  {
                   DeleteObj(temp)
-                  delete fits;
-                  ReturnFalse
+                  DeleteObjAndFalse(fits)
                  }
                break;
 
@@ -8745,22 +8608,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fredf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fredf.Init(outputs,0,opencl,desc.window,desc.count,desc.probability,bool(desc.step),desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fredf;
-                  ReturnFalse
+                  DeleteObjAndFalse(fredf)
                  }
 
                if(!temp.Add(fredf))
                  {
                   DeleteObj(temp)
-                  delete fredf;
-                  ReturnFalse
+                  DeleteObjAndFalse(fredf)
                  }
                break;
 
@@ -8770,22 +8630,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!comp_att)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!comp_att.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete comp_att;
-                  ReturnFalse
+                  DeleteObjAndFalse(comp_att)
                  }
 
                if(!temp.Add(comp_att))
                  {
                   DeleteObj(temp)
-                  delete comp_att;
-                  ReturnFalse
+                  DeleteObjAndFalse(comp_att)
                  }
                break;
 
@@ -8795,22 +8652,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!atf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!atf.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.layers,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete atf;
-                  ReturnFalse
+                  DeleteObjAndFalse(atf)
                  }
 
                if(!temp.Add(atf))
                  {
                   DeleteObj(temp)
-                  delete atf;
-                  ReturnFalse
+                  DeleteObjAndFalse(atf)
                  }
                break;
 
@@ -8820,22 +8674,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!s3)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!s3.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete s3;
-                  ReturnFalse
+                  DeleteObjAndFalse(s3)
                  }
 
                if(!temp.Add(s3))
                  {
                   DeleteObj(temp)
-                  delete s3;
-                  ReturnFalse
+                  DeleteObjAndFalse(s3)
                  }
                break;
             case defNeuronMLMHAttentionMLKV:
@@ -8843,22 +8694,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mlkv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mlkv.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mlkv)
                  }
 
                if(!temp.Add(mlkv))
                  {
                   DeleteObj(temp)
-                  delete mlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mlkv)
                  }
                break;
             case defNeuronMLMHSceneConditionAttention:
@@ -8866,22 +8714,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mlkv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mlkv.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mlkv)
                  }
 
                if(!temp.Add(mlkv))
                  {
                   DeleteObj(temp)
-                  delete mlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mlkv)
                  }
                break;
 
@@ -8891,22 +8736,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!crmlkv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!crmlkv.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.heads[0],desc.windows[1],desc.heads[1],desc.units[0],desc.units[1],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete crmlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(crmlkv)
                  }
 
                if(!temp.Add(crmlkv))
                  {
                   DeleteObj(temp)
-                  delete crmlkv;
-                  ReturnFalse
+                  DeleteObjAndFalse(crmlkv)
                  }
                break;
 
@@ -8921,16 +8763,14 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cscm.Init(outputs,0,opencl,desc.windows,desc.window,desc.count,(bool)desc.step,desc.optimization,desc.batch))
                  {
-                  delete cscm;
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObj(cscm)
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temp.Add(cscm))
                  {
                   DeleteObj(temp)
-                  delete cscm;
-                  ReturnFalse
+                  DeleteObjAndFalse(cscm)
                  }
                break;
 
@@ -8946,15 +8786,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!spyr.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete spyr;
-                  ReturnFalse
+                  DeleteObjAndFalse(spyr)
                  }
 
                if(!temp.Add(spyr))
                  {
                   DeleteObj(temp)
-                  delete spyr;
-                  ReturnFalse
+                  DeleteObjAndFalse(spyr)
                  }
                break;
 
@@ -8970,15 +8808,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!plr.Init(outputs,0,opencl,desc.window,desc.count,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete plr;
-                  ReturnFalse
+                  DeleteObjAndFalse(plr)
                  }
 
                if(!temp.Add(plr))
                  {
                   DeleteObj(temp)
-                  delete plr;
-                  ReturnFalse
+                  DeleteObjAndFalse(plr)
                  }
                break;
 
@@ -8994,15 +8830,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!tpm.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tpm;
-                  ReturnFalse
+                  DeleteObjAndFalse(tpm)
                  }
 
                if(!temp.Add(tpm))
                  {
                   DeleteObj(temp)
-                  delete tpm;
-                  ReturnFalse
+                  DeleteObjAndFalse(tpm)
                  }
                break;
 
@@ -9018,15 +8852,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!tpme.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tpme;
-                  ReturnFalse
+                  DeleteObjAndFalse(tpme)
                  }
 
                if(!temp.Add(tpme))
                  {
                   DeleteObj(temp)
-                  delete tpme;
-                  ReturnFalse
+                  DeleteObjAndFalse(tpme)
                  }
                break;
 
@@ -9042,15 +8874,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!stnne.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete stnne;
-                  ReturnFalse
+                  DeleteObjAndFalse(stnne)
                  }
 
                if(!temp.Add(stnne))
                  {
                   DeleteObj(temp)
-                  delete stnne;
-                  ReturnFalse
+                  DeleteObjAndFalse(stnne)
                  }
                break;
 
@@ -9066,15 +8896,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!stnnd.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.heads[0],desc.windows[1],desc.heads[1],desc.units[0],desc.units[1],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete stnnd;
-                  ReturnFalse
+                  DeleteObjAndFalse(stnnd)
                  }
 
                if(!temp.Add(stnnd))
                  {
                   DeleteObj(temp)
-                  delete stnnd;
-                  ReturnFalse
+                  DeleteObjAndFalse(stnnd)
                  }
                break;
             case defNeuronSparseTSF:
@@ -9088,15 +8916,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!sptsf.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete sptsf;
-                  ReturnFalse
+                  DeleteObjAndFalse(sptsf)
                  }
 
                if(!temp.Add(sptsf))
                  {
                   DeleteObj(temp)
-                  delete sptsf;
-                  ReturnFalse
+                  DeleteObjAndFalse(sptsf)
                  }
                break;
             case defNeuronTEMPOOCL:
@@ -9110,15 +8936,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!tempo.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tempo;
-                  ReturnFalse
+                  DeleteObjAndFalse(tempo)
                  }
 
                if(!temp.Add(tempo))
                  {
                   DeleteObj(temp)
-                  delete tempo;
-                  ReturnFalse
+                  DeleteObjAndFalse(tempo)
                  }
                break;
             case defNeuronInjectTST:
@@ -9132,15 +8956,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!inject.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.step,desc.heads[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete inject;
-                  ReturnFalse
+                  DeleteObjAndFalse(inject)
                  }
 
                if(!temp.Add(inject))
                  {
                   DeleteObj(temp)
-                  delete inject;
-                  ReturnFalse
+                  DeleteObjAndFalse(inject)
                  }
                break;
             case defNeuronMambaOCL:
@@ -9154,15 +8976,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!mamba.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mamba;
-                  ReturnFalse
+                  DeleteObjAndFalse(mamba)
                  }
 
                if(!temp.Add(mamba))
                  {
                   DeleteObj(temp)
-                  delete mamba;
-                  ReturnFalse
+                  DeleteObjAndFalse(mamba)
                  }
                break;
             case defNeuronTrajLLMOCL:
@@ -9176,15 +8996,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!traj.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete traj;
-                  ReturnFalse
+                  DeleteObjAndFalse(traj)
                  }
 
                if(!temp.Add(traj))
                  {
                   DeleteObj(temp)
-                  delete traj;
-                  ReturnFalse
+                  DeleteObjAndFalse(traj)
                  }
                break;
 
@@ -9200,15 +9018,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!utraj.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.layers,desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete utraj;
-                  ReturnFalse
+                  DeleteObjAndFalse(utraj)
                  }
 
                if(!temp.Add(utraj))
                  {
                   DeleteObj(temp)
-                  delete utraj;
-                  ReturnFalse
+                  DeleteObjAndFalse(utraj)
                  }
                break;
 
@@ -9224,15 +9040,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!hivt.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.step,desc.count,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete hivt;
-                  ReturnFalse
+                  DeleteObjAndFalse(hivt)
                  }
 
                if(!temp.Add(hivt))
                  {
                   DeleteObj(temp)
-                  delete hivt;
-                  ReturnFalse
+                  DeleteObjAndFalse(hivt)
                  }
                break;
 
@@ -9248,15 +9062,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!pn.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
 
                if(!temp.Add(pn))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
                break;
 
@@ -9272,15 +9084,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!pn.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
 
                if(!temp.Add(pn))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
                break;
 
@@ -9296,15 +9106,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!pn.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
 
                if(!temp.Add(pn))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
                break;
             case defNeuronHyperDet:
@@ -9318,15 +9126,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!pn.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,(bool)desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
 
                if(!temp.Add(pn))
                  {
                   DeleteObj(temp)
-                  delete pn;
-                  ReturnFalse
+                  DeleteObjAndFalse(pn)
                  }
                break;
             case defNeuronSceneSpecific:
@@ -9340,15 +9146,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!ss.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.units[0],desc.units[1],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ss;
-                  ReturnFalse
+                  DeleteObjAndFalse(ss)
                  }
 
                if(!temp.Add(ss))
                  {
                   DeleteObj(temp)
-                  delete ss;
-                  ReturnFalse
+                  DeleteObjAndFalse(ss)
                  }
                break;
             case defNeuronSEFormer:
@@ -9362,15 +9166,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!sef.Init(outputs,0,opencl,desc.windows[0],desc.units[0],desc.window_out,(bool)desc.step,desc.units[1],desc.windows[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete sef;
-                  ReturnFalse
+                  DeleteObjAndFalse(sef)
                  }
 
                if(!temp.Add(sef))
                  {
                   DeleteObj(temp)
-                  delete sef;
-                  ReturnFalse
+                  DeleteObjAndFalse(sef)
                  }
                break;
 
@@ -9386,15 +9188,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!spf.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.heads[0],desc.windows[1],desc.units[1],desc.heads[1],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete spf;
-                  ReturnFalse
+                  DeleteObjAndFalse(spf)
                  }
 
                if(!temp.Add(spf))
                  {
                   DeleteObj(temp)
-                  delete spf;
-                  ReturnFalse
+                  DeleteObjAndFalse(spf)
                  }
                break;
 
@@ -9410,15 +9210,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!maft.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.heads[0],desc.windows[1],desc.units[1],desc.heads[1],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete maft;
-                  ReturnFalse
+                  DeleteObjAndFalse(maft)
                  }
 
                if(!temp.Add(maft))
                  {
                   DeleteObj(temp)
-                  delete maft;
-                  ReturnFalse
+                  DeleteObjAndFalse(maft)
                  }
                break;
 
@@ -9434,15 +9232,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!gres.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.heads[0],desc.windows[1],desc.units[1],desc.heads[1],desc.windows[2],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete gres;
-                  ReturnFalse
+                  DeleteObjAndFalse(gres)
                  }
 
                if(!temp.Add(gres))
                  {
                   DeleteObj(temp)
-                  delete gres;
-                  ReturnFalse
+                  DeleteObjAndFalse(gres)
                  }
                break;
 
@@ -9458,15 +9254,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!refm.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.step,desc.windows[1],desc.units[1],desc.units[2],desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete refm;
-                  ReturnFalse
+                  DeleteObjAndFalse(refm)
                  }
 
                if(!temp.Add(refm))
                  {
                   DeleteObj(temp)
-                  delete refm;
-                  ReturnFalse
+                  DeleteObjAndFalse(refm)
                  }
                break;
 
@@ -9482,15 +9276,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!rat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete rat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rat)
                  }
 
                if(!temp.Add(rat))
                  {
                   DeleteObj(temp)
-                  delete rat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rat)
                  }
                break;
 
@@ -9506,15 +9298,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!rmat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete rmat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rmat)
                  }
 
                if(!temp.Add(rmat))
                  {
                   DeleteObj(temp)
-                  delete rmat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rmat)
                  }
                break;
 
@@ -9530,15 +9320,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!atpool.Init(outputs,0,opencl,desc.window,desc.count,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete atpool;
-                  ReturnFalse
+                  DeleteObjAndFalse(atpool)
                  }
 
                if(!temp.Add(atpool))
                  {
                   DeleteObj(temp)
-                  delete atpool;
-                  ReturnFalse
+                  DeleteObjAndFalse(atpool)
                  }
                break;
 
@@ -9554,15 +9342,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!motif.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete motif;
-                  ReturnFalse
+                  DeleteObjAndFalse(motif)
                  }
 
                if(!temp.Add(motif))
                  {
                   DeleteObj(temp)
-                  delete motif;
-                  ReturnFalse
+                  DeleteObjAndFalse(motif)
                  }
                break;
 
@@ -9578,15 +9364,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!msat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete msat;
-                  ReturnFalse
+                  DeleteObjAndFalse(msat)
                  }
 
                if(!temp.Add(msat))
                  {
                   DeleteObj(temp)
-                  delete msat;
-                  ReturnFalse
+                  DeleteObjAndFalse(msat)
                  }
                break;
 
@@ -9602,15 +9386,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!molf.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.heads[0],desc.layers,desc.windows[1],desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete molf;
-                  ReturnFalse
+                  DeleteObjAndFalse(molf)
                  }
 
                if(!temp.Add(molf))
                  {
                   DeleteObj(temp)
-                  delete molf;
-                  ReturnFalse
+                  DeleteObjAndFalse(molf)
                  }
                break;
 
@@ -9626,15 +9408,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!amct.Init(outputs,0,opencl,desc.window,desc.window_out,desc.units[1],desc.units[0],desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete amct;
-                  ReturnFalse
+                  DeleteObjAndFalse(amct)
                  }
 
                if(!temp.Add(amct))
                  {
                   DeleteObj(temp)
-                  delete amct;
-                  ReturnFalse
+                  DeleteObjAndFalse(amct)
                  }
                break;
 
@@ -9650,15 +9430,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!nafs.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete nafs;
-                  ReturnFalse
+                  DeleteObjAndFalse(nafs)
                  }
 
                if(!temp.Add(nafs))
                  {
                   DeleteObj(temp)
-                  delete nafs;
-                  ReturnFalse
+                  DeleteObjAndFalse(nafs)
                  }
                break;
 
@@ -9668,22 +9446,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!usa)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!usa.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.count,desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete usa;
-                  ReturnFalse
+                  DeleteObjAndFalse(usa)
                  }
 
                if(!temp.Add(usa))
                  {
                   DeleteObj(temp)
-                  delete usa;
-                  ReturnFalse
+                  DeleteObjAndFalse(usa)
                  }
 
             //---
@@ -9692,22 +9467,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!lorentz)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!lorentz.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete lorentz;
-                  ReturnFalse
+                  DeleteObjAndFalse(lorentz)
                  }
 
                if(!temp.Add(lorentz))
                  {
                   DeleteObj(temp)
-                  delete lorentz;
-                  ReturnFalse
+                  DeleteObjAndFalse(lorentz)
                  }
 
             //---
@@ -9716,22 +9488,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!logmap)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!logmap.Init(outputs,0,opencl,desc.window,desc.count,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete logmap;
-                  ReturnFalse
+                  DeleteObjAndFalse(logmap)
                  }
 
                if(!temp.Add(logmap))
                  {
                   DeleteObj(temp)
-                  delete logmap;
-                  ReturnFalse
+                  DeleteObjAndFalse(logmap)
                  }
 
             //---
@@ -9740,22 +9509,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hypdiff)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hypdiff.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.heads[0],desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete hypdiff;
-                  ReturnFalse
+                  DeleteObjAndFalse(hypdiff)
                  }
 
                if(!temp.Add(hypdiff))
                  {
                   DeleteObj(temp)
-                  delete hypdiff;
-                  ReturnFalse
+                  DeleteObjAndFalse(hypdiff)
                  }
                break;
 
@@ -9765,22 +9531,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ps_block)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ps_block.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ps_block;
-                  ReturnFalse
+                  DeleteObjAndFalse(ps_block)
                  }
 
                if(!temp.Add(ps_block))
                  {
                   DeleteObj(temp)
-                  delete ps_block;
-                  ReturnFalse
+                  DeleteObjAndFalse(ps_block)
                  }
                break;
 
@@ -9790,22 +9553,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!psformer)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!psformer.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete psformer;
-                  ReturnFalse
+                  DeleteObjAndFalse(psformer)
                  }
 
                if(!temp.Add(psformer))
                  {
                   DeleteObj(temp)
-                  delete psformer;
-                  ReturnFalse
+                  DeleteObjAndFalse(psformer)
                  }
                break;
 
@@ -9815,8 +9575,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!masa)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!masa.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.heads[0],desc.units[0],
@@ -9826,15 +9585,13 @@ bool CNet::Create(CArrayObj*Description)
                              desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete masa;
-                  ReturnFalse
+                  DeleteObjAndFalse(masa)
                  }
 
                if(!temp.Add(masa))
                  {
                   DeleteObj(temp)
-                  delete masa;
-                  ReturnFalse
+                  DeleteObjAndFalse(masa)
                  }
                masa.SetActivationFunction(desc.activation);
                break;
@@ -9845,22 +9602,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mo)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mo.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.layers,desc.windows[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mo;
-                  ReturnFalse
+                  DeleteObjAndFalse(mo)
                  }
 
                if(!temp.Add(mo))
                  {
                   DeleteObj(temp)
-                  delete mo;
-                  ReturnFalse
+                  DeleteObjAndFalse(mo)
                  }
                mo.SetActivationFunction(desc.activation);
                break;
@@ -9871,22 +9625,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!rl_agent)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!rl_agent.Init(outputs,0,opencl,desc.windows[0],desc.count,desc.window_out,desc.probability,desc.layers,desc.windows[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete rl_agent;
-                  ReturnFalse
+                  DeleteObjAndFalse(rl_agent)
                  }
 
                if(!temp.Add(rl_agent))
                  {
                   DeleteObj(temp)
-                  delete rl_agent;
-                  ReturnFalse
+                  DeleteObjAndFalse(rl_agent)
                  }
                break;
 
@@ -9896,22 +9647,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!contr_ag)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!contr_ag.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.step,desc.windows[1],desc.units[1],desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete contr_ag;
-                  ReturnFalse
+                  DeleteObjAndFalse(contr_ag)
                  }
 
                if(!temp.Add(contr_ag))
                  {
                   DeleteObj(temp)
-                  delete contr_ag;
-                  ReturnFalse
+                  DeleteObjAndFalse(contr_ag)
                  }
                break;
 
@@ -9921,22 +9669,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!masaat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!masaat.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.step,desc.count,desc.layers,desc.radius,desc.windows[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete masaat;
-                  ReturnFalse
+                  DeleteObjAndFalse(masaat)
                  }
 
                if(!temp.Add(masaat))
                  {
                   DeleteObj(temp)
-                  delete masaat;
-                  ReturnFalse
+                  DeleteObjAndFalse(masaat)
                  }
                break;
 
@@ -9946,22 +9691,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mhconv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mhconv.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.heads[0],desc.heads[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mhconv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhconv)
                  }
 
                if(!temp.Add(mhconv))
                  {
                   DeleteObj(temp)
-                  delete mhconv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhconv)
                  }
                break;
 
@@ -9971,22 +9713,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mhff)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mhff.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.heads[0],desc.heads[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mhff;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhff)
                  }
 
                if(!temp.Add(mhff))
                  {
                   DeleteObj(temp)
-                  delete mhff;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhff)
                  }
                break;
 
@@ -9996,22 +9735,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!dmhat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!dmhat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete dmhat;
-                  ReturnFalse
+                  DeleteObjAndFalse(dmhat)
                  }
 
                if(!temp.Add(dmhat))
                  {
                   DeleteObj(temp)
-                  delete dmhat;
-                  ReturnFalse
+                  DeleteObjAndFalse(dmhat)
                  }
                break;
 
@@ -10021,22 +9757,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!crdmhat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!crdmhat.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],desc.windows[1],desc.units[1],desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete crdmhat;
-                  ReturnFalse
+                  DeleteObjAndFalse(crdmhat)
                  }
 
                if(!temp.Add(crdmhat))
                  {
                   DeleteObj(temp)
-                  delete crdmhat;
-                  ReturnFalse
+                  DeleteObjAndFalse(crdmhat)
                  }
                break;
 
@@ -10046,22 +9779,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mtstockf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mtstockf.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.layers,desc.windows[2],desc.windows[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mtstockf;
-                  ReturnFalse
+                  DeleteObjAndFalse(mtstockf)
                  }
 
                if(!temp.Add(mtstockf))
                  {
                   DeleteObj(temp)
-                  delete mtstockf;
-                  ReturnFalse
+                  DeleteObjAndFalse(mtstockf)
                  }
                break;
 
@@ -10071,22 +9801,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fin_mem)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fin_mem.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fin_mem;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_mem)
                  }
 
                if(!temp.Add(fin_mem))
                  {
                   DeleteObj(temp)
-                  delete fin_mem;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_mem)
                  }
                break;
 
@@ -10096,22 +9823,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fin_agent)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fin_agent.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.windows[1],desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fin_agent;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_agent)
                  }
 
                if(!temp.Add(fin_agent))
                  {
                   DeleteObj(temp)
-                  delete fin_agent;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_agent)
                  }
                break;
 
@@ -10121,22 +9845,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fin_con)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fin_con.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.windows[1],desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete fin_con;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_con)
                  }
 
                if(!temp.Add(fin_con))
                  {
                   DeleteObj(temp)
-                  delete fin_con;
-                  ReturnFalse
+                  DeleteObjAndFalse(fin_con)
                  }
                break;
 
@@ -10146,22 +9867,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mhft)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mhft.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.layers,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mhft;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft)
                  }
 
                if(!temp.Add(mhft))
                  {
                   DeleteObj(temp)
-                  delete mhft;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft)
                  }
                break;
             case defNeuronMacroHFTHyperAgent:
@@ -10169,22 +9887,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mhft_hyp)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mhft_hyp.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.layers,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mhft_hyp;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft_hyp)
                  }
 
                if(!temp.Add(mhft_hyp))
                  {
                   DeleteObj(temp)
-                  delete mhft_hyp;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft_hyp)
                  }
                break;
             case defNeuronMacroHFTvsRiskManager:
@@ -10192,22 +9907,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mhft_risk)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mhft_risk.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.windows[1],desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mhft_risk;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft_risk)
                  }
 
                if(!temp.Add(mhft_risk))
                  {
                   DeleteObj(temp)
-                  delete mhft_risk;
-                  ReturnFalse
+                  DeleteObjAndFalse(mhft_risk)
                  }
                break;
             case defNeuronMultiScaleRelativeSelfAttention:
@@ -10221,15 +9933,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!rat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete rat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rat)
                  }
 
                if(!temp.Add(rat))
                  {
                   DeleteObj(temp)
-                  delete rat;
-                  ReturnFalse
+                  DeleteObjAndFalse(rat)
                  }
                break;
 
@@ -10239,22 +9949,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hidf)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hidf.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,desc.layers,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete hidf;
-                  ReturnFalse
+                  DeleteObjAndFalse(hidf)
                  }
 
                if(!temp.Add(hidf))
                  {
                   DeleteObj(temp)
-                  delete hidf;
-                  ReturnFalse
+                  DeleteObjAndFalse(hidf)
                  }
                break;
 
@@ -10264,22 +9971,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!resnext)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!resnext.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.window,desc.step,desc.units[0],desc.units[1],desc.units[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete resnext;
-                  ReturnFalse
+                  DeleteObjAndFalse(resnext)
                  }
 
                if(!temp.Add(resnext))
                  {
                   DeleteObj(temp)
-                  delete resnext;
-                  ReturnFalse
+                  DeleteObjAndFalse(resnext)
                  }
                break;
 
@@ -10289,22 +9993,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!chimera)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!chimera.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.units[0],desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete chimera;
-                  ReturnFalse
+                  DeleteObjAndFalse(chimera)
                  }
 
                if(!temp.Add(chimera))
                  {
                   DeleteObj(temp)
-                  delete chimera;
-                  ReturnFalse
+                  DeleteObjAndFalse(chimera)
                  }
                break;
 
@@ -10320,15 +10021,13 @@ bool CNet::Create(CArrayObj*Description)
                if(!mot.Init(outputs,0,opencl,desc.window,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mot;
-                  ReturnFalse
+                  DeleteObjAndFalse(mot)
                  }
 
                if(!temp.Add(mot))
                  {
                   DeleteObj(temp)
-                  delete mot;
-                  ReturnFalse
+                  DeleteObjAndFalse(mot)
                  }
                break;
 
@@ -10338,23 +10037,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hypridDecod)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hypridDecod.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.count,desc.step,
                                     desc.layers,desc.windows[1],desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete hypridDecod;
-                  ReturnFalse
+                  DeleteObjAndFalse(hypridDecod)
                  }
 
                if(!temp.Add(hypridDecod))
                  {
                   DeleteObj(temp)
-                  delete hypridDecod;
-                  ReturnFalse
+                  DeleteObjAndFalse(hypridDecod)
                  }
                break;
 
@@ -10364,22 +10060,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!attraos)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!attraos.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete attraos;
-                  ReturnFalse
+                  DeleteObjAndFalse(attraos)
                  }
 
                if(!temp.Add(attraos))
                  {
                   DeleteObj(temp)
-                  delete attraos;
-                  ReturnFalse
+                  DeleteObjAndFalse(attraos)
                  }
                break;
 
@@ -10389,22 +10082,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!duet)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!duet.Init(outputs,0,opencl,desc.window,desc.window_out,desc.units[0],desc.step,desc.units[1],desc.units[2],desc.units[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete duet;
-                  ReturnFalse
+                  DeleteObjAndFalse(duet)
                  }
 
                if(!temp.Add(duet))
                  {
                   DeleteObj(temp)
-                  delete duet;
-                  ReturnFalse
+                  DeleteObjAndFalse(duet)
                  }
                break;
 
@@ -10414,22 +10104,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mwconv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mwconv.Init(outputs,0,opencl,desc.windows,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mwconv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mwconv)
                  }
 
                if(!temp.Add(mwconv))
                  {
                   DeleteObj(temp)
-                  delete mwconv;
-                  ReturnFalse
+                  DeleteObjAndFalse(mwconv)
                  }
                break;
 
@@ -10439,22 +10126,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!adabn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!adabn.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.windows,desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete adabn;
-                  ReturnFalse
+                  DeleteObjAndFalse(adabn)
                  }
 
                if(!temp.Add(adabn))
                  {
                   DeleteObj(temp)
-                  delete adabn;
-                  ReturnFalse
+                  DeleteObjAndFalse(adabn)
                  }
                break;
 
@@ -10464,22 +10148,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!trcd)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!trcd.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete trcd;
-                  ReturnFalse
+                  DeleteObjAndFalse(trcd)
                  }
 
                if(!temp.Add(trcd))
                  {
                   DeleteObj(temp)
-                  delete trcd;
-                  ReturnFalse
+                  DeleteObjAndFalse(trcd)
                  }
                break;
 
@@ -10489,22 +10170,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tvrc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tvrc.Init(outputs,0,opencl,desc.step,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tvrc;
-                  ReturnFalse
+                  DeleteObjAndFalse(tvrc)
                  }
 
                if(!temp.Add(tvrc))
                  {
                   DeleteObj(temp)
-                  delete tvrc;
-                  ReturnFalse
+                  DeleteObjAndFalse(tvrc)
                  }
                break;
 
@@ -10515,22 +10193,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!catch)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!catch.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.step,desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete catch;
-                  ReturnFalse
+                  DeleteObjAndFalse(catch)
                  }
 
                if(!temp.Add(catch))
                  {
                   DeleteObj(temp)
-                  delete catch;
-                  ReturnFalse
+                  DeleteObjAndFalse(catch)
                  }
                break;
 
@@ -10540,22 +10215,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!skills)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!skills.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.window,desc.step,desc.window_out,desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete skills;
-                  ReturnFalse
+                  DeleteObjAndFalse(skills)
                  }
 
                if(!temp.Add(skills))
                  {
                   DeleteObj(temp)
-                  delete skills;
-                  ReturnFalse
+                  DeleteObjAndFalse(skills)
                  }
                break;
 
@@ -10565,23 +10237,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hissd)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hissd.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.windows[2],desc.windows[3],desc.window,desc.step,desc.window_out,desc.windows[4],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete hissd;
-                  ReturnFalse
+                  DeleteObjAndFalse(hissd)
                  }
                hissd.SetActivationFunction(desc.activation);
 
                if(!temp.Add(hissd))
                  {
                   DeleteObj(temp)
-                  delete hissd;
-                  ReturnFalse
+                  DeleteObjAndFalse(hissd)
                  }
                break;
 
@@ -10591,23 +10260,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!lineatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!lineatt.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete lineatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(lineatt)
                  }
                lineatt.SetActivationFunction(None);
 
                if(!temp.Add(lineatt))
                  {
                   DeleteObj(temp)
-                  delete lineatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(lineatt)
                  }
                break;
 
@@ -10617,23 +10283,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cglstm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!cglstm.Init(outputs,0,opencl,desc.count,desc.window,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete cglstm;
-                  ReturnFalse
+                  DeleteObjAndFalse(cglstm)
                  }
                cglstm.SetActivationFunction(None);
 
                if(!temp.Add(cglstm))
                  {
                   DeleteObj(temp)
-                  delete cglstm;
-                  ReturnFalse
+                  DeleteObjAndFalse(cglstm)
                  }
                break;
 
@@ -10643,22 +10306,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!probatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!probatt.Init(outputs,0,opencl,desc.window,desc.window_out,desc.step,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete probatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(probatt)
                  }
 
                if(!temp.Add(probatt))
                  {
                   DeleteObj(temp)
-                  delete probatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(probatt)
                  }
                break;
 
@@ -10668,22 +10328,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tspe)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tspe.Init(outputs,0,opencl,desc.window,desc.count,desc.windows,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tspe;
-                  ReturnFalse
+                  DeleteObjAndFalse(tspe)
                  }
 
                if(!temp.Add(tspe))
                  {
                   DeleteObj(temp)
-                  delete tspe;
-                  ReturnFalse
+                  DeleteObjAndFalse(tspe)
                  }
                break;
 
@@ -10693,22 +10350,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!m4cemb)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!m4cemb.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete m4cemb;
-                  ReturnFalse
+                  DeleteObjAndFalse(m4cemb)
                  }
 
                if(!temp.Add(m4cemb))
                  {
                   DeleteObj(temp)
-                  delete m4cemb;
-                  ReturnFalse
+                  DeleteObjAndFalse(m4cemb)
                  }
                break;
             case defNeuronMultiWindowsConvWPadOCL:
@@ -10716,22 +10370,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mwconvpad)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mwconvpad.Init(outputs,0,opencl,desc.windows,desc.step,desc.window_out,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mwconvpad;
-                  ReturnFalse
+                  DeleteObjAndFalse(mwconvpad)
                  }
 
                if(!temp.Add(mwconvpad))
                  {
                   DeleteObj(temp)
-                  delete mwconvpad;
-                  ReturnFalse
+                  DeleteObjAndFalse(mwconvpad)
                  }
                break;
             case defNeuronConcatDiff:
@@ -10739,22 +10390,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!condiff)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!condiff.Init(outputs,0,opencl,desc.count,desc.step,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete condiff;
-                  ReturnFalse
+                  DeleteObjAndFalse(condiff)
                  }
 
                if(!temp.Add(condiff))
                  {
                   DeleteObj(temp)
-                  delete condiff;
-                  ReturnFalse
+                  DeleteObjAndFalse(condiff)
                  }
                break;
             case defNeuronMantisPatching:
@@ -10762,22 +10410,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mantpatch)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mantpatch.Init(outputs,0,opencl,desc.count,desc.step,desc.layers,desc.window,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mantpatch;
-                  ReturnFalse
+                  DeleteObjAndFalse(mantpatch)
                  }
 
                if(!temp.Add(mantpatch))
                  {
                   DeleteObj(temp)
-                  delete mantpatch;
-                  ReturnFalse
+                  DeleteObjAndFalse(mantpatch)
                  }
                break;
 
@@ -10787,22 +10432,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mantatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mantatt.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.window_out,desc.step,desc.count,desc.layers,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete mantatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(mantatt)
                  }
 
                if(!temp.Add(mantatt))
                  {
                   DeleteObj(temp)
-                  delete mantatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(mantatt)
                  }
                break;
 
@@ -10812,22 +10454,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tf_patch)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tf_patch.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tf_patch;
-                  ReturnFalse
+                  DeleteObjAndFalse(tf_patch)
                  }
 
                if(!temp.Add(tf_patch))
                  {
                   DeleteObj(temp)
-                  delete tf_patch;
-                  ReturnFalse
+                  DeleteObjAndFalse(tf_patch)
                  }
                break;
 
@@ -10837,22 +10476,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tf_tu)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tf_tu.Init(outputs,0,opencl,desc.window,desc.window_out,desc.heads[0],desc.heads[1],desc.count,desc.layers,desc.step,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete tf_tu;
-                  ReturnFalse
+                  DeleteObjAndFalse(tf_tu)
                  }
 
                if(!temp.Add(tf_tu))
                  {
                   DeleteObj(temp)
-                  delete tf_tu;
-                  ReturnFalse
+                  DeleteObjAndFalse(tf_tu)
                  }
                break;
 
@@ -10862,22 +10498,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!swiglu)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!swiglu.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete swiglu;
-                  ReturnFalse
+                  DeleteObjAndFalse(swiglu)
                  }
 
                if(!temp.Add(swiglu))
                  {
                   DeleteObj(temp)
-                  delete swiglu;
-                  ReturnFalse
+                  DeleteObjAndFalse(swiglu)
                  }
                break;
 
@@ -10887,22 +10520,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!timemoesp)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!timemoesp.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.variables,desc.layers,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete timemoesp;
-                  ReturnFalse
+                  DeleteObjAndFalse(timemoesp)
                  }
 
                if(!temp.Add(timemoesp))
                  {
                   DeleteObj(temp)
-                  delete timemoesp;
-                  ReturnFalse
+                  DeleteObjAndFalse(timemoesp)
                  }
                break;
 
@@ -10912,8 +10542,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!timemoeatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!timemoeatt.Init(outputs,0,opencl,desc.windows[0],desc.window_out,desc.units[0],
@@ -10921,15 +10550,13 @@ bool CNet::Create(CArrayObj*Description)
                                    desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete timemoeatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(timemoeatt)
                  }
 
                if(!temp.Add(timemoeatt))
                  {
                   DeleteObj(temp)
-                  delete timemoeatt;
-                  ReturnFalse
+                  DeleteObjAndFalse(timemoeatt)
                  }
                break;
 
@@ -10939,23 +10566,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ac)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ac.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,
                            desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ac;
-                  ReturnFalse
+                  DeleteObjAndFalse(ac)
                  }
 
                if(!temp.Add(ac))
                  {
                   DeleteObj(temp)
-                  delete ac;
-                  ReturnFalse
+                  DeleteObjAndFalse(ac)
                  }
                break;
             case defNeuronRoPE:
@@ -10963,22 +10587,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!rope)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!rope.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete rope;
-                  ReturnFalse
+                  DeleteObjAndFalse(rope)
                  }
 
                if(!temp.Add(rope))
                  {
                   DeleteObj(temp)
-                  delete rope;
-                  ReturnFalse
+                  DeleteObjAndFalse(rope)
                  }
                break;
             case defNeuronK2VAEEncoder:
@@ -10986,22 +10607,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!k2vae)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!k2vae.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.units[0],desc.step,desc.layers,desc.units[1],desc.units[2],desc.windows[2],desc.units[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete k2vae;
-                  ReturnFalse
+                  DeleteObjAndFalse(k2vae)
                  }
 
                if(!temp.Add(k2vae))
                  {
                   DeleteObj(temp)
-                  delete k2vae;
-                  ReturnFalse
+                  DeleteObjAndFalse(k2vae)
                  }
                break;
             case defNeuronInterpolationAttention:
@@ -11009,22 +10627,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ia)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ia.Init(outputs,0,opencl,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ia;
-                  ReturnFalse
+                  DeleteObjAndFalse(ia)
                  }
 
                if(!temp.Add(ia))
                  {
                   DeleteObj(temp)
-                  delete ia;
-                  ReturnFalse
+                  DeleteObjAndFalse(ia)
                  }
                break;
             case defNeuronGinARCell:
@@ -11032,22 +10647,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ginar_cell)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ginar_cell.Init(outputs,0,opencl,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ginar_cell;
-                  ReturnFalse
+                  DeleteObjAndFalse(ginar_cell)
                  }
 
                if(!temp.Add(ginar_cell))
                  {
                   DeleteObj(temp)
-                  delete ginar_cell;
-                  ReturnFalse
+                  DeleteObjAndFalse(ginar_cell)
                  }
                break;
             case defNeuronGinAR:
@@ -11055,22 +10667,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ginar)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ginar.Init(outputs,0,opencl,desc.count,desc.window,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete ginar;
-                  ReturnFalse
+                  DeleteObjAndFalse(ginar)
                  }
 
                if(!temp.Add(ginar))
                  {
                   DeleteObj(temp)
-                  delete ginar;
-                  ReturnFalse
+                  DeleteObjAndFalse(ginar)
                  }
                break;
             case defNeuronPeriodNorm:
@@ -11078,22 +10687,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!per_norm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!per_norm.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete per_norm;
-                  ReturnFalse
+                  DeleteObjAndFalse(per_norm)
                  }
 
                if(!temp.Add(per_norm))
                  {
                   DeleteObj(temp)
-                  delete per_norm;
-                  ReturnFalse
+                  DeleteObjAndFalse(per_norm)
                  }
                break;
             case defNeuronAdaptSpatialNorm:
@@ -11101,22 +10707,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!adapt_norm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!adapt_norm.Init(outputs,0,opencl,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete adapt_norm;
-                  ReturnFalse
+                  DeleteObjAndFalse(adapt_norm)
                  }
 
                if(!temp.Add(adapt_norm))
                  {
                   DeleteObj(temp)
-                  delete adapt_norm;
-                  ReturnFalse
+                  DeleteObjAndFalse(adapt_norm)
                  }
                break;
             case defNeuronSCNNEncoder:
@@ -11124,22 +10727,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!scnn_enc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!scnn_enc.Init(outputs,0,opencl,desc.windows[0],desc.variables,desc.windows[1],desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete scnn_enc;
-                  ReturnFalse
+                  DeleteObjAndFalse(scnn_enc)
                  }
 
                if(!temp.Add(scnn_enc))
                  {
                   DeleteObj(temp)
-                  delete scnn_enc;
-                  ReturnFalse
+                  DeleteObjAndFalse(scnn_enc)
                  }
                break;
             case defNeuronSCNN:
@@ -11147,22 +10747,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!scnn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!scnn.Init(outputs,0,opencl,desc.windows[0],desc.variables,desc.windows[1],desc.windows[2],desc.windows[3],desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete scnn;
-                  ReturnFalse
+                  DeleteObjAndFalse(scnn)
                  }
 
                if(!temp.Add(scnn))
                  {
                   DeleteObj(temp)
-                  delete scnn;
-                  ReturnFalse
+                  DeleteObjAndFalse(scnn)
                  }
                break;
             case defNeuronAttentNorm:
@@ -11170,22 +10767,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!atn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!atn.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete atn;
-                  ReturnFalse
+                  DeleteObjAndFalse(atn)
                  }
 
                if(!temp.Add(atn))
                  {
                   DeleteObj(temp)
-                  delete atn;
-                  ReturnFalse
+                  DeleteObjAndFalse(atn)
                  }
                break;
             case defNeuronSAttentNorm:
@@ -11193,22 +10787,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!satn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!satn.Init(outputs,0,opencl,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete satn;
-                  ReturnFalse
+                  DeleteObjAndFalse(satn)
                  }
 
                if(!temp.Add(satn))
                  {
                   DeleteObj(temp)
-                  delete satn;
-                  ReturnFalse
+                  DeleteObjAndFalse(satn)
                  }
                break;
             case defNeuronPolynomialRegression:
@@ -11216,22 +10807,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!pol_regr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!pol_regr.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete pol_regr;
-                  ReturnFalse
+                  DeleteObjAndFalse(pol_regr)
                  }
 
                if(!temp.Add(pol_regr))
                  {
                   DeleteObj(temp)
-                  delete pol_regr;
-                  ReturnFalse
+                  DeleteObjAndFalse(pol_regr)
                  }
                break;
             case defNeuronSSCNNEncoder:
@@ -11239,22 +10827,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sscnn_enc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sscnn_enc.Init(outputs,0,opencl,desc.windows[0],desc.variables,desc.windows[1],desc.windows[2],desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete sscnn_enc;
-                  ReturnFalse
+                  DeleteObjAndFalse(sscnn_enc)
                  }
 
                if(!temp.Add(sscnn_enc))
                  {
                   DeleteObj(temp)
-                  delete sscnn_enc;
-                  ReturnFalse
+                  DeleteObjAndFalse(sscnn_enc)
                  }
                break;
             case defNeuronSSCNN:
@@ -11262,22 +10847,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sscnn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sscnn.Init(outputs,0,opencl,desc.windows[0],desc.variables,desc.windows[1],desc.windows[2],desc.windows[3],desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  delete sscnn;
-                  ReturnFalse
+                  DeleteObjAndFalse(sscnn)
                  }
 
                if(!temp.Add(sscnn))
                  {
                   DeleteObj(temp)
-                  delete sscnn;
-                  ReturnFalse
+                  DeleteObjAndFalse(sscnn)
                  }
                break;
             case defNeuronTQMHA:
@@ -11285,8 +10867,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tqmha)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tqmha.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.step,
@@ -11294,15 +10875,13 @@ bool CNet::Create(CArrayObj*Description)
                               desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(tqmha)
-                  ReturnFalse
+                  DeleteObjAndFalse(tqmha)
                  }
 
                if(!temp.Add(tqmha))
                  {
                   DeleteObj(temp)
-                  DeleteObj(tqmha)
-                  ReturnFalse
+                  DeleteObjAndFalse(tqmha)
                  }
                break;
             case defNeuronHimNetEncoder:
@@ -11310,8 +10889,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hn_enc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hn_enc.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.step,
@@ -11319,15 +10897,13 @@ bool CNet::Create(CArrayObj*Description)
                                desc.windows[5],desc.windows[6],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(hn_enc)
-                  ReturnFalse
+                  DeleteObjAndFalse(hn_enc)
                  }
 
                if(!temp.Add(hn_enc))
                  {
                   DeleteObj(temp)
-                  DeleteObj(hn_enc)
-                  ReturnFalse
+                  DeleteObjAndFalse(hn_enc)
                  }
                break;
             case defNeuronHimNetDecoder:
@@ -11335,23 +10911,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!hn_dec)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!hn_dec.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.step,
                                desc.layers,desc.windows[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(hn_dec)
-                  ReturnFalse
+                  DeleteObjAndFalse(hn_dec)
                  }
 
                if(!temp.Add(hn_dec))
                  {
                   DeleteObj(temp)
-                  DeleteObj(hn_dec)
-                  ReturnFalse
+                  DeleteObjAndFalse(hn_dec)
                  }
                break;
             case defNeuronSAGDFN:
@@ -11359,8 +10932,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sagdfn)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sagdfn.Init(outputs,0,opencl,desc.count,desc.window,desc.windows[0],
@@ -11368,15 +10940,13 @@ bool CNet::Create(CArrayObj*Description)
                                desc.units[1],desc.windows[2],desc.units[2],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sagdfn)
-                  ReturnFalse
+                  DeleteObjAndFalse(sagdfn)
                  }
 
                if(!temp.Add(sagdfn))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sagdfn)
-                  ReturnFalse
+                  DeleteObjAndFalse(sagdfn)
                  }
                break;
             case defNeuronSpatialEmbedding:
@@ -11384,23 +10954,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!semb)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!semb.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,
                              desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(semb)
-                  ReturnFalse
+                  DeleteObjAndFalse(semb)
                  }
 
                if(!temp.Add(semb))
                  {
                   DeleteObj(temp)
-                  DeleteObj(semb)
-                  ReturnFalse
+                  DeleteObjAndFalse(semb)
                  }
                break;
             case defNeuronTempEmbedding:
@@ -11408,8 +10975,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!temb)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!temb.Init(outputs,0,opencl,desc.count,desc.window,desc.windows[0],
@@ -11417,15 +10983,13 @@ bool CNet::Create(CArrayObj*Description)
                              desc.windows[3],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(temb)
-                  ReturnFalse
+                  DeleteObjAndFalse(temb)
                  }
 
                if(!temp.Add(temb))
                  {
                   DeleteObj(temp)
-                  DeleteObj(temb)
-                  ReturnFalse
+                  DeleteObjAndFalse(temb)
                  }
                break;
             case defNeuronGlobalLocalAttention:
@@ -11433,8 +10997,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!glatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!glatt.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,
@@ -11442,15 +11005,13 @@ bool CNet::Create(CArrayObj*Description)
                               desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(glatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(glatt)
                  }
 
                if(!temp.Add(glatt))
                  {
                   DeleteObj(temp)
-                  DeleteObj(glatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(glatt)
                  }
                break;
             case defNeuronExtralonger:
@@ -11458,8 +11019,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!exlon)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!exlon.Init(outputs,0,opencl,desc.units[0],desc.units[1],desc.window,
@@ -11469,15 +11029,13 @@ bool CNet::Create(CArrayObj*Description)
                               desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(exlon)
-                  ReturnFalse
+                  DeleteObjAndFalse(exlon)
                  }
 
                if(!temp.Add(exlon))
                  {
                   DeleteObj(temp)
-                  DeleteObj(exlon)
-                  ReturnFalse
+                  DeleteObjAndFalse(exlon)
                  }
                break;
             case defNeuronExtralongerGraph:
@@ -11485,8 +11043,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!exlongr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!exlongr.Init(outputs,0,opencl,desc.units[0],desc.units[1],desc.window,
@@ -11495,15 +11052,13 @@ bool CNet::Create(CArrayObj*Description)
                                 desc.units[4],desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(exlongr)
-                  ReturnFalse
+                  DeleteObjAndFalse(exlongr)
                  }
 
                if(!temp.Add(exlongr))
                  {
                   DeleteObj(temp)
-                  DeleteObj(exlongr)
-                  ReturnFalse
+                  DeleteObjAndFalse(exlongr)
                  }
                break;
 
@@ -11513,23 +11068,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spike)
                  {
-                  DeleteObj(temb)
-                  ReturnFalse
+                  DeleteObjAndFalse(temb)
                  }
 
                if(!spike.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,
                               desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spike)
-                  ReturnFalse
+                  DeleteObjAndFalse(spike)
                  }
 
                if(!temp.Add(spike))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spike)
-                  ReturnFalse
+                  DeleteObjAndFalse(spike)
                  }
                break;
 
@@ -11539,23 +11091,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!glineatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!glineatt.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,
                                  desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(glineatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(glineatt)
                  }
 
                if(!temp.Add(glineatt))
                  {
                   DeleteObj(temp)
-                  DeleteObj(glineatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(glineatt)
                  }
                break;
 
@@ -11565,23 +11114,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikeatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikeatt.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,
                                  desc.probability,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeatt)
                  }
 
                if(!temp.Add(spikeatt))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeatt)
                  }
                break;
 
@@ -11591,23 +11137,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!moecon)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!moecon.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,
                                desc.variables,desc.probability,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(moecon)
-                  ReturnFalse
+                  DeleteObjAndFalse(moecon)
                  }
 
                if(!temp.Add(moecon))
                  {
                   DeleteObj(temp)
-                  DeleteObj(moecon)
-                  ReturnFalse
+                  DeleteObjAndFalse(moecon)
                  }
                break;
 
@@ -11617,23 +11160,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikebrain)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikebrain.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,
                                    desc.probability,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikebrain)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikebrain)
                  }
 
                if(!temp.Add(spikebrain))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikebrain)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikebrain)
                  }
                break;
             case defNeuronSparseSoftMax:
@@ -11641,23 +11181,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sparsoftmax)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sparsoftmax.Init(outputs,0,opencl,desc.count,desc.window,
                                     desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sparsoftmax)
-                  ReturnFalse
+                  DeleteObjAndFalse(sparsoftmax)
                  }
 
                if(!temp.Add(sparsoftmax))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sparsoftmax)
-                  ReturnFalse
+                  DeleteObjAndFalse(sparsoftmax)
                  }
                break;
             case defNeuronSpikeActivation:
@@ -11665,22 +11202,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikeact)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikeact.Init(outputs,0,opencl,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeact)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeact)
                  }
 
                if(!temp.Add(spikeact))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeact)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeact)
                  }
                break;
             case defNeuronSpikeResNeXtBlock:
@@ -11688,8 +11222,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikeresblock)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikeresblock.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],
@@ -11697,15 +11230,13 @@ bool CNet::Create(CArrayObj*Description)
                                       desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresblock)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresblock)
                  }
 
                if(!temp.Add(spikeresblock))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresblock)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresblock)
                  }
                break;
             case defNeuronSpikeResNeXtBottleneck:
@@ -11713,8 +11244,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikeresbottleneck)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikeresbottleneck.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],
@@ -11722,15 +11252,13 @@ bool CNet::Create(CArrayObj*Description)
                                            desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresbottleneck)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresbottleneck)
                  }
 
                if(!temp.Add(spikeresbottleneck))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresbottleneck)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresbottleneck)
                  }
                break;
             case defNeuronSpikeResNeXtResidual:
@@ -11738,23 +11266,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spikeresresid)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spikeresresid.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],
                                       desc.units[0],desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresresid)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresresid)
                  }
 
                if(!temp.Add(spikeresresid))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spikeresresid)
-                  ReturnFalse
+                  DeleteObjAndFalse(spikeresresid)
                  }
                break;
             case defNeuronSSAM:
@@ -11762,23 +11287,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ssam)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ssam.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,
                              (bool)desc.probability,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ssam)
-                  ReturnFalse
+                  DeleteObjAndFalse(ssam)
                  }
 
                if(!temp.Add(ssam))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ssam)
-                  ReturnFalse
+                  DeleteObjAndFalse(ssam)
                  }
                break;
             case defNeuronSSAMResNeXtBlock:
@@ -11786,8 +11308,7 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ssamblock)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ssamblock.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],
@@ -11795,15 +11316,13 @@ bool CNet::Create(CArrayObj*Description)
                                   desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ssamblock)
-                  ReturnFalse
+                  DeleteObjAndFalse(ssamblock)
                  }
 
                if(!temp.Add(ssamblock))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ssamblock)
-                  ReturnFalse
+                  DeleteObjAndFalse(ssamblock)
                  }
                break;
             case defNeuronSTFS:
@@ -11811,24 +11330,21 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!stfs)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!stfs.Init(outputs,0,opencl,desc.windows[0],desc.windows[1],desc.units[0],
                              desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(stfs)
-                  ReturnFalse
+                  DeleteObjAndFalse(stfs)
                  }
                stfs.SetActivationFunction(desc.activation);
 
                if(!temp.Add(stfs))
                  {
                   DeleteObj(temp)
-                  DeleteObj(stfs)
-                  ReturnFalse
+                  DeleteObjAndFalse(stfs)
                  }
                break;
             case defNeuronSpikeConvGRU:
@@ -11836,22 +11352,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_conv_gru)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_conv_gru.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_conv_gru)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_conv_gru)
                  }
 
                if(!temp.Add(sp_conv_gru))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_conv_gru)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_conv_gru)
                  }
                break;
             case defNeuronAddToStack:
@@ -11859,22 +11372,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!stack)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!stack.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(stack)
-                  ReturnFalse
+                  DeleteObjAndFalse(stack)
                  }
 
                if(!temp.Add(stack))
                  {
                   DeleteObj(temp)
-                  DeleteObj(stack)
-                  ReturnFalse
+                  DeleteObjAndFalse(stack)
                  }
                break;
             case defNeuronStackCorrelation:
@@ -11882,23 +11392,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!st_correl)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!st_correl.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(st_correl)
-                  ReturnFalse
+                  DeleteObjAndFalse(st_correl)
                  }
                st_correl.SetActivationFunction(desc.activation);
 
                if(!temp.Add(st_correl))
                  {
                   DeleteObj(temp)
-                  DeleteObj(st_correl)
-                  ReturnFalse
+                  DeleteObjAndFalse(st_correl)
                  }
                break;
             case defNeuronSTEFlowNetEncoder:
@@ -11906,23 +11413,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ste_encod)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ste_encod.Init(outputs,0,opencl,desc.windows,desc.units,desc.window,desc.variables,
                                   desc.step,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_encod)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_encod)
                  }
 
                if(!temp.Add(ste_encod))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_encod)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_encod)
                  }
                break;
             case defNeuronSTEFlowNet:
@@ -11930,23 +11434,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ste)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ste.Init(outputs,0,opencl,desc.windows,desc.units,desc.window,desc.variables,
                             desc.step,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste)
                  }
 
                if(!temp.Add(ste))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste)
                  }
                break;
             case defNeuronSTEFlowNetDecoder:
@@ -11954,23 +11455,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ste_decod)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ste_decod.Init(outputs,0,opencl,desc.windows,desc.units,desc.window,desc.variables,
                                   desc.step,desc.window_out,((CLayer*)layers.At(desc.layers))[0],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_decod)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_decod)
                  }
 
                if(!temp.Add(ste_decod))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_decod)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_decod)
                  }
                break;
             case defNeuronSTEFlowNetResidualBlock:
@@ -11978,22 +11476,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ste_resid)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ste_resid.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_resid)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_resid)
                  }
 
                if(!temp.Add(ste_resid))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ste_resid)
-                  ReturnFalse
+                  DeleteObjAndFalse(ste_resid)
                  }
                break;
             case defNeuronMultiScaleStackCorrelation:
@@ -12001,22 +11496,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mul_correl)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mul_correl.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mul_correl)
-                  ReturnFalse
+                  DeleteObjAndFalse(mul_correl)
                  }
 
                if(!temp.Add(mul_correl))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mul_correl)
-                  ReturnFalse
+                  DeleteObjAndFalse(mul_correl)
                  }
                break;
             case defNeuronSpikeConvGRU2D:
@@ -12024,22 +11516,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_conv_gru2D)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_conv_gru2D.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_conv_gru2D)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_conv_gru2D)
                  }
 
                if(!temp.Add(sp_conv_gru2D))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_conv_gru2D)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_conv_gru2D)
                  }
                break;
             case defNeuronRAFT:
@@ -12047,22 +11536,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!raft)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!raft.Init(outputs,0,opencl,desc.units,desc.windows,desc.window,desc.step,desc.count,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(raft)
-                  ReturnFalse
+                  DeleteObjAndFalse(raft)
                  }
 
                if(!temp.Add(raft))
                  {
                   DeleteObj(temp)
-                  DeleteObj(raft)
-                  ReturnFalse
+                  DeleteObjAndFalse(raft)
                  }
                break;
             case defNeuronMultScalStackCorrelBySegments:
@@ -12070,22 +11556,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!segm_corr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!segm_corr.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.variables,desc.layers,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(segm_corr)
-                  ReturnFalse
+                  DeleteObjAndFalse(segm_corr)
                  }
 
                if(!temp.Add(segm_corr))
                  {
                   DeleteObj(temp)
-                  DeleteObj(segm_corr)
-                  ReturnFalse
+                  DeleteObjAndFalse(segm_corr)
                  }
                break;
             case defNeuronTMAMFE:
@@ -12093,22 +11576,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mfe)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mfe.Init(outputs,0,opencl,desc.count,desc.windows,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mfe)
-                  ReturnFalse
+                  DeleteObjAndFalse(mfe)
                  }
 
                if(!temp.Add(mfe))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mfe)
-                  ReturnFalse
+                  DeleteObjAndFalse(mfe)
                  }
                break;
             case defNeuronTMAMPA:
@@ -12116,22 +11596,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!mpa)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!mpa.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.variables,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mpa)
-                  ReturnFalse
+                  DeleteObjAndFalse(mpa)
                  }
 
                if(!temp.Add(mpa))
                  {
                   DeleteObj(temp)
-                  DeleteObj(mpa)
-                  ReturnFalse
+                  DeleteObjAndFalse(mpa)
                  }
                break;
             case defNeuronTMA:
@@ -12139,22 +11616,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!tma)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!tma.Init(outputs,0,opencl,desc.units,desc.windows,desc.window,desc.count,desc.heads[0],desc.heads[1],desc.layers,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(tma)
-                  ReturnFalse
+                  DeleteObjAndFalse(tma)
                  }
 
                if(!temp.Add(tma))
                  {
                   DeleteObj(temp)
-                  DeleteObj(tma)
-                  ReturnFalse
+                  DeleteObjAndFalse(tma)
                  }
                break;
             case defNeuronSpikeSTConvGRU:
@@ -12162,22 +11636,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!st_convgru)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!st_convgru.Init(outputs,0,opencl,desc.count,desc.windows,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(st_convgru)
-                  ReturnFalse
+                  DeleteObjAndFalse(st_convgru)
                  }
 
                if(!temp.Add(st_convgru))
                  {
                   DeleteObj(temp)
-                  DeleteObj(st_convgru)
-                  ReturnFalse
+                  DeleteObjAndFalse(st_convgru)
                  }
                break;
             case defNeuronFERENet:
@@ -12185,22 +11656,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fere)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fere.Init(outputs,0,opencl,desc.count,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(fere)
-                  ReturnFalse
+                  DeleteObjAndFalse(fere)
                  }
 
                if(!temp.Add(fere))
                  {
                   DeleteObj(temp)
-                  DeleteObj(fere)
-                  ReturnFalse
+                  DeleteObjAndFalse(fere)
                  }
                break;
             case defNeuronFGDModule:
@@ -12208,22 +11676,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!fgd)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!fgd.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(fgd)
-                  ReturnFalse
+                  DeleteObjAndFalse(fgd)
                  }
 
                if(!temp.Add(fgd))
                  {
                   DeleteObj(temp)
-                  DeleteObj(fgd)
-                  ReturnFalse
+                  DeleteObjAndFalse(fgd)
                  }
                break;
             case defNeuronEVMGRFlowNet:
@@ -12231,22 +11696,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!evmgr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!evmgr.Init(outputs,0,opencl,desc.count,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(evmgr)
-                  ReturnFalse
+                  DeleteObjAndFalse(evmgr)
                  }
 
                if(!temp.Add(evmgr))
                  {
                   DeleteObj(temp)
-                  DeleteObj(evmgr)
-                  ReturnFalse
+                  DeleteObjAndFalse(evmgr)
                  }
                break;
             case defNeuronSpikeConvBlock:
@@ -12254,22 +11716,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!spike_block)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!spike_block.Init(outputs,0,opencl,desc.window,desc.step,desc.window_out,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spike_block)
-                  ReturnFalse
+                  DeleteObjAndFalse(spike_block)
                  }
 
                if(!temp.Add(spike_block))
                  {
                   DeleteObj(temp)
-                  DeleteObj(spike_block)
-                  ReturnFalse
+                  DeleteObjAndFalse(spike_block)
                  }
                break;
             case defNeuronMSRes:
@@ -12277,22 +11736,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!msres)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!msres.Init(outputs,0,opencl,desc.count,desc.window,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(msres)
-                  ReturnFalse
+                  DeleteObjAndFalse(msres)
                  }
 
                if(!temp.Add(msres))
                  {
                   DeleteObj(temp)
-                  DeleteObj(msres)
-                  ReturnFalse
+                  DeleteObjAndFalse(msres)
                  }
                break;
             case defNeuronSpikeQKAttention:
@@ -12300,22 +11756,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!qkatt)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!qkatt.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(qkatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(qkatt)
                  }
 
                if(!temp.Add(qkatt))
                  {
                   DeleteObj(temp)
-                  DeleteObj(qkatt)
-                  ReturnFalse
+                  DeleteObjAndFalse(qkatt)
                  }
                break;
             case defNeuronSDSA:
@@ -12323,22 +11776,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sdsa)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sdsa.Init(outputs,0,opencl,desc.count,desc.window,desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdsa)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdsa)
                  }
 
                if(!temp.Add(sdsa))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdsa)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdsa)
                  }
                break;
             case defNeuronSDformerUBlock:
@@ -12346,22 +11796,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sdublock)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sdublock.Init(outputs,0,opencl,desc.count,desc.windows,desc.heads,desc.units,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdublock)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdublock)
                  }
 
                if(!temp.Add(sdublock))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdublock)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdublock)
                  }
                break;
             case defNeuronSDformerFlow:
@@ -12369,44 +11816,38 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sdflow)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sdflow.Init(outputs,0,opencl,desc.count,desc.windows,desc.heads,desc.units,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdflow)
                  }
 
                if(!temp.Add(sdflow))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sdflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(sdflow)
                  }
             case defNeuronSpikePatchStak:
                sp_patch_stak=new CNeuronSpikePatchStak();
 
                if(!sp_patch_stak)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_patch_stak.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_patch_stak)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_patch_stak)
                  }
 
                if(!temp.Add(sp_patch_stak))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_patch_stak)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_patch_stak)
                  }
                break;
             case defNeuronSpike2DSSMOCL:
@@ -12414,22 +11855,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_ssm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_ssm.Init(outputs,0,opencl,desc.window,desc.window_out,desc.units[0],desc.units[1],desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_ssm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_ssm)
                  }
 
                if(!temp.Add(sp_ssm))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_ssm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_ssm)
                  }
                break;
             case defNeuronSpikeMamba2D:
@@ -12437,22 +11875,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_mamba)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_mamba.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_mamba)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_mamba)
                  }
 
                if(!temp.Add(sp_mamba))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_mamba)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_mamba)
                  }
                break;
             case defNeuronSpikeSTSSM:
@@ -12460,22 +11895,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_stssm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_stssm.Init(outputs,0,opencl,desc.count,desc.windows[0],desc.windows[1],desc.windows[2],desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_stssm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_stssm)
                  }
 
                if(!temp.Add(sp_stssm))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_stssm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_stssm)
                  }
                break;
             case defNeuronESTMEncoder:
@@ -12483,22 +11915,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!sp_estm)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!sp_estm.Init(outputs,0,opencl,desc.heads,desc.windows,desc.window,desc.window_out,desc.units,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_estm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_estm)
                  }
 
                if(!temp.Add(sp_estm))
                  {
                   DeleteObj(temp)
-                  DeleteObj(sp_estm)
-                  ReturnFalse
+                  DeleteObjAndFalse(sp_estm)
                  }
                break;
             case defNeuronCreateFlow:
@@ -12506,22 +11935,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cr_flow)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!cr_flow.Init(outputs,0,opencl,desc.count,desc.window,desc.window_out,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(cr_flow)
-                  ReturnFalse
+                  DeleteObjAndFalse(cr_flow)
                  }
 
                if(!temp.Add(cr_flow))
                  {
                   DeleteObj(temp)
-                  DeleteObj(cr_flow)
-                  ReturnFalse
+                  DeleteObjAndFalse(cr_flow)
                  }
                break;
             case defNeuronBiDirectCorrelation:
@@ -12529,22 +11955,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!bi_corr)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!bi_corr.Init(outputs,0,opencl,desc.window,desc.count,desc.variables,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bi_corr)
-                  ReturnFalse
+                  DeleteObjAndFalse(bi_corr)
                  }
 
                if(!temp.Add(bi_corr))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bi_corr)
-                  ReturnFalse
+                  DeleteObjAndFalse(bi_corr)
                  }
                break;
             case defNeuronSATMA:
@@ -12552,22 +11975,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!satma)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!satma.Init(outputs,0,opencl,desc.window,desc.count,desc.variables,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(satma)
-                  ReturnFalse
+                  DeleteObjAndFalse(satma)
                  }
 
                if(!temp.Add(satma))
                  {
                   DeleteObj(temp)
-                  DeleteObj(satma)
-                  ReturnFalse
+                  DeleteObjAndFalse(satma)
                  }
                break;
             case defNeuronBAT:
@@ -12575,22 +11995,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!bat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!bat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bat)
-                  ReturnFalse
+                  DeleteObjAndFalse(bat)
                  }
 
                if(!temp.Add(bat))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bat)
-                  ReturnFalse
+                  DeleteObjAndFalse(bat)
                  }
                break;
             case defNeuronBATvADM:
@@ -12598,22 +12015,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!bat)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!bat.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bat)
-                  ReturnFalse
+                  DeleteObjAndFalse(bat)
                  }
 
                if(!temp.Add(bat))
                  {
                   DeleteObj(temp)
-                  DeleteObj(bat)
-                  ReturnFalse
+                  DeleteObjAndFalse(bat)
                  }
                break;
             case defNeuronCDCSelfCorrector:
@@ -12621,23 +12035,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!selfcorrect)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!selfcorrect.Init(outputs,0,opencl,desc.window,desc.windows,desc.window_out,
                                     desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(selfcorrect)
-                  ReturnFalse
+                  DeleteObjAndFalse(selfcorrect)
                  }
 
                if(!temp.Add(selfcorrect))
                  {
                   DeleteObj(temp)
-                  DeleteObj(selfcorrect)
-                  ReturnFalse
+                  DeleteObjAndFalse(selfcorrect)
                  }
                break;
             case defNeuronSpikeCDC:
@@ -12645,23 +12056,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!cdc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!cdc.Init(outputs,0,opencl,desc.window,desc.windows,desc.window_out,
                             desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(cdc)
-                  ReturnFalse
+                  DeleteObjAndFalse(cdc)
                  }
 
                if(!temp.Add(cdc))
                  {
                   DeleteObj(temp)
-                  DeleteObj(cdc)
-                  ReturnFalse
+                  DeleteObjAndFalse(cdc)
                  }
                break;
             case defNeuronSpikeEEMFLow:
@@ -12669,23 +12077,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!eemflow)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!eemflow.Init(outputs,0,opencl,desc.window,desc.window_out,desc.count,
                                 desc.variables,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(eemflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(eemflow)
                  }
 
                if(!temp.Add(eemflow))
                  {
                   DeleteObj(temp)
-                  DeleteObj(eemflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(eemflow)
                  }
                break;
             case defNeuronSpikeDepthWiseConv:
@@ -12693,23 +12098,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!dw_conv)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!dw_conv.Init(outputs,0,opencl,desc.window,desc.window_out,desc.layers,desc.step,
                                 desc.count,desc.variables,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(dw_conv)
-                  ReturnFalse
+                  DeleteObjAndFalse(dw_conv)
                  }
 
                if(!temp.Add(dw_conv))
                  {
                   DeleteObj(temp)
-                  DeleteObj(dw_conv)
-                  ReturnFalse
+                  DeleteObjAndFalse(dw_conv)
                  }
                break;
             case defNeuronMultiScaleExcitation:
@@ -12717,22 +12119,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!excit)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!excit.Init(outputs,0,opencl,desc.window,desc.count,desc.step,desc.window_out,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(excit)
-                  ReturnFalse
+                  DeleteObjAndFalse(excit)
                  }
 
                if(!temp.Add(excit))
                  {
                   DeleteObj(temp)
-                  DeleteObj(excit)
-                  ReturnFalse
+                  DeleteObjAndFalse(excit)
                  }
                break;
             case defNeuronMultiScaleDifference:
@@ -12740,22 +12139,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!ms_diff)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!ms_diff.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,desc.windows,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ms_diff)
-                  ReturnFalse
+                  DeleteObjAndFalse(ms_diff)
                  }
 
                if(!temp.Add(ms_diff))
                  {
                   DeleteObj(temp)
-                  DeleteObj(ms_diff)
-                  ReturnFalse
+                  DeleteObjAndFalse(ms_diff)
                  }
                break;
             case defNeuronCorrelationEncoder:
@@ -12763,22 +12159,19 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!corr_enc)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!corr_enc.Init(outputs,0,opencl,desc.window,desc.count,desc.window_out,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(corr_enc)
-                  ReturnFalse
+                  DeleteObjAndFalse(corr_enc)
                  }
 
                if(!temp.Add(corr_enc))
                  {
                   DeleteObj(temp)
-                  DeleteObj(corr_enc)
-                  ReturnFalse
+                  DeleteObjAndFalse(corr_enc)
                  }
                break;
             case defNeuronEDCFlow:
@@ -12786,23 +12179,20 @@ bool CNet::Create(CArrayObj*Description)
 
                if(!edcflow)
                  {
-                  DeleteObj(temp)
-                  ReturnFalse
+                  DeleteObjAndFalse(temp)
                  }
 
                if(!edcflow.Init(outputs,0,opencl,desc.windows[0],desc.units[0],desc.window_out,
                                 desc.windows[1],desc.units[1],desc.heads,desc.step,desc.optimization,desc.batch))
                  {
                   DeleteObj(temp)
-                  DeleteObj(edcflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(edcflow)
                  }
 
                if(!temp.Add(edcflow))
                  {
                   DeleteObj(temp)
-                  DeleteObj(edcflow)
-                  ReturnFalse
+                  DeleteObjAndFalse(edcflow)
                  }
                break;
             case defNeuronCreateICEFlow:
@@ -14601,8 +13991,7 @@ bool CNet::Create(CArrayObj*Description)
                   if(CheckPointer(neuron)==POINTER_INVALID)
                     {
                      DeleteObj(temp)
-                     DeleteObj(layers)
-                     ReturnFalse
+                     DeleteObjAndFalse(layers)
                     }
                   neuron.Init(outputs,n,desc.optimization);
                   neuron.SetActivationFunction(desc.activation);
@@ -14613,8 +14002,7 @@ bool CNet::Create(CArrayObj*Description)
                   if(CheckPointer(neuron_p)==POINTER_INVALID)
                     {
                      DeleteObj(temp)
-                     DeleteObj(layers)
-                     ReturnFalse
+                     DeleteObjAndFalse(layers)
                     }
 
                   if(CheckPointer(prev)!=POINTER_INVALID)
@@ -14641,8 +14029,7 @@ bool CNet::Create(CArrayObj*Description)
                   if(CheckPointer(neuron_p)==POINTER_INVALID)
                     {
                      DeleteObj(temp)
-                     DeleteObj(layers)
-                     ReturnFalse
+                     DeleteObjAndFalse(layers)
                     }
 
                   if(CheckPointer(prev)!=POINTER_INVALID)
@@ -14669,8 +14056,7 @@ bool CNet::Create(CArrayObj*Description)
                   if(CheckPointer(neuron_p)==POINTER_INVALID)
                     {
                      DeleteObj(temp)
-                     DeleteObj(layers)
-                     ReturnFalse
+                     DeleteObjAndFalse(layers)
                     }
                   output_count=(next!=NULL?next.window:desc.step);
 
@@ -14682,8 +14068,7 @@ bool CNet::Create(CArrayObj*Description)
             if(!temp.Add(neuron))
               {
                DeleteObj(temp)
-               DeleteObj(layers)
-               ReturnFalse
+               DeleteObjAndFalse(layers)
               }
             neuron=NULL;
            }
@@ -14691,8 +14076,7 @@ bool CNet::Create(CArrayObj*Description)
       if(!layers.Add(temp))
         {
          DeleteObj(temp)
-         DeleteObj(layers)
-         ReturnFalse
+         DeleteObjAndFalse(layers)
         }
      }
 
@@ -15491,8 +14875,9 @@ bool CNet::DPCCPolicyParametersGraph(void)
   {
    if(CheckPointer(layers)==POINTER_INVALID||
       (layers.Total()!=3&&layers.Total()!=4))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<layers.Total();i++)
      {
@@ -15500,16 +14885,18 @@ bool CNet::DPCCPolicyParametersGraph(void)
 
       if(CheckPointer(layer)==POINTER_INVALID||layer.Total()!=1||
          CheckPointer(layer.At(0))==POINTER_INVALID)
-
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    CNeuronBaseOCL *first=Layer(0);
    CNeuronBaseOCL *second=Layer(1);
 
    if(CheckPointer(first)==POINTER_INVALID||CheckPointer(second)==POINTER_INVALID||
       first.Type()!=defNeuronBaseOCL||second.Type()!=defNeuronConvOCL)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(layers.Total()==3)
      {
@@ -15596,7 +14983,7 @@ int CNet::DPCCPolicyTrainingGraphKind(void)
       if(CheckPointer(head_info)==POINTER_INVALID)
          return(0);
       const bool exact_quantiles=(head_info.window_out==32);
-      delete head_info;
+      DeleteObj(head_info)
 
       if(!exact_quantiles)
          return(0);
@@ -16099,7 +15486,9 @@ bool CNet::Load(const int file_handle)
      {
    //--- read and check array type
       if(FileReadInteger(file_handle,INT_VALUE)!=layers.Type())
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
      {
@@ -16109,7 +15498,9 @@ bool CNet::Load(const int file_handle)
         }
 
       if(temp!=-1)
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
 //--- read array length
@@ -16212,15 +15603,9 @@ bool CNeuronProof::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iWindow,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,iStep,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iStep)
 
 //---
    return(true);
@@ -16556,7 +15941,7 @@ CNet::~CNet(void)
    if(bOwnOpenCL&&CheckPointer(opencl)!=POINTER_INVALID)
      {
       opencl.Shutdown();
-      delete opencl;
+      DeleteObj(opencl)
      }
    opencl=NULL;
    bOwnOpenCL=false;
@@ -16661,7 +16046,7 @@ bool CBufferFloat::BufferFree(void)
      }
 
 //---
-   return(false);
+   ReturnFalse
   }
 //+------------------------------------------------------------------+
 //| BufferRead - Handles the CBufferFloat buffer read operation.     |
@@ -16834,7 +16219,9 @@ bool CBufferFloat::AssignArray(const T&src[])
    if(m_data_max<num)
      {
       if(!Reserve(num))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num);
@@ -16868,7 +16255,9 @@ bool CBufferFloat::AssignArray(const CArrayFloat*obj)
    if(m_data_max<num)
      {
       if(!Reserve(num))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num);
@@ -16897,7 +16286,9 @@ bool CBufferFloat::AssignArray(const matrix<float>&src)
    if(m_data_max<num)
      {
       if(!Reserve(num))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num);
@@ -16927,7 +16318,9 @@ bool CBufferFloat::AssignArray(const vector<float>&src)
    if(m_data_max<num)
      {
       if(!Reserve(num))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num);
@@ -16963,7 +16356,9 @@ bool CBufferFloat::AddArray(const vector<float>&src)
    if(m_data_max<num+m_data_total)
      {
       if(!Reserve(num+m_data_total))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num+m_data_total);
@@ -16992,7 +16387,9 @@ bool CBufferFloat::AddArray(const T&src[])
    if(m_data_max<num+m_data_total)
      {
       if(!Reserve(num+m_data_total))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       Resize(num+m_data_total);
@@ -19994,15 +19391,9 @@ bool CNeuronConvOCL::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iWindowOut,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindowOut)
 
-   if(FileWriteInteger(file_handle,iVariables,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iVariables)
 
 //---
    return(true);
@@ -20163,15 +19554,9 @@ bool CNeuronProofOCL::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iWindow,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindow)
 
-   if(FileWriteInteger(file_handle,iStep,INT_VALUE)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iStep)
 
 //---
    return(true);
@@ -21004,12 +20389,15 @@ bool CNeuronBaseOCL::ReduceNumericFlags(CBufferFloat*numeric_flags,
       numeric_ones.GetIndex()==numeric_scalar.GetIndex()||
       numeric_flags.Total()<(int)count||numeric_ones.Total()<(int)count||
       numeric_scalar.Total()!=1)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- sum the kernel-written binary flags without enabling a nested status path.
    if(!MatMul(numeric_flags,numeric_ones,numeric_scalar,1,(int)count,1,1,false))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- read only the reduction scalar and classify the completed device result.
    if(!numeric_scalar.BufferRead())
@@ -22610,33 +21998,45 @@ CNeuronBaseOCL*CNet::Layer(int layer)
 bool CNet::PreflightForward(void)const
   {
    if(!IsOpenCLTransferReady()||CheckPointer(layers)==POINTER_INVALID||layers.Total()<=1)
-      return(false);
+     {
+      ReturnFalse
+     }
    CLayer *source=layers.At(0);
 
    if(CheckPointer(source)==POINTER_INVALID||source.Total()<=0)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<source.Total();i++)
       if(CheckPointer(source.At(i))==POINTER_INVALID)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    for(int l=1;l<layers.Total();l++)
      {
       CLayer *layer=layers.At(l);
 
       if(CheckPointer(layer)==POINTER_INVALID)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       for(int i=0;i<layer.Total();i++)
         {
          CObject *object=layer.At(i);
 
          if(CheckPointer(object)==POINTER_INVALID)
-            return(false);
+           {
+            ReturnFalse
+           }
          CNeuronBaseOCL *neuron=dynamic_cast<CNeuronBaseOCL*>(object);
 
          if(CheckPointer(neuron)!=POINTER_INVALID&&!neuron.CanStartForward())
-            return(false);
+           {
+            ReturnFalse
+           }
         }
      }
 
@@ -22714,24 +22114,33 @@ bool CNet::GetLayerOutput(uint layer,vector<float>&result)
 bool CNet::BindRAGMemory(const uint layer,CNeuronRAGMemory*memory)
   {
    if(memory==NULL||layers==NULL||opencl==NULL||layer>=(uint)layers.Total())
-      return(false);
+     {
+      ReturnFalse
+     }
    CLayer *target=layers.At(layer);
 
    if(target==NULL)
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronBaseOCL *base=target.At(0);
 
    if(base==NULL||base.Type()!=defNeuronVLADriverRAGMPI)
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronVLADriverRAGMPI *mpi=base;
 
    if(memory.GetOpenCL()!=opencl||memory.TokenCount()!=mpi.RAGTokenCount()||
       memory.TokenWidth()!=mpi.RAGTokenWidth())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(memory.TokenWidth()==0||memory.TokenCount()>uint(INT_MAX)/memory.TokenWidth())
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *tokens=memory.Tokens();
    CBufferFloat *absolute_relevance=memory.AbsoluteRelevance();
 
@@ -22739,8 +22148,9 @@ bool CNet::BindRAGMemory(const uint layer,CNeuronRAGMemory*memory)
       tokens.Total()!=int(memory.TokenCount()*memory.TokenWidth())||
       absolute_relevance==NULL||absolute_relevance.GetOpenCL()!=opencl||
       absolute_relevance.Total()!=1)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(mpi.SetRAGTokens(tokens,absolute_relevance,memory.TokenWidth()));
   }
@@ -22750,15 +22160,21 @@ bool CNet::BindRAGMemory(const uint layer,CNeuronRAGMemory*memory)
 bool CNet::UnbindRAGMemory(const uint layer)
   {
    if(layers==NULL||layer>=(uint)layers.Total())
-      return(false);
+     {
+      ReturnFalse
+     }
    CLayer *target=layers.At(layer);
 
    if(target==NULL)
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronBaseOCL *base=target.At(0);
 
    if(base==NULL||base.Type()!=defNeuronVLADriverRAGMPI)
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronVLADriverRAGMPI *mpi=base;
 
    return(mpi.SetRAGTokens(NULL,NULL,mpi.RAGTokenWidth()));
@@ -22795,7 +22211,7 @@ void CNet::SetOpenCL(COpenCLMy*obj)
    if(own_previous&&CheckPointer(previous)!=POINTER_INVALID)
      {
       previous.Shutdown();
-      delete previous;
+      DeleteObj(previous)
      }
   }
 //+------------------------------------------------------------------+
@@ -22854,7 +22270,7 @@ bool CNet::SetOpenCLChecked(COpenCLMy*obj)
    if(own_previous&&CheckPointer(previous)!=POINTER_INVALID)
      {
       previous.Shutdown();
-      delete previous;
+      DeleteObj(previous)
      }
 
 //--- finalize the checked network transfer.
@@ -23400,8 +22816,7 @@ bool CNet::feedForward(CNet*inputNet,int inputLayer=-1,CNet*secondNet=NULL,int s
            {
             if(!second.BufferCreate(opencl))
               {
-               DeleteObj(second)
-               ReturnFalse
+               DeleteObjAndFalse(second)
               }
             del_second=true;
            }
@@ -23432,8 +22847,7 @@ bool CNet::feedForward(CNet*inputNet,int inputLayer=-1,CNet*secondNet=NULL,int s
            {
             DeleteObj(second)
            }
-         DeleteObj(inputs)
-         ReturnFalse
+         DeleteObjAndFalse(inputs)
         }
       bool result=feedForward(inputs,1,false,second);
 
@@ -23660,8 +23074,7 @@ bool CNet::backProp(CArrayFloat*targetVals,CNet*secondNet=NULL,int secondLayer=-
 
       if(!second.BufferCreate(opencl)||!gradient.BufferCreate(opencl))
         {
-         DeleteObj(second)
-         ReturnFalse
+         DeleteObjAndFalse(second)
         }
       bool result=backPropOCL(targetVals,second,GetPointer(gradient),false,(ENUM_ACTIVATION)neuron.Activation());
       DeleteObj(second)
@@ -24591,15 +24004,9 @@ bool CNeuronEmbeddingOCL::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,i_WindowOut)!=INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,i_WindowOut)
 
-   if(FileWriteInteger(file_handle,i_StackSize)!=INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,i_StackSize)
 
 //---
    return(true);
@@ -24759,8 +24166,7 @@ bool CNet::feedForward(CArrayFloat*inputVals,
            {
             if(!SecondInput.BufferCreate(opencl))
               {
-               DeleteObj(SecondInput)
-               ReturnFalse
+               DeleteObjAndFalse(SecondInput)
               }
             del_second=true;
            }
@@ -25563,10 +24969,7 @@ bool CResidualConv::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iWindowOut)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iWindowOut)
 
 //---
    return(true);
@@ -25885,22 +25288,25 @@ bool CNeuronRevINDenormOCL::BeginOwned(void)
 
    if(CheckPointer(BatchOptions)!=POINTER_INVALID||Output!=m_owned_buffers[0]||
       PrevOutput!=m_owned_buffers[1]||Gradient!=m_owned_buffers[2])
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<3;i++)
       if(CheckPointer(m_owned_buffers[i])==POINTER_INVALID||m_owned_buffers[i].Total()!=0||
          m_owned_buffers[i].GetIndex()>=0||
          CheckPointer(m_owned_buffers[i].GetOpenCL())!=POINTER_INVALID)
-
-         return(false);
+        {
+         ReturnFalse
+        }
    CBufferFloat *parameters[4]={Weights,DeltaWeights,FirstMomentum,SecondMomentum};
 
    for(int i=0;i<4;i++)
       if(CheckPointer(parameters[i])!=POINTER_INVALID&&
          (parameters[i].Total()!=0||parameters[i].GetIndex()>=0))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    m_owned_mode=true;
    BatchOptions=new CBufferFloat();
@@ -25923,22 +25329,29 @@ void CNeuronRevINDenormOCL::InvalidateOwned(void)
 bool CNeuronRevINDenormOCL::InitOwned(uint myIndex,COpenCLMy*context,uint neurons)
   {
    if(!BeginOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
    InvalidateOwned();
 
    if(CheckPointer(context)==POINTER_INVALID||neurons==0||neurons>OwnedNeuronLimit()||
       (CheckPointer(OpenCL)!=POINTER_INVALID&&OpenCL!=context))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    m_owned_neurons=neurons;
    iBatchNormLayer=-1;
 
    if(!CNeuronBatchNormOCL::Init(0,myIndex,context,neurons,uint(2),ADAM))
-      return(false);
+     {
+      ReturnFalse
+     }
    bTrain=false;
 
    if(!OwnedBound(context))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_owned_ready=true;
 
    return(true);
@@ -25970,7 +25383,9 @@ bool CNeuronRevINDenormOCL::SupportsOpenCLChecked(void)const
 bool CNeuronRevINDenormOCL::SetOpenCLChecked(COpenCLMy*context)
   {
    if(CheckPointer(context)==POINTER_INVALID||!SupportsOpenCLChecked())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_owned_pending&&m_owned_ready&&OpenCL==context&&OwnedBound(context))
       return(true);
@@ -25978,10 +25393,14 @@ bool CNeuronRevINDenormOCL::SetOpenCLChecked(COpenCLMy*context)
    m_owned_pending=true;
 
    if(!CNeuronBatchNormOCL::SetOpenCLChecked(context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!OwnedBound(context))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_owned_pending=false;
    m_owned_ready=true;
 
@@ -26019,7 +25438,9 @@ bool CNeuronRevINDenormOCL::Init(uint outputs,uint index,COpenCLMy*context,uint 
                                  uint batch,ENUM_OPTIMIZATION method)
   {
    if(m_owned_mode)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronBatchNormOCL::Init(outputs,index,context,neurons,batch,method));
   }
@@ -26030,7 +25451,9 @@ bool CNeuronRevINDenormOCL::Init(uint outputs,uint index,COpenCLMy*context,uint 
                                  ENUM_OPTIMIZATION method,uint batch)
   {
    if(m_owned_mode)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CNeuronBatchNormOCL::Init(outputs,index,context,neurons,batch,method));
   }
@@ -26075,13 +25498,15 @@ bool CNeuronRevINDenormOCL::Clear(void)
    PrevLayer=NULL;
 
    if(!OwnedReady())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBaseOCL::Clear())
      {
       InvalidateOwned();
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -26097,20 +25522,23 @@ bool CNeuronRevINDenormOCL::FeedForward(CObject*source,CBufferFloat*second=NULL)
    PrevLayer=NULL;
 
    if(!OwnedReady()||second!=NULL||CheckPointer(source)==POINTER_INVALID)
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronBaseOCL *neuron=source;
    CBufferFloat   *source_buffer=neuron.getOutput();
 
    if(CheckPointer(source_buffer)==POINTER_INVALID||source_buffer.GetOpenCL()!=OpenCL||
       source_buffer.GetIndex()<0||source_buffer.Total()!=int(m_owned_neurons))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBaseOCL::FeedForward(source,second))
      {
       PrevLayer=NULL;
 
-      return(false);
+      ReturnFalse
      }
    m_owned_public=true;
 
@@ -26129,7 +25557,7 @@ bool CNeuronRevINDenormOCL::FeedForwardSecond(CObject*source,CNeuronBaseOCL*seco
       m_owned_public=false;
       PrevLayer=NULL;
 
-      return(false);
+      ReturnFalse
      }
 
    return(FeedForward(source,NULL));
@@ -26140,43 +25568,47 @@ bool CNeuronRevINDenormOCL::FeedForwardSecond(CObject*source,CNeuronBaseOCL*seco
 bool CNeuronRevINDenormOCL::SaveOwned(const int file_handle)
   {
    if(file_handle==INVALID_HANDLE||!OwnedReady())
-      return(false);
+     {
+      ReturnFalse
+     }
    const int magic=0x44524F31;
    const int trailer=0x44524F45;
 
-   if(FileWriteInteger(file_handle,magic,INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,magic)
 
-   if(FileWriteInteger(file_handle,1,INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,1)
 
-   if(FileWriteInteger(file_handle,int(m_owned_neurons),INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,m_owned_neurons)
 
-   if(FileWriteInteger(file_handle,iBatchCount,INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,iBatchCount)
    const ulong length_position=FileTell(file_handle);
 
-   if(FileWriteInteger(file_handle,0,INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,0)
    const ulong payload_start=FileTell(file_handle);
 
    if(!CNeuronBatchNormOCL::Save(file_handle))
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong payload_end=FileTell(file_handle);
 
    if(payload_end<payload_start||payload_end-payload_start>ulong(INT_MAX))
-      return(false);
+     {
+      ReturnFalse
+     }
 
-   if(FileWriteInteger(file_handle,trailer,INT_VALUE)!=INT_VALUE)
-      return(false);
+   dFileWriteUInt(file_handle,trailer)
    const ulong end_position=FileTell(file_handle);
 
    if(!FileSeek(file_handle,long(length_position),SEEK_SET))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileWriteInteger(file_handle,int(payload_end-payload_start),INT_VALUE)!=INT_VALUE)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(FileSeek(file_handle,long(end_position),SEEK_SET));
   }
@@ -26186,19 +25618,24 @@ bool CNeuronRevINDenormOCL::SaveOwned(const int file_handle)
 bool CNeuronRevINDenormOCL::LoadOwned(const int file_handle,COpenCLMy*context,uint neurons)
   {
    if(!BeginOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
    InvalidateOwned();
 
    if(file_handle==INVALID_HANDLE||CheckPointer(context)==POINTER_INVALID||
       neurons==0||neurons>OwnedNeuronLimit()||
       (CheckPointer(OpenCL)!=POINTER_INVALID&&OpenCL!=context))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong begin=FileTell(file_handle);
    const ulong size=FileSize(file_handle);
 
    if(begin>size||size-begin<ulong(6*INT_VALUE))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const int magic=FileReadInteger(file_handle,INT_VALUE);
    const int version=FileReadInteger(file_handle,INT_VALUE);
@@ -26208,32 +25645,45 @@ bool CNeuronRevINDenormOCL::LoadOwned(const int file_handle,COpenCLMy*context,ui
 
    if(magic!=0x44524F31||version!=1||count!=int(neurons)||
       batch_count<1||payload_bytes<=INT_VALUE)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong payload_start=FileTell(file_handle);
 
    if(payload_start>size||ulong(payload_bytes)+INT_VALUE>size-payload_start)
-      return(false);
+     {
+      ReturnFalse
+     }
    const int type=FileReadInteger(file_handle,INT_VALUE);
 
    if(type!=defNeuronRevInDenormOCL)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    OpenCL=context;
    m_owned_neurons=neurons;
    iBatchNormLayer=-1;
 
    if(!CNeuronBatchNormOCL::Load(file_handle))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileTell(file_handle)!=payload_start+ulong(payload_bytes))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileReadInteger(file_handle,INT_VALUE)!=0x44524F45)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!OwnedBound(context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    iBatchCount=batch_count;
    PrevLayer=NULL;
@@ -26253,7 +25703,9 @@ bool CNeuronRevINDenormOCL::Init(uint numOutputs,
                                 )
   {
    if(m_owned_mode)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(NormLayer>=0)
      {
@@ -26304,7 +25756,9 @@ bool CNeuronRevINDenormOCL::Init(uint numOutputs,
 bool CNeuronRevINDenormOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
   {
    if(m_owned_mode&&!OwnedReady())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!OpenCL||!NeuronOCL)
      {
@@ -26350,7 +25804,9 @@ bool CNeuronRevINDenormOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
 bool CNeuronRevINDenormOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
   {
    if(m_owned_mode&&(!OwnedOutputValid()||NeuronOCL!=PrevLayer))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!OpenCL||!NeuronOCL)
      {
@@ -26388,7 +25844,9 @@ bool CNeuronRevINDenormOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
 bool CNeuronRevINDenormOCL::Save(const int file_handle)
   {
    if(m_owned_mode)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBatchNormOCL::Save(file_handle))
      {
@@ -26406,7 +25864,9 @@ bool CNeuronRevINDenormOCL::Save(const int file_handle)
 bool CNeuronRevINDenormOCL::Load(const int file_handle)
   {
    if(m_owned_mode)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!CNeuronBatchNormOCL::Load(file_handle))
      {
@@ -26482,6 +25942,7 @@ bool CNet::OpenCLInit(void)
     int  destination=opencl.AddBufferFromArray(probe_output,0,1,CL_MEM_READ_WRITE);
     uint offset[1]={0};
     uint global[1]={1};
+//--- Keep the enqueue status to diagnose the probe and free both buffers.
     bool queued=source>=0&&destination>=0&&
                 opencl.SetArgumentBuffer(def_k_AGCopySlice,def_ag_AGCopySlice_source,source)&&
                 opencl.SetArgument(def_k_AGCopySlice,def_ag_AGCopySlice_source_offset,0)&&
@@ -26496,8 +25957,10 @@ bool CNet::OpenCLInit(void)
     PrintFormat("AlphaGen OpenCL probe before model: queued=%d enqueue_error=%d read=%d read_error=%d marker=%.0f expected=13579",
                 (int)queued,enqueue_error,(int)read,read_error,probe_output[0]);
 
-    if(source>=0)opencl.BufferFree(source);
-    if(destination>=0)opencl.BufferFree(destination);
+    if(source>=0)
+       opencl.BufferFree(source);
+    if(destination>=0)
+       opencl.BufferFree(destination);
     if(!read||probe_output[0]!=13579.0f)
       {
        ReturnFalse
@@ -29499,10 +28962,7 @@ bool CNeuronResNeXtBlock::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iChanelsOut))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iChanelsOut)
 
 //---
    if(!cBottleneck.Save(file_handle))
@@ -29764,10 +29224,7 @@ bool CNeuronTopKGates::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iK)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iK)
 
 //---
    return(true);
@@ -30052,8 +29509,9 @@ bool CParams::FeedForwardChecked(CBufferFloat*numeric_flags,
 
    if(!weights||!inputs||!Output||weights.GetIndex()<0||inputs.GetIndex()<0||
       Output.GetIndex()<0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!numeric_flags||!numeric_ones||!numeric_scalar||
       numeric_flags==numeric_ones||numeric_flags==numeric_scalar||numeric_ones==numeric_scalar||
@@ -30068,12 +29526,15 @@ bool CParams::FeedForwardChecked(CBufferFloat*numeric_flags,
       numeric_ones.GetIndex()==inputs.GetIndex()||numeric_ones.GetIndex()==Output.GetIndex()||
       numeric_scalar.GetIndex()==weights.GetIndex()||numeric_scalar.GetIndex()==inputs.GetIndex()||
       numeric_scalar.GetIndex()==Output.GetIndex())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- dispatch the nested dense layer after the caller scratch is validated.
    if(!CNeuronBaseOCL::feedForwardChecked(cOne.AsObject(),numeric_flags))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- finalize the checked dense dispatch.
    return(ReduceNumericFlags(numeric_flags,numeric_ones,numeric_scalar,
@@ -30257,8 +29718,7 @@ bool CCircleParams::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       if(!cCurrent.Init(Neurons(),i,OpenCL,1,optimization,iBatch)||
          !cOnes.Add(cCurrent))
         {
-         DeleteObj(cCurrent)
-         ReturnFalse
+         DeleteObjAndFalse(cCurrent)
         }
       cCurrent.SetActivationFunction(None);
      }
@@ -31599,35 +31059,50 @@ bool NNQLaunch(COpenCLMy*context,const int kernel,CBufferFloat*&buffers[],const 
                const float &reals[],const uint&global[])
   {
    if(!context||ArraySize(global)<1||ArraySize(global)>3)
-      return(false);
+     {
+      ReturnFalse
+     }
    uint argument=0;
 
    for(int i=0;i<ArraySize(buffers);i++)
-      if(!buffers[i]||buffers[i].GetOpenCL()!=context||buffers[i].GetIndex()<0||
-         !context.SetArgumentBuffer(kernel,argument++,buffers[i].GetIndex()))
-
-         return(false);
+     {
+      if(!buffers[i]||buffers[i].GetOpenCL()!=context||buffers[i].GetIndex()<0)
+        {
+         ReturnFalse
+        }
+      setBufferFor(context,kernel,argument,buffers[i].GetIndex())
+      argument++;
+     }
 
    for(int i=0;i<ArraySize(values);i++)
-      if(!context.SetArgument(kernel,argument++,values[i]))
-         return(false);
+     {
+      setArgumentFor(context,kernel,argument,values[i])
+      argument++;
+     }
 
    for(int i=0;i<ArraySize(reals);i++)
-      if(!context.SetArgument(kernel,argument++,reals[i]))
-         return(false);
+     {
+      setArgumentFor(context,kernel,argument,reals[i])
+      argument++;
+     }
 
    for(int i=0;i<ArraySize(global);i++)
       if(global[i]==0)
-         return(false);
+        {
+         ReturnFalse
+        }
    uint offset[];
 
    if(ArrayResize(offset,ArraySize(global))!=ArraySize(global))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<ArraySize(offset);i++)
       offset[i]=0;
 
-   return(context.Execute(kernel,ArraySize(global),offset,global));
+   kernelExecuteFor(context,kernel,offset,global)
+   return(true);
   }
 //+------------------------------------------------------------------+
 //| NNQCopy - Function NNQCopy                                       |
@@ -31636,8 +31111,9 @@ bool NNQCopy(COpenCLMy*context,CBufferFloat*source,CBufferFloat*destination)
   {
    if(!source||!NNQValid(context,source,source.Total())||
       !NNQValid(context,destination,source.Total())||source.Total()!=destination.Total())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={source,destination};
    uint         values[]={(uint)source.Total()};
@@ -31656,8 +31132,9 @@ bool NNQMap(COpenCLMy*context,CBufferFloat*a,CBufferFloat*b,CBufferFloat*output,
    if(rows==0||width==0||mode>2||!NNQValid(context,a,(ulong)(rows-1)*stride_a+offset_a+width)||
       !NNQValid(context,b,(ulong)(rows-1)*stride_b+offset_b+width)||
       !NNQValid(context,output,(ulong)rows*width)||!NNQValid(context,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={a,b,output,flags};
    uint         values[]={width,stride_a,stride_b,offset_a,offset_b,mode};
@@ -31676,8 +31153,9 @@ bool NNQDense(COpenCLMy*context,CBufferFloat*weights,CBufferFloat*source,CBuffer
    if(!NNQValid(context,weights,(ulong)(inputs+1)*outputs)||
       !NNQValid(context,source,(ulong)(shared?1:rows)*inputs)||
       !NNQValid(context,output,(ulong)rows*outputs)||!NNQValid(context,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={weights,source,output,flags};
    uint         values[]={inputs,outputs,(uint)shared,(uint)activation};
@@ -31707,7 +31185,9 @@ void SLayerReadState::Clear(void)
   {
    for(int i=0;i<ArraySize(m_snapshot);i++)
       if(CheckPointer(m_snapshot[i])==POINTER_DYNAMIC)
-         delete m_snapshot[i];
+        {
+         DeleteObj(m_snapshot[i])
+        }
    ArrayResize(m_kind,0);
    ArrayResize(m_reference,0);
    ArrayResize(m_snapshot,0);
@@ -31727,7 +31207,9 @@ bool SLayerReadState::Begin(COpenCLMy*context,const ulong owner,const ulong stat
    Clear();
 
    if(!context||owner==0||state==0)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_context=context;
    m_owner=owner;
@@ -31764,7 +31246,9 @@ bool SLayerReadState::PutInt(const long value)
   {
    int n=Add(1);
    if(n<0)
-      return(false);
+     {
+      ReturnFalse
+     }
    m_value[n]=value;
 
    return(true);
@@ -31775,7 +31259,9 @@ bool SLayerReadState::PutInt(const long value)
 bool SLayerReadState::GetInt(long&value)
   {
    if(m_cursor>=ArraySize(m_kind)||m_kind[m_cursor]!=1)
-      return(false);
+     {
+      ReturnFalse
+     }
    value=m_value[m_cursor++];
 
    return(true);
@@ -31787,7 +31273,9 @@ bool SLayerReadState::PutLink(CNeuronBaseOCL*node)
   {
    int n=Add(2);
    if(n<0)
-      return(false);
+     {
+      ReturnFalse
+     }
    m_link[n]=node;
 
    return(true);
@@ -31798,7 +31286,9 @@ bool SLayerReadState::PutLink(CNeuronBaseOCL*node)
 bool SLayerReadState::GetLink(CNeuronBaseOCL*&node)
   {
    if(m_cursor>=ArraySize(m_kind)||m_kind[m_cursor]!=2)
-      return(false);
+     {
+      ReturnFalse
+     }
    node=m_link[m_cursor++];
 
    return(true);
@@ -31811,7 +31301,9 @@ bool SLayerReadState::PutBuffer(CBufferFloat*buffer)
    int n=Add(0);
 
    if(n<0)
-      return(false);
+     {
+      ReturnFalse
+     }
    m_reference[n]=buffer;
 
    if(!buffer)
@@ -31822,13 +31314,17 @@ bool SLayerReadState::PutBuffer(CBufferFloat*buffer)
    m_snapshot[n]=new CBufferFloat;
 
    if(!m_snapshot[n]||!m_snapshot[n].AssignArray((CArrayFloat*)buffer))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(buffer.GetIndex()<0)
       return(true);
 
    if(!NNQValid(m_context,buffer,buffer.Total())||!m_snapshot[n].BufferCreate(m_context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(NNQCopy(m_context,buffer,m_snapshot[n]));
   }
@@ -31838,32 +31334,44 @@ bool SLayerReadState::PutBuffer(CBufferFloat*buffer)
 bool SLayerReadState::GetBuffer(CBufferFloat*&buffer)
   {
    if(m_cursor>=ArraySize(m_kind)||m_kind[m_cursor]!=0)
-      return(false);
+     {
+      ReturnFalse
+     }
    int          n=m_cursor++;
    CBufferFloat *original=m_reference[n];
 
    if(!original)
      {
       if(buffer)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       return(true);
      }
 
    if(CheckPointer(original)==POINTER_INVALID||!m_snapshot[n])
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_index[n]>=0)
      {
       if(original.GetIndex()!=m_index[n]||!NNQCopy(m_context,m_snapshot[n],original))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(original.GetIndex()>=0&&!original.BufferFree())
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(!original.AssignArray((CArrayFloat*)m_snapshot[n]))
-      return(false);
+     {
+      ReturnFalse
+     }
    buffer=original;
 
    return(true);
@@ -31900,7 +31408,9 @@ void SLayerRowsWorkspace::Clear(void)
   {
    for(int i=0;i<ArraySize(m_buffers);i++)
       if(CheckPointer(m_buffers[i])==POINTER_DYNAMIC)
-         delete m_buffers[i];
+        {
+         DeleteObj(m_buffers[i])
+        }
    ArrayResize(m_buffers,0);
    m_context=NULL;
    m_cursor=0;
@@ -31914,7 +31424,9 @@ void SLayerRowsWorkspace::Clear(void)
 bool SLayerRowsWorkspace::Begin(COpenCLMy*context,const uint rows,const ulong owner,const ulong state)
   {
    if(!context||rows==0||rows>16777216||owner==0||state==0)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_context&&m_context!=context)
       Clear();
@@ -31981,8 +31493,9 @@ bool CNeuronBaseOCL::RestoreEvaluationState(SLayerReadState&state)
    if(state.Context()!=OpenCL||!state.GetLink(node)||node!=GetPointer(this)||!state.GetInt(type)||type!=Type()||
       !state.GetInt(train)||!state.GetInt(act)||!state.GetBuffer(Output)||
       !state.GetBuffer(PrevOutput)||!state.GetBuffer(Gradient))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    bTrain=(train!=0);
    activation=(ENUM_ACTIVATION)act;
 
@@ -31995,7 +31508,9 @@ bool CNeuronBaseOCL::ForwardRowsReadOnly(CBufferFloat*source,const uint rows,CBu
                                          const uint input_width,SLayerRowsWorkspace&work,CBufferFloat*output,CBufferFloat*flags)
   {
    if(work.Context()!=OpenCL)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(NNQDense(OpenCL,edge_weights,source,output,flags,rows,input_width,Neurons(),activation));
   }
@@ -32012,14 +31527,16 @@ bool CNeuronConvOCL::ForwardRowsReadOnly(CBufferFloat*source,const uint rows,con
 
    if(!source||vars==0||units==0||rows==0||source.Total()%(rows*vars)!=0||
       state.Context()!=OpenCL||work.Context()!=OpenCL)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint inputs=(uint)source.Total()/(rows*vars);
 
    if(!NNQValid(OpenCL,WeightsConv,(ulong)vars*filters*(width+1))||
       !NNQValid(OpenCL,output,(ulong)rows*vars*units*filters)||!NNQValid(OpenCL,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={WeightsConv,source,output,flags};
    uint         values[]={inputs,units,vars,width,iStep,filters,(uint)activation};
@@ -32035,19 +31552,27 @@ bool CNeuronMultiWindowsConvOCL::ForwardRowsReadOnly(CBufferFloat*source,const u
                                                      const SLayerReadState &state,SLayerRowsWorkspace&work,CBufferFloat*output,CBufferFloat*flags)
   {
    if(iWindow==UINT_MAX||(ulong)iWindow>(ulong)INT_MAX)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!source||rows==0||iVariables==0||source.Total()%(rows*iVariables)!=0||state.Context()!=OpenCL||
       work.Context()!=OpenCL||!NNQValid(OpenCL,output,(ulong)rows*Neurons())||
       !NNQValid(OpenCL,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const int kernel=def_k_DPCCQRowsMultiWindow;
    int       indices[]={WeightsConv.GetIndex(),source.GetIndex(),(int)iWindow,output.GetIndex(),flags.GetIndex()};
 
    for(uint i=0;i<5;i++)
-      if(indices[i]<0||!OpenCL.SetArgumentBuffer(kernel,i,indices[i]))
-         return(false);
+     {
+      if(indices[i]<0)
+        {
+         ReturnFalse
+        }
+      setBuffer(kernel,i,indices[i])
+     }
 
    uint values[]={(uint)source.Total()/(rows*iVariables),(uint)Neurons(),iVariables,
                     (uint)ArraySize(aiWindows),iWindowOut,(uint)activation
@@ -32081,8 +31606,9 @@ bool CNeuronBatchNormOCL::RestoreEvaluationState(SLayerReadState&state)
 
    if(!CNeuronBaseOCL::RestoreEvaluationState(state)||!state.GetInt(count)||
       !state.GetLink(PrevLayer)||!state.GetBuffer(BatchOptions))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    iBatchCount=(int)count;
 
    return(true);
@@ -32099,8 +31625,9 @@ bool CNeuronBatchNormOCL::ForwardRowsReadOnly(CBufferFloat*source,const uint row
    if(state.Context()!=OpenCL||work.Context()!=OpenCL||!NNQValid(OpenCL,source,(ulong)rows*width)||
       !NNQValid(OpenCL,output,(ulong)rows*width)||!NNQValid(OpenCL,flags,rows)||
       !NNQValid(OpenCL,options,(iBatchSize<=1?1:(ulong)width*(optimization==SGD?7:9))))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={source,options,output,flags};
    uint         values[]={width,(optimization==SGD?7U:9U),(uint)activation,(uint)(iBatchSize<=1)};
@@ -32132,10 +31659,14 @@ bool CNeuronLearnabledPE::ForwardRowsReadOnly(CBufferFloat*source,const uint row
    CBufferFloat *pe=work.Take((uint)Neurons());
 
    if(!pe||state.Context()!=OpenCL)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!NNQDense(OpenCL,cInputs.getWeights(),cInputs.getOutput(),pe,flags,1,1,(uint)Neurons(),SIGMOID))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(NNQMap(OpenCL,source,pe,output,flags,rows,(uint)Neurons(),(uint)Neurons(),0,0,0,1));
   }

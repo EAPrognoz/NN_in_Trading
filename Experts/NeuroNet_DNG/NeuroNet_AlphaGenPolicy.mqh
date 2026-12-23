@@ -988,7 +988,7 @@ bool CNeuronAlphaGenTradingPolicyOCL::Backward(CNeuronAlphaGenEvaluatorOCL*evalu
   }
 //+------------------------------------------------------------------+
 #ifdef NN_ALPHAEVAL
-//| Accumulate - Average valid rows within a trading mini-batch     |
+//| Accumulate - Average valid rows within a trading mini-batch      |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenTradingPolicyOCL::Accumulate(bool first,bool finish,bool accept,bool &updated)
   {
@@ -1044,7 +1044,7 @@ bool CNeuronAlphaGenTradingPolicyOCL::Apply(void)
 #endif
   }
 //+------------------------------------------------------------------+
-//| ApplyAdam - Update all four parameter blocks together             |
+//| ApplyAdam - Update all four parameter blocks together            |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenTradingPolicyOCL::ApplyAdam(bool prepared)
   {

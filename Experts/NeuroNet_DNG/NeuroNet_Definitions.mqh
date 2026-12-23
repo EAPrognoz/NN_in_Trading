@@ -85,7 +85,7 @@ int AEHead=0;
 /** Second momentum multiplier of Adam optimization*/
 #define  b2                0.999f
 //+------------------------------------------------------------------+
-//| AdamCorrection - Scale only the adaptive part of an Adam step     |
+//| AdamCorrection - Scale only the adaptive part of an Adam step    |
 //+------------------------------------------------------------------+
 float AdamCorrection(const uint step)
   {
@@ -123,14 +123,15 @@ uint rnd_t=0;
                                           printf("Error of set parameter kernel %s: %d; line %d", context.GetKernelName(kernel), GetLastError(), __LINE__); \
                                           ReturnFalse; }
 #define setArgument(kernel, id, value) setArgumentFor(OpenCL,kernel, id, value)
-#define kernelExecute(kernel,offset,global)  if(!OpenCL.Execute(kernel, global.Size(), offset, global)) { \
+#define kernelExecuteFor(context,kernel,offset,global)  if(!context.Execute(kernel, global.Size(), offset, global)) { \
                                                 string error; \
-                                                CLGetInfoString(OpenCL.GetContext(), CL_ERROR_DESCRIPTION, error); \
-                                                printf("Error of execution kernel %s %s:\n %s", __FUNCTION__, OpenCL.GetKernelName(kernel), error); \
+                                                CLGetInfoString(context.GetContext(), CL_ERROR_DESCRIPTION, error); \
+                                                printf("Error of execution kernel %s %s:\n %s", __FUNCTION__, context.GetKernelName(kernel), error); \
                                                 string  s_global=StringFormat("global = {%d",global[0]); \
                                                 for(uint i=1;i<global.Size();i++) s_global=StringFormat("%s, %d",s_global, global[i]); \
                                                 printf("%s}",s_global); \
                                                 ReturnFalse; }
+#define kernelExecute(kernel,offset,global) kernelExecuteFor(OpenCL,kernel,offset,global)
 #define kernelExecuteLocFor(context,kernel,offset,global,local)  if(!context.Execute(kernel, global.Size(), offset, global, local)) { \
                                                          string error; \
                                                          CLGetInfoString(context.GetContext(), CL_ERROR_DESCRIPTION, error); \

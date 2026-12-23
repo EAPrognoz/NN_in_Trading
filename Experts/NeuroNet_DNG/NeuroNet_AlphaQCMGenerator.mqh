@@ -68,8 +68,8 @@ bool CAlphaQCMGenerator::Configure(COpenCLMy *context,const int candidates,const
      {
       ReturnFalse
      }
-   // In addition to the two shared grids and coefficient row, keep every
-   // packed episode until commit, and reuse one candidate chunk of scratch.
+   //--- In addition to the two shared grids and coefficient row, keep every
+   //--- packed episode until commit, and reuse one candidate chunk of scratch.
    PrintFormat("AlphaQCM generation workspace: FP32 packed=%I64d flags=%d basis=%I64d phi=%I64d projection=%d "
                "scratch_per_candidate=%I64d candidates=%d min_device_bytes=%I64d",
                packed_stride*candidates,candidates,basis,grid,points,work_stride,candidates,
@@ -510,14 +510,14 @@ bool CAlphaQCMProfileSearch::Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],c
    if(actions>AQCM_PROFILE_VOCABULARY)
      {
       ReturnFalseEx(StringFormat("formula vocabulary %I64d exceeds AlphaQCM maximum %d",
-                                 actions,AQCM_PROFILE_VOCABULARY));
+                                 actions,AQCM_PROFILE_VOCABULARY))
      }
    if(channels<1||window<1||window>INT_MAX/channels||max_tokens<2||
       max_tokens>AQCM_PROFILE_MAX_TOKENS||window>INT_MAX/max_tokens||budget<1||
       pool_size<1||horizon<1||horizon>INT_MAX-window-2||
       (score_kind!=AQCM_PROFILE_PEARSON&&score_kind!=AQCM_PROFILE_COVARIANCE))
      {
-      ReturnFalseEx("invalid AlphaQCM formula search geometry or score");
+      ReturnFalseEx("invalid AlphaQCM formula search geometry or score")
      }
 
    bool seen[AQCM_PROFILE_OPERATOR_COUNT];
@@ -527,7 +527,7 @@ bool CAlphaQCMProfileSearch::Configure(const ENUM_AQCM_PROFILE_OPERATOR &ops[],c
       const int op=(int)ops[i];
       if(op<0||op>=AQCM_PROFILE_OPERATOR_COUNT||seen[op])
         {
-         ReturnFalseEx(StringFormat("invalid or duplicate AlphaQCM operator at index %d",i));
+         ReturnFalseEx(StringFormat("invalid or duplicate AlphaQCM operator at index %d",i))
         }
       seen[op]=true;
      }
@@ -708,13 +708,13 @@ bool CAlphaQCMProfileSearch::Episode(const int attempt,float &payload[]) const
   {
    if(m_channels<1||attempt<0||attempt>=m_budget)
      {
-      ReturnFalseEx("invalid AlphaQCM formula attempt index");
+      ReturnFalseEx("invalid AlphaQCM formula attempt index")
      }
    const int stride=4+m_actions;
    const int width=1+m_max_tokens*stride;
    if(ArrayResize(payload,width)!=width)
      {
-      ReturnFalseEx("cannot allocate AlphaQCM Replay episode payload");
+      ReturnFalseEx("cannot allocate AlphaQCM Replay episode payload")
      }
    ArrayInitialize(payload,0.0f);
 
@@ -891,7 +891,7 @@ bool CAlphaQCMProfileSearch::FitWeights(AQCProfileFormula &selected[],const int 
       return(true);
    if((long)count*rows>INT_MAX||(long)count*count>INT_MAX)
      {
-      ReturnFalseEx("AlphaQCM formula pool fit exceeds the supported workspace");
+      ReturnFalseEx("AlphaQCM formula pool fit exceeds the supported workspace")
      }
 
    double columns[];
@@ -900,7 +900,7 @@ bool CAlphaQCMProfileSearch::FitWeights(AQCProfileFormula &selected[],const int 
    if(ArrayResize(columns,count*rows)!=count*rows||
       ArrayResize(gram,count*count)!=count*count||ArrayResize(rhs,count)!=count)
      {
-      ReturnFalseEx("cannot allocate AlphaQCM formula pool fit workspace");
+      ReturnFalseEx("cannot allocate AlphaQCM formula pool fit workspace")
      }
    ArrayInitialize(gram,0.0);
    ArrayInitialize(rhs,0.0);
@@ -937,7 +937,7 @@ bool CAlphaQCMProfileSearch::FitWeights(AQCProfileFormula &selected[],const int 
            {
             if(!MathIsValidNumber(value)||value<=0.0)
               {
-               ReturnFalseEx("invalid AlphaQCM formula pool factorization");
+               ReturnFalseEx("invalid AlphaQCM formula pool factorization")
               }
             gram[offset+i]=MathSqrt(value);
            }
@@ -958,7 +958,7 @@ bool CAlphaQCMProfileSearch::FitWeights(AQCProfileFormula &selected[],const int 
       selected[i].weight=value/gram[i*count+i];
       if(!MathIsValidNumber(selected[i].weight))
         {
-         ReturnFalseEx("nonfinite AlphaQCM formula pool fit weight");
+         ReturnFalseEx("nonfinite AlphaQCM formula pool fit weight")
         }
      }
    return(true);
@@ -975,7 +975,7 @@ bool CAlphaQCMProfileSearch::Select(const float &data[],const float &labels[],co
    if(m_channels<1||rows<1||ArraySize(label_valid)!=stride||
       (long)stride*m_channels!=ArraySize(data)||(long)rows*m_max_tokens>INT_MAX)
      {
-      ReturnFalseEx("invalid AlphaQCM formula training series geometry");
+      ReturnFalseEx("invalid AlphaQCM formula training series geometry")
      }
 
    double work[];
@@ -983,13 +983,13 @@ bool CAlphaQCMProfileSearch::Select(const float &data[],const float &labels[],co
    const int capacity=(int)MathMin(m_pool_size,m_budget);
    if(ArrayResize(work,rows*m_max_tokens)!=rows*m_max_tokens||ArrayResize(selected,capacity)!=capacity)
      {
-      ReturnFalseEx("cannot allocate AlphaQCM formula search workspace");
+      ReturnFalseEx("cannot allocate AlphaQCM formula search workspace")
      }
    for(int row=0;row<rows;++row)
      {
       if(label_valid[row]&&!MathIsValidNumber(labels[row]))
         {
-         ReturnFalseEx(StringFormat("nonfinite AlphaQCM selection label at row %d",row));
+         ReturnFalseEx(StringFormat("nonfinite AlphaQCM selection label at row %d",row))
         }
      }
 
@@ -1046,7 +1046,7 @@ bool CAlphaQCMProfileSearch::Publish(const AQCProfileFormula &formulas[],const i
   {
    if(ArrayResize(m_formulas,count)!=count)
      {
-      ReturnFalseEx("cannot publish AlphaQCM formula pool");
+      ReturnFalseEx("cannot publish AlphaQCM formula pool")
      }
    for(int i=0;i<count;++i)
       m_formulas[i]=formulas[i];
@@ -1071,14 +1071,14 @@ bool CAlphaQCMProfileSearch::Apply(const float &window_data[],float &features[],
   {
    if(m_channels<1||ArraySize(window_data)!=m_channels*m_window)
      {
-      ReturnFalseEx("invalid AlphaQCM formula inference window geometry");
+      ReturnFalseEx("invalid AlphaQCM formula inference window geometry")
      }
    double work[];
    const int size=m_max_tokens*m_window;
    if(ArrayResize(work,size)!=size||ArrayResize(features,m_pool_size)!=m_pool_size||
       ArrayResize(valid,m_pool_size)!=m_pool_size)
      {
-      ReturnFalseEx("cannot allocate AlphaQCM formula inference workspace");
+      ReturnFalseEx("cannot allocate AlphaQCM formula inference workspace")
      }
    ArrayInitialize(features,0.0f);
    ArrayInitialize(valid,false);
@@ -1104,14 +1104,14 @@ bool CAlphaQCMProfileSearch::Forecast(const float &features[],double &value) con
   {
    if(m_attempts==0||ArraySize(features)!=m_pool_size)
      {
-      ReturnFalseEx("AlphaQCM formula forecast requires fitted features");
+      ReturnFalseEx("AlphaQCM formula forecast requires fitted features")
      }
    value=m_intercept;
    for(int i=0;i<Count();++i)
       value+=m_formulas[i].weight*features[i];
    if(!MathIsValidNumber(value))
      {
-      ReturnFalseEx("nonfinite AlphaQCM formula pool forecast");
+      ReturnFalseEx("nonfinite AlphaQCM formula pool forecast")
      }
    return(true);
   }
@@ -1123,7 +1123,7 @@ bool CAlphaQCMProfileSearch::Save(const int file) const
   {
    if(file==INVALID_HANDLE||m_channels<1)
      {
-      ReturnFalseEx("AlphaQCM formula profile is not configured");
+      ReturnFalseEx("AlphaQCM formula profile is not configured")
      }
    dFileWriteUInt(file,AQCM_PROFILE_POOL_MAGIC)
    dFileWriteUInt(file,AQCM_PROFILE_POOL_VERSION)
@@ -1131,7 +1131,7 @@ bool CAlphaQCMProfileSearch::Save(const int file) const
    dFileWriteUInt(file,Count())
    if(FileWriteDouble(file,m_intercept)!=sizeof(double))
      {
-      ReturnFalseEx("cannot write AlphaQCM formula pool intercept");
+      ReturnFalseEx("cannot write AlphaQCM formula pool intercept")
      }
    for(int i=0;i<Count();++i)
      {
@@ -1146,7 +1146,7 @@ bool CAlphaQCMProfileSearch::Save(const int file) const
          FileWriteDouble(file,m_formulas[i].inverse_sd)!=sizeof(double)||
          FileWriteDouble(file,m_formulas[i].weight)!=sizeof(double))
         {
-         ReturnFalseEx("cannot write AlphaQCM formula normalization");
+         ReturnFalseEx("cannot write AlphaQCM formula normalization")
         }
      }
    return(true);
@@ -1159,7 +1159,7 @@ bool CAlphaQCMProfileSearch::Load(const int file)
   {
    if(file==INVALID_HANDLE||m_channels<1||FileSize(file)-FileTell(file)<4*sizeof(uint)+sizeof(double))
      {
-      ReturnFalseEx("invalid AlphaQCM formula checkpoint header");
+      ReturnFalseEx("invalid AlphaQCM formula checkpoint header")
      }
    uint magic=0;
    uint version=0;
@@ -1174,13 +1174,13 @@ bool CAlphaQCMProfileSearch::Load(const int file)
       (attempts!=0&&attempts!=(uint)m_budget)||count>(uint)m_pool_size||count>attempts||
       !MathIsValidNumber(intercept))
      {
-      ReturnFalseEx("incompatible AlphaQCM formula checkpoint header");
+      ReturnFalseEx("incompatible AlphaQCM formula checkpoint header")
      }
 
    AQCProfileFormula restored[];
    if(ArrayResize(restored,(int)count)!=(int)count)
      {
-      ReturnFalseEx("cannot allocate the saved AlphaQCM formula pool");
+      ReturnFalseEx("cannot allocate the saved AlphaQCM formula pool")
      }
    for(int i=0;i<(int)count;++i)
      {
@@ -1188,7 +1188,7 @@ bool CAlphaQCMProfileSearch::Load(const int file)
       dFileReadUInt(file,length)
       if(length<2||length>(uint)m_max_tokens||FileSize(file)-FileTell(file)<length*sizeof(uint)+4*sizeof(double))
         {
-         ReturnFalseEx("invalid AlphaQCM formula checkpoint record");
+         ReturnFalseEx("invalid AlphaQCM formula checkpoint record")
         }
       restored[i].length=(int)length;
 
@@ -1208,7 +1208,7 @@ bool CAlphaQCMProfileSearch::Load(const int file)
          restored[i].inverse_sd<=0.0||!MathIsValidNumber(restored[i].weight)||
          (i>0&&restored[i].score>restored[i-1].score))
         {
-         ReturnFalseEx(StringFormat("invalid saved AlphaQCM formula at slot %d",i));
+         ReturnFalseEx(StringFormat("invalid saved AlphaQCM formula at slot %d",i))
         }
      }
    return(Publish(restored,(int)count,(int)attempts,intercept));

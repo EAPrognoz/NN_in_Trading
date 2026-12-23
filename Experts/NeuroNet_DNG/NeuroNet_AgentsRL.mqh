@@ -1420,10 +1420,14 @@ bool CNeuronACSRM::EnsureRearrangeBuffers(const uint tasks,const uint quantiles)
          continue;
 
       if(!parts[k].BufferInit(sizes[k],0))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!parts[k].BufferCreate(OpenCL))
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    return(true);
@@ -2397,40 +2401,19 @@ bool CNeuronFQF::WeightsUpdate(CNeuronBaseOCL*source,float tau)
 //---
    CNeuronFQF *temp=source;
 
-   if(!cFraction.WeightsUpdate(GetPointer(temp.cFraction),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cFraction,temp,tau)
 
-   if(!cSoftMax.WeightsUpdate(GetPointer(temp.cSoftMax),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cSoftMax,temp,tau)
 
-   if(!cCosine.WeightsUpdate(GetPointer(temp.cCosine),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cCosine,temp,tau)
 
-   if(!cCosineEmbeding.WeightsUpdate(GetPointer(temp.cCosineEmbeding),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cCosineEmbeding,temp,tau)
 
-   if(!cQuantile0.WeightsUpdate(GetPointer(temp.cQuantile0),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cQuantile0,temp,tau)
 
-   if(!cQuantile1.WeightsUpdate(GetPointer(temp.cQuantile1),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cQuantile1,temp,tau)
 
-   if(!cQuantile2.WeightsUpdate(GetPointer(temp.cQuantile2),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cQuantile2,temp,tau)
 
 //---
    return(true);
@@ -2541,20 +2524,11 @@ bool CNeuronPLROCL::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iCount)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCount)
 
-   if(FileWriteInteger(file_handle,iVariables)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iVariables)
 
-   if(FileWriteInteger(file_handle,int(bTranspose))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,bTranspose)
 
 //---
    return(true);
@@ -2641,8 +2615,7 @@ bool CNeuronMarketObserver::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,lay_count,OpenCL,units_count,window,optimization,iBatch)||
       !cLayers.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
 
 //--- piecewise linear representation
@@ -2653,8 +2626,7 @@ bool CNeuronMarketObserver::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !plr.Init(0,lay_count,OpenCL,units_count,window,false,optimization,iBatch)||
       !cLayers.Add(plr))
      {
-      DeleteObj(plr)
-      ReturnFalse
+      DeleteObjAndFalse(plr)
      }
 
 //--- self-Attention for Variables
@@ -2665,8 +2637,7 @@ bool CNeuronMarketObserver::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !att.Init(0,lay_count,OpenCL,units_count,window_key,window,heads,layers,optimization,iBatch)||
       !cLayers.Add(att))
      {
-      DeleteObj(att)
-      ReturnFalse
+      DeleteObjAndFalse(att)
      }
 
 //--- forecast mapping
@@ -2677,8 +2648,7 @@ bool CNeuronMarketObserver::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,lay_count,OpenCL,units_count,forecast,window,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
 
 //--- back transpose forecast
@@ -2689,8 +2659,7 @@ bool CNeuronMarketObserver::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,lay_count,OpenCL,window,forecast,optimization,iBatch)||
       !cLayers.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
 
 //---
@@ -2732,8 +2701,7 @@ bool CNeuronRLAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !psf.Init(0,lay_count,OpenCL,window,units_count,segments,rho,optimization,iBatch)||
          !cLayers.Add(psf))
         {
-         DeleteObj(psf)
-         ReturnFalse
+         DeleteObjAndFalse(psf)
         }
       lay_count++;
      }
@@ -2745,8 +2713,7 @@ bool CNeuronRLAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(n_actions,lay_count,OpenCL,window,window,1,units_count,1,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    conv.SetActivationFunction(GELU);
    lay_count++;
@@ -2756,8 +2723,7 @@ bool CNeuronRLAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !flat.Init(0,lay_count,OpenCL,n_actions,optimization,iBatch)||
       !cLayers.Add(flat))
      {
-      DeleteObj(flat)
-      ReturnFalse
+      DeleteObjAndFalse(flat)
      }
    SetActivationFunction(SIGMOID);
 
@@ -2797,8 +2763,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !flat.Init(0,lay_count,OpenCL,window_kv*units_kv,optimization,iBatch)||
       !cLayers.Add(flat))
      {
-      DeleteObj(flat)
-      ReturnFalse
+      DeleteObjAndFalse(flat)
      }
    lay_count++;
    CNeuronTransposeOCL *transp=new CNeuronTransposeOCL();
@@ -2807,8 +2772,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !transp.Init(0,lay_count,OpenCL,units_kv,window_kv,optimization,iBatch)||
       !cLayers.Add(transp))
      {
-      DeleteObj(transp)
-      ReturnFalse
+      DeleteObjAndFalse(transp)
      }
    lay_count++;
 
@@ -2823,8 +2787,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
             !self.Init(0,lay_count,OpenCL,window,window_key,units_count,heads,optimization,iBatch)||
             !cLayers.Add(self))
            {
-            DeleteObj(self)
-            ReturnFalse
+            DeleteObjAndFalse(self)
            }
          lay_count++;
         }
@@ -2834,8 +2797,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !cross.Init(0,lay_count,OpenCL,window,window_key,units_count,heads,units_kv,window_kv,optimization,iBatch)||
          !cLayers.Add(cross))
         {
-         DeleteObj(cross)
-         ReturnFalse
+         DeleteObjAndFalse(cross)
         }
       lay_count++;
       CResidualConv *ffn=new CResidualConv();
@@ -2844,8 +2806,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
          !ffn.Init(0,lay_count,OpenCL,window,window,units_count,optimization,iBatch)||
          !cLayers.Add(ffn))
         {
-         DeleteObj(ffn)
-         ReturnFalse
+         DeleteObjAndFalse(ffn)
         }
       lay_count++;
      }
@@ -2855,8 +2816,7 @@ bool CNeuronControlAgent::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
       !conv.Init(0,lay_count,OpenCL,window,window,window,units_count,1,optimization,iBatch)||
       !cLayers.Add(conv))
      {
-      DeleteObj(conv)
-      ReturnFalse
+      DeleteObjAndFalse(conv)
      }
    SetActivationFunction(SIGMOID);
 
@@ -3432,10 +3392,7 @@ bool CNeuronPLRMultiAgentsOCL::Save(const int file_handle)
       ReturnFalse
      }
 
-   if(FileWriteInteger(file_handle,iAgents)<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iAgents)
 
    if(!cMinDistance.Save(file_handle))
      {
@@ -4102,11 +4059,7 @@ bool CNeuronMASAAT::calcInputGradients(CNeuronBaseOCL*prevLayer)
       ReturnFalse
      }
 
-   if(cPLR.Activation()!=None)
-      if(!DeActivation(cPLR.getOutput(),cPLR.getGradient(),cPLR.getGradient(),cPLR.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cPLR)
 
 //---
    if(!cTranspose.CalcHiddenGradients(cPLR.AsObject())||
@@ -4115,11 +4068,7 @@ bool CNeuronMASAAT::calcInputGradients(CNeuronBaseOCL*prevLayer)
       ReturnFalse
      }
 
-   if(cTranspose.Activation()!=None)
-      if(!DeActivation(cTranspose.getOutput(),cTranspose.getGradient(),cTranspose.getGradient(),cTranspose.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cTranspose)
 
    if(!prevLayer.CalcHiddenGradients(cTranspose.AsObject()))
      {
@@ -6083,17 +6032,9 @@ bool CNeuronMemoryDistil::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
 //---
-   if(cLSTM.Activation()!=None)
-      if(!DeActivation(cLSTM.getOutput(),cLSTM.getGradient(),cLSTM.getGradient(),cLSTM.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cLSTM)
 
-   if(cMamba.Activation()!=None)
-      if(!DeActivation(cMamba.getOutput(),cMamba.getGradient(),cMamba.getGradient(),cMamba.Activation()))
-        {
-         ReturnFalse
-        }
+   Deactivation(cMamba)
 
 //---
    CBufferFloat *temp=NeuronOCL.getGradient();
@@ -9102,21 +9043,14 @@ bool CNeuronHiSSDLowLevelControler::WeightsUpdate(CNeuronBaseOCL*source,float ta
 
    CNeuronHiSSDLowLevelControler *Source=source;
 
-   if(!cTaskSpecificSkillsEncoder.WeightsUpdate(GetPointer(Source.cTaskSpecificSkillsEncoder),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cTaskSpecificSkillsEncoder,Source,tau)
 
-   if(!cNormalizarion.WeightsUpdate(GetPointer(Source.cNormalizarion),tau))
-     {
-      ReturnFalse
-     }
+   dWeightsUpdate(cNormalizarion,Source,tau)
 
    for(uint i=0;i<cActionDecoder.Size();i++)
-      if(!cActionDecoder[i].WeightsUpdate(GetPointer(Source.cActionDecoder[i]),tau))
-        {
-         ReturnFalse
-        }
+     {
+      dWeightsUpdate(cActionDecoder[i],Source,tau)
+     }
 
 //---
    return(CNeuronConvOCL::WeightsUpdate(source,tau));
@@ -9132,15 +9066,9 @@ bool CNeuronHiSSDLowLevelControler::Save(const int file_handle)
      }
 
 //---
-   if(FileWriteInteger(file_handle,int(iTaskSkills))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iTaskSkills)
 
-   if(FileWriteInteger(file_handle,int(iCommonSkills))<INT_VALUE)
-     {
-      ReturnFalse
-     }
+   dFileWriteUInt(file_handle,iCommonSkills)
 
 //---
    if(!cTaskSpecificSkillsEncoder.Save(file_handle))
@@ -9353,8 +9281,9 @@ bool DPCCReadFinancialDescriptor(CLayerDescription*desc,SDPCCShape&shape,const i
       ArraySize(desc.units)!=5||ArraySize(desc.heads)!=1||desc.windows[0]!=DPCC_CONTRACT_VERSION||
       desc.activation!=None||desc.layers!=0||desc.window!=6||desc.window_out!=13||
       desc.batch==0||(desc.optimization!=SGD&&desc.optimization!=ADAM&&desc.optimization!=ADAM_MINI))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    shape.K=desc.windows[1];
    shape.V=desc.windows[2];
@@ -9373,7 +9302,9 @@ bool DPCCReadFinancialDescriptor(CLayerDescription*desc,SDPCCShape&shape,const i
    SDPCCLayout checked_layout;
 
    if(!DPCCBuildRolloutLayout(shape,checked_layout))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(desc.count==(plans_output?(ulong)shape.M*shape.H*6:(ulong)shape.M*shape.K)&&desc.variables==shape.V&&desc.step==shape.H&&
           desc.heads[0]==shape.Heads&&desc.window==shape.NActions&&desc.window_out==shape.StateSize);
@@ -9828,8 +9759,9 @@ bool CNeuronScenarioRolloutOCL::PrepareScratch(const uint slots)
       !EnsureBuffer(m_batch_validity,(uint)mp)||
       !EnsureBuffer(m_batch_diagnostics,(uint)(mpk*m_shape.H*4))||
       !EnsureBuffer(m_system,(uint)mpk)||!EnsureBuffer(m_aggregate,1))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -9998,16 +9930,21 @@ bool CNeuronScenarioRolloutOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*c
       return(Fail(DPCC_OPENCL_ERROR));
 
    if(!PrepareScratch(m_shape.M))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_fixed=true;
 
    if(!RolloutPlans(source.getOutput(),0,m_shape.M,context,(uint)m_layout.offsets[7],context,
                     m_return_scratch,m_state_scratch,m_violation_scratch,m_diagnostic_scratch))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ReduceValidity(context,(uint)m_layout.offsets[7],m_shape.M,m_violation_scratch,m_validity_scratch))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- pointer publication cannot fail halfway through a GPU copy sequence.
    CBufferFloat *temporary=Output;
@@ -10056,13 +9993,16 @@ bool CNeuronScenarioRolloutOCL::EvaluatePlanBatch(CBufferFloat*plans,uint plan_o
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!PrepareScratch(slot_capacity))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_fixed=true;
 
    if(!RolloutPlans(plans,plan_offset,slot_capacity,slot_active,0,rollout_context,
                     returns_out,states_out,violations_out,m_batch_diagnostics))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(ReduceValidity(slot_active,0,slot_capacity,violations_out,m_batch_validity));
   }
@@ -10131,22 +10071,28 @@ bool CNeuronScenarioRolloutOCL::EvaluateContinuedPlanBatch(CBufferFloat*plans,ui
 
 //--- reuse continued-batch reduction buffers without resizing the proposal workspace.
    if(!ValidateBuffer(m_system,pairs,false)&&!EnsureBuffer(m_system,(uint)pairs))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ValidateBuffer(m_batch_validity,slot_capacity,false)&&
       !EnsureBuffer(m_batch_validity,slot_capacity))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ValidateBuffer(m_aggregate,1)&&!EnsureBuffer(m_aggregate,1))
-      return(false);
+     {
+      ReturnFalse
+     }
    m_fixed=true;
 
    if(!RolloutPlans(plans,plan_offset,slot_capacity,slot_active,0,rollout_context,
                     returns_out,states_out,violations_out,diagnostics_out,
                     continuation,episode_start,episode_horizon,training_floor,step_rewards,executed_mask))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(ReduceValidity(slot_active,0,slot_capacity,violations_out,m_batch_validity));
   }
@@ -10352,8 +10298,9 @@ bool CNeuronScenarioRolloutOCL::EvaluateOneBarWithoutAction(CBufferFloat*rollout
    if(!PrepareOpen(rollout_context,episode_step,episode_horizon,false,state_in,
                    GetPointer(prepared_state),GetPointer(preparation_rewards),status_out,
                    diagnostics_out,token))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(token==0)
      {
@@ -10367,7 +10314,9 @@ bool CNeuronScenarioRolloutOCL::EvaluateOneBarWithoutAction(CBufferFloat*rollout
      }
 
    if(!CommitPreparedNoAction(token,state_out,rewards_out,status_out,diagnostics_out))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!SumAndNormalize(GetPointer(preparation_rewards),rewards_out,rewards_out,1,false,0,0,0,1.0f))
       return(Fail(DPCC_OPENCL_ERROR));
@@ -11173,7 +11122,7 @@ CLayerDescription*CNeuronScenarioRolloutOCL::GetLayerInfo(void)
 
    if(ArrayResize(desc.windows,9)!=9||ArrayResize(desc.units,5)!=5||ArrayResize(desc.heads,1)!=1)
      {
-      delete desc;
+      DeleteObj(desc)
 
       return(NULL);
      }
@@ -11258,7 +11207,9 @@ bool CNeuronPlanProjectionOCL::WorkspaceSizes(ulong&counts[])const
    SDPCCLayout checked;
 
    if(!DPCCBuildRolloutLayout(m_shape,checked)||ArrayResize(counts,DPCC_PW_COUNT)!=DPCC_PW_COUNT)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const ulong mh6=(ulong)m_shape.M*m_shape.H*6;
    const ulong mk=(ulong)m_shape.M*m_shape.K;
@@ -11275,7 +11226,9 @@ bool CNeuronPlanProjectionOCL::WorkspaceSizes(ulong&counts[])const
    for(uint i=0;i<DPCC_PW_COUNT;i++)
      {
       if(values[i]==0||values[i]>INT_MAX)
-         return(false);
+        {
+         ReturnFalse
+        }
       counts[i]=values[i];
      }
 
@@ -11381,7 +11334,9 @@ bool CNeuronPlanProjectionOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
       return(Fail(DPCC_CONTRACT_MISMATCH,true));
 
    if(!ReleaseOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
    OpenCL=open_cl;
    m_shape=candidate;
 
@@ -11398,7 +11353,9 @@ bool CNeuronPlanProjectionOCL::Init(uint numOutputs,uint myIndex,COpenCLMy*open_
    ZeroMemory(m_config);
 
    if(!EnsureWorkspace())
-      return(false);
+     {
+      ReturnFalse
+     }
    m_phase=DPCC_LAYER_SHAPED;
 
    return(Clear());
@@ -11666,7 +11623,9 @@ bool CNeuronPlanProjectionOCL::VerifyProjection(CBufferFloat*context)
       return(Fail(m_rollout.LastStatus()));
 
    if(!Summarize(false,m_work[DPCC_PW_CURRENT],m_work[DPCC_PW_FINAL_ACTIVE]))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const int kernel=def_k_DPCCProjectionPublish;
    CBufferFloat *buffers[]={m_work[DPCC_PW_ORIGINAL],m_work[DPCC_PW_CURRENT],
@@ -11679,8 +11638,9 @@ bool CNeuronPlanProjectionOCL::VerifyProjection(CBufferFloat*context)
 
    if(!BindBuffers(kernel,buffers)||!BindIntegers(kernel,8,values)||
       !ExecuteRows(kernel,m_shape.M)||!ReadCommon(1,common))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- every public generation becomes visible only after all system checks succeed.
    CBufferFloat *temporary=Output;
@@ -11726,7 +11686,9 @@ bool CNeuronPlanProjectionOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*co
    m_fixed=true;
 
    if(!ValidatePlans(source.getOutput(),context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_rollout.EvaluatePlanBatch(m_work[DPCC_PW_CURRENT],0,m_shape.M,
                                    m_work[DPCC_PW_BASE_ACTIVE],context,
@@ -11737,12 +11699,15 @@ bool CNeuronPlanProjectionOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*co
 
    if(!Summarize(false,m_work[DPCC_PW_CURRENT],m_work[DPCC_PW_BASE_ACTIVE])||
       !BuildRepairIndexOrder(context,1))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    uint common=0;
 
    if(!ReadCommon(0,common))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_rollout.EvaluatePlanBatch(m_work[DPCC_PW_CURRENT],0,m_shape.M,
                                    m_work[DPCC_PW_BASE_ACTIVE],context,
@@ -11753,8 +11718,9 @@ bool CNeuronPlanProjectionOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*co
 
    if(!Summarize(false,m_work[DPCC_PW_CURRENT],m_work[DPCC_PW_BASE_ACTIVE])||
       !BuildRepairIndexOrder(context,2)||!ReadCommon(0,common))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- each rejection advances one causal cursor; every acceptance consumes an iteration.
    const ulong wave_bound=((ulong)m_config.projection_max_iterations+1)*
@@ -11764,8 +11730,9 @@ bool CNeuronPlanProjectionOCL::feedForward(CNeuronBaseOCL*source,CBufferFloat*co
      {
       if(!BuildLocalProposals(context)||!EvaluateProposals(context)||!SelectImprovement()||
          !ReadCommon(0,common))
-
-         return(false);
+        {
+         ReturnFalse
+        }
       wave++;
      }
 
@@ -11821,7 +11788,9 @@ bool CNeuronPlanProjectionOCL::SetOpenCLChecked(COpenCLMy*obj)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!ReleaseOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
    OpenCL=obj;
    const ulong count=(ulong)m_shape.M*m_shape.H*6;
 
@@ -12109,7 +12078,9 @@ bool CNeuronPlanProjectionOCL::Load(const int file_handle)
    m_fixed=true;
 
    if(!Clear())
-      return(false);
+     {
+      ReturnFalse
+     }
    UnbindRollout();
 
    return(true);
@@ -12139,7 +12110,7 @@ CLayerDescription*CNeuronPlanProjectionOCL::GetLayerInfo(void)
 
    if(ArrayResize(desc.windows,9)!=9||ArrayResize(desc.units,5)!=5||ArrayResize(desc.heads,1)!=1)
      {
-      delete desc;
+      DeleteObj(desc)
 
       return(NULL);
      }
@@ -12429,7 +12400,9 @@ bool DPCCIndexedNormalV1(const ulong seed,const long decision_time,
    uchar digest[];
 
    if(ArrayResize(bytes,36)!=36)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bytes[0]=68;
    bytes[1]=80;
@@ -12449,7 +12422,9 @@ bool DPCCIndexedNormalV1(const ulong seed,const long decision_time,
          bytes[20+field*4+i]=(uchar)((fields[field]>>(8*i))&255);
 
    if(CryptEncode(CRYPT_HASH_SHA256,bytes,empty_key,digest)!=32||ArraySize(digest)!=32)
-      return(false);
+     {
+      ReturnFalse
+     }
    uint first=0;
    uint second=0;
 
@@ -12463,14 +12438,16 @@ bool DPCCIndexedNormalV1(const ulong seed,const long decision_time,
    const double normal=MathSqrt(-2.0*MathLog(u1))*MathCos(6.283185307179586476925286766559*u2);
 
    if(!MathIsValidNumber(normal))
-      return(false);
+     {
+      ReturnFalse
+     }
    value=(float)normal;
 
    if(!MathIsValidNumber(value))
      {
       value=0;
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -12490,22 +12467,25 @@ bool DPCCBuildIndexedNoiseV1(const ulong seed,const long decision_time,
    ArrayResize(values,0);
 
    if(candidates==0||steps==0||horizon==0)
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong rows=(ulong)horizon*6;
    const ulong step_count=(ulong)steps+1;
 
    if(rows>INT_MAX||step_count>INT_MAX||
       (ulong)candidates>(ulong)INT_MAX/step_count||
       (ulong)candidates*step_count>(ulong)INT_MAX/rows)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint count=(uint)((ulong)candidates*step_count*rows);
 
    if(ArrayResize(values,(int)count)!=(int)count)
      {
       ArrayResize(values,0);
 
-      return(false);
+      ReturnFalse
      }
    uint position=0;
 
@@ -12517,7 +12497,7 @@ bool DPCCBuildIndexedNoiseV1(const ulong seed,const long decision_time,
               {
                ArrayResize(values,0);
 
-               return(false);
+               ReturnFalse
               }
             position++;
            }
@@ -12646,12 +12626,15 @@ bool CNeuronPlanProjectionTraceOCL::TraceSizes(ulong&counts[])const
   {
    if(m_trace_capacity==0||m_trace_capacity>INT_MAX||
       ArrayResize(counts,DPCC_TW_COUNT)!=DPCC_TW_COUNT)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong scalars=(ulong)m_shape.M*m_shape.H*6;
 
    if(scalars==0||scalars>(ulong)INT_MAX/2/m_trace_capacity)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const ulong sizes[]={scalars*2,scalars*2,(ulong)m_shape.M*9*6*2,
                           (ulong)m_shape.M*9*6*2,scalars*2*m_trace_capacity,
@@ -12661,7 +12644,9 @@ bool CNeuronPlanProjectionTraceOCL::TraceSizes(ulong&counts[])const
    for(uint i=0;i<DPCC_TW_COUNT;i++)
      {
       if(sizes[i]==0||sizes[i]>INT_MAX)
-         return(false);
+        {
+         ReturnFalse
+        }
       counts[i]=sizes[i];
      }
 
@@ -12777,7 +12762,9 @@ bool CNeuronPlanProjectionTraceOCL::InitTrace(uint index,COpenCLMy*open_cl,
 
 //--- parent Init calls virtual Clear before the trace buffers exist.
    if(!FreeTraceBuffers())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_trace_capacity=max_frames;
    m_trace_constructing=true;
@@ -12789,7 +12776,9 @@ bool CNeuronPlanProjectionTraceOCL::InitTrace(uint index,COpenCLMy*open_cl,
    m_trace_failed=false;
 
    if(!EnsureTrace())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(Clear());
   }
@@ -12984,10 +12973,14 @@ bool CNeuronPlanProjectionTraceOCL::feedForward(CNeuronBaseOCL*source,CBufferFlo
    m_fixed=true;
 
    if(!ValidatePlans(source.getOutput(),context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_trace_record&&!TraceStage(0,context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_rollout.EvaluatePlanBatch(m_work[DPCC_PW_CURRENT],0,m_shape.M,
                                    m_work[DPCC_PW_BASE_ACTIVE],context,
@@ -12997,17 +12990,25 @@ bool CNeuronPlanProjectionTraceOCL::feedForward(CNeuronBaseOCL*source,CBufferFlo
       return(Fail(m_rollout.LastStatus()));
 
    if(!Summarize(false,m_work[DPCC_PW_CURRENT],m_work[DPCC_PW_BASE_ACTIVE]))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_trace_record&&!TraceStage(1,context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!BuildRepairIndexOrder(context,1))
-      return(false);
+     {
+      ReturnFalse
+     }
    uint common=0;
 
    if(!ReadCommon(0,common))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_rollout.EvaluatePlanBatch(m_work[DPCC_PW_CURRENT],0,m_shape.M,
                                    m_work[DPCC_PW_BASE_ACTIVE],context,
@@ -13018,8 +13019,9 @@ bool CNeuronPlanProjectionTraceOCL::feedForward(CNeuronBaseOCL*source,CBufferFlo
 
    if(!Summarize(false,m_work[DPCC_PW_CURRENT],m_work[DPCC_PW_BASE_ACTIVE])||
       !BuildRepairIndexOrder(context,2)||!ReadCommon(0,common))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- trace before the parent can replace the cursor/order on acceptance.
    const ulong wave_bound=((ulong)m_config.projection_max_iterations+1)*
@@ -13028,16 +13030,24 @@ bool CNeuronPlanProjectionTraceOCL::feedForward(CNeuronBaseOCL*source,CBufferFlo
    while(common==1&&wave<wave_bound)
      {
       if(m_trace_record&&!TraceStage(2,context))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!BuildLocalProposals(context)||!EvaluateProposals(context)||!SelectImprovement())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(m_trace_record&&(!TraceStage(3,context)||!CheckTrace()))
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(!ReadCommon(0,common))
-         return(false);
+        {
+         ReturnFalse
+        }
       wave++;
      }
 
@@ -13045,10 +13055,14 @@ bool CNeuronPlanProjectionTraceOCL::feedForward(CNeuronBaseOCL*source,CBufferFlo
       return(Fail(DPCC_OPENCL_ERROR));
 
    if(!VerifyProjection(context))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_trace_record&&(!TraceStage(4,context)||!CheckTrace()))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -13084,7 +13098,9 @@ bool CNeuronPlanProjectionTraceOCL::BackwardFrame(const uint slot,CBufferFloat*g
       return(TraceFail(m_status));
 
    if(!CheckTrace())
-      return(false);
+     {
+      ReturnFalse
+     }
    m_trace_slots[slot]=3;
 
    return(true);
@@ -13135,7 +13151,9 @@ bool CNeuronPlanProjectionTraceOCL::Clear(void)
          return(TraceFail(DPCC_OPENCL_ERROR));
 
    if(!ReleaseTrace())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(rollout_ready)
       m_phase=DPCC_LAYER_READY;
@@ -13163,7 +13181,9 @@ bool CNeuronPlanProjectionTraceOCL::SetOpenCLChecked(COpenCLMy*obj)
    m_rollout=NULL;
 
    if(!FreeTraceBuffers())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!ReleaseOwned())
       return(TraceFail(m_status));
@@ -13183,7 +13203,9 @@ bool CNeuronPlanProjectionTraceOCL::SetOpenCLChecked(COpenCLMy*obj)
       return(TraceFail(m_status));
 
    if(!EnsureTrace())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(Clear());
   }
@@ -13253,7 +13275,9 @@ bool CNeuronPlanProjectionTraceOCL::Load(const int file_handle)
       return(TraceFail(DPCC_TRACE_CONTRACT_MISMATCH));
 
    if(!FreeTraceBuffers())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    m_trace_capacity=frames;
    m_trace_constructing=true;
@@ -13265,10 +13289,14 @@ bool CNeuronPlanProjectionTraceOCL::Load(const int file_handle)
    m_trace_failed=false;
 
    if(!EnsureTrace())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Clear())
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronPlanProjectionOCL::UnbindRollout();
 
    return(true);
@@ -13282,7 +13310,9 @@ bool CNeuronPlanProjectionTraceOCL::AppendParameterFingerprint(ulong&fingerprint
       return(TraceFail(DPCC_TRACE_CONTRACT_MISMATCH));
 
    if(!CNeuronPlanProjectionOCL::AppendParameterFingerprint(fingerprint))
-      return(false);
+     {
+      ReturnFalse
+     }
    DPCCRolloutHashWord(DPCC_PROJECTION_TRACE_ABI,fingerprint);
    DPCCRolloutHashWord(m_trace_capacity,fingerprint);
 
@@ -13315,14 +13345,16 @@ bool DPCCBuildStepPositionalEncoding(const uint j,const uint J,float&encoding[],
          reason="j";
 
    if(StringLen(reason)!=0)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(ArrayResize(encoding,16)!=16)
      {
       ArrayResize(encoding,0);
       reason="allocation";
 
-      return(false);
+      ReturnFalse
      }
    const double u=(double)j/(double)J;
    const double two_pi=6.28318530717958647692;
@@ -13342,7 +13374,7 @@ bool DPCCBuildStepPositionalEncoding(const uint j,const uint J,float&encoding[],
          ArrayResize(encoding,0);
          reason="numeric";
 
-         return(false);
+         ReturnFalse
         }
       encoding[2*i]=sine_value;
       encoding[2*i+1]=cosine_value;
@@ -13431,10 +13463,14 @@ bool DPCCCompositeLayouts(const SDPCCShape&shape,SDPCCLayout&c_layout,
 
    for(uint i=0;i<(uint)ArraySize(dims);i++)
       if(dims[i]==0||dims[i]>16777216)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(shape.K>64||shape.J>64||shape.NActions!=6||shape.StateSize!=13)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    ulong kvh;
    ulong kh;
@@ -13450,8 +13486,9 @@ bool DPCCCompositeLayouts(const SDPCCShape&shape,SDPCCLayout&c_layout,
       !DPCCRolloutProduct((ulong)shape.M*(shape.J+1),(ulong)shape.H*6,noise)||
       !DPCCRolloutProduct(kh,(ulong)shape.V*(shape.D+1)+1,count)||
       count>(ulong)INT_MAX-61)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    tokens=(uint)count;
    c_layout.version=DPCC_CONTRACT_VERSION;
@@ -13463,7 +13500,9 @@ bool DPCCCompositeLayouts(const SDPCCShape&shape,SDPCCLayout&c_layout,
       c_layout.lengths[i]=sizes[i];
 
       if(sizes[i]>(ulong)INT_MAX-c_layout.total)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       c_layout.total+=sizes[i];
      }
@@ -13471,7 +13510,9 @@ bool DPCCCompositeLayouts(const SDPCCShape&shape,SDPCCLayout&c_layout,
    financial.Depth=0;
 
    if(!DPCCBuildRolloutLayout(financial,r_layout))
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- byte bound for legacy owned RevIN: nine float options per KH4 element.
    const ulong float_limit=(ulong)UINT_MAX/sizeof(float);
@@ -13572,7 +13613,9 @@ bool CNeuronDPCCOCL::SnapshotCompositeContext(CBufferFloat*source,CBufferFloat*s
    const ulong  sizes[]={count,count,count};
 
    if(!CompositeBuffers(buffers,sizes))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={uint(None),count};
    float      reals[];
 
@@ -13602,14 +13645,17 @@ bool CNeuronDPCCOCL::PrepareCompositeNorm(CBufferFloat*context,CNeuronBaseOCL*de
    const ulong  sizes[]={checked_c.total,count,(ulong)count*9,count};
 
    if(!CompositeBuffers(buffers,sizes))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={(uint)checked_c.offsets[3],count};
    float      reals[];
 
    if(!CompositeDispatch(def_k_DPCCCompositeNormOptions,buffers,integers,reals,count)||
       !CompositeReduce(flags,scalar,count))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- existing owned RevIN performs the actual affine restoration, unchanged.
    if(!denorm.FeedForward(decoder)||!denorm.OwnedOutputValid())
@@ -13637,7 +13683,9 @@ bool CNeuronDPCCOCL::PackCompositeR(CBufferFloat*context,CBufferFloat*native,
    const ulong  sizes[]={c.total,r.lengths[0],r.total,r.total};
 
    if(!CompositeBuffers(buffers,sizes))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint integers[]={config.shape.K,config.shape.H,config.shape.M,
                             (uint)c.offsets[4],(uint)c.offsets[7],(uint)r.offsets[7],
@@ -13659,7 +13707,9 @@ bool DPCCDispatchConditionV1(COpenCLMy*context,CBufferFloat*source,CBufferFloat*
    uint        tokens;
 
    if(!context||!DPCCCompositeLayouts(config.shape,c,r,tokens))
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *buffers[]={source,account13,condition,flags};
    const ulong  sizes[]={(ulong)c.offsets[10],13,(ulong)tokens+61,(ulong)tokens+45};
 
@@ -13670,12 +13720,15 @@ bool DPCCDispatchConditionV1(COpenCLMy*context,CBufferFloat*source,CBufferFloat*
          context.GetBufferSize(buffers[i].GetIndex())!=(ulong)buffers[i].Total()*sizeof(float)||
          (i==0&&(ulong)buffers[i].Total()!=sizes[i]&&(ulong)buffers[i].Total()!=c.total)||
          ((i==1||i==2)&&(ulong)buffers[i].Total()!=sizes[i]))
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
       for(uint k=0;k<i;k++)
          if(buffers[i]==buffers[k]||buffers[i].GetIndex()==buffers[k].GetIndex())
-            return(false);
+           {
+            ReturnFalse
+           }
      }
    const uint integers[]={config.shape.K,config.shape.V,config.shape.H,config.shape.D,
                             (uint)c.offsets[1],(uint)c.offsets[2],(uint)c.offsets[3],
@@ -13684,24 +13737,27 @@ bool DPCCDispatchConditionV1(COpenCLMy*context,CBufferFloat*source,CBufferFloat*
    const int kernel=def_k_DPCCCompositeCondition;
 
    for(uint i=0;i<4;i++)
-      if(!context.SetArgumentBuffer(kernel,i,buffers[i].GetIndex()))
-         return(false);
+     {
+      setBufferFor(context,kernel,i,buffers[i].GetIndex())
+     }
 
    for(uint i=0;i<(uint)ArraySize(integers);i++)
-      if(!context.SetArgument(kernel,i+4,integers[i]))
-         return(false);
+     {
+      setArgumentFor(context,kernel,i+4,integers[i])
+     }
    const float scales[]={(float)config.volume_scale,(float)config.price_scale,(float)config.money_scale};
 
    for(uint i=0;i<3;i++)
-      if(!context.SetArgument(kernel,i+13,scales[i]))
-         return(false);
+     {
+      setArgumentFor(context,kernel,i+13,scales[i])
+     }
 
-   if(!context.SetArgument(kernel,16,config.price_basis))
-      return(false);
+   setArgumentFor(context,kernel,16,config.price_basis)
    const uint offset[]={0};
    const uint global[]={tokens+45};
 
-   return(context.Execute(kernel,1,offset,global));
+   kernelExecuteFor(context,kernel,offset,global)
+   return(true);
   }
 //+------------------------------------------------------------------+
 //| DPCCWriteConditionStepV1 - Function DPCCWriteConditionStepV1     |
@@ -13717,8 +13773,9 @@ bool DPCCWriteConditionStepV1(COpenCLMy*context,const uint j,const uint J,
    if(!context||!DPCCBuildStepPositionalEncoding(j,J,encoding,reason)||!condition||
       condition.GetOpenCL()!=context||condition.GetIndex()<0||total>INT_MAX||
       total>(ulong)UINT_MAX/sizeof(float)||(ulong)condition.Total()!=total||byte_offset>UINT_MAX)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(context.BufferWrite(condition.GetIndex(),encoding,(uint)byte_offset,0,16));
   }
@@ -13739,7 +13796,9 @@ bool CNeuronDPCCOCL::PackCompositeCondition(CBufferFloat*context,CBufferFloat*ac
    const ulong  sizes[]={c.total,13,(ulong)tokens+61,(ulong)tokens+45};
 
    if(!CompositeBuffers(buffers,sizes))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!DPCCDispatchConditionV1(OpenCL,context,account13,condition,flags,config))
       return(Fail(DPCC_OPENCL_ERROR));
@@ -13831,8 +13890,9 @@ bool CNeuronDPCCOCL::DescribeAction6(CLayerDescription&desc)const
 
    if(ArrayResize(desc.windows,0)!=0||ArrayResize(desc.heads,0)!=0||
       ArrayResize(desc.units,8)!=8)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint units[]={m_shape.H,m_shape.M,m_shape.Heads,m_shape.K,m_shape.V,
                          m_actor_market_horizon,m_actor_latent_dimension,3
@@ -14018,13 +14078,15 @@ bool CNeuronDPCCOCL::Configure(const SDPCCRuntimeConfig&runtime)
    m_imported=false;
 
    if(!AllocateAction6Workspace())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!Clear())
      {
       PrintFormat("DPCC_ACTION6_CONFIG_FAIL stage=clear status=%d",(int)m_status);
 
-      return(false);
+      ReturnFalse
      }
    const ulong contract=ContractSignature();
 
@@ -14481,8 +14543,9 @@ bool CNeuronDPCCOCL::GetCheckedPlans(CBufferFloat*&plans)const
    if(m_actor_abi!=3||!m_action_candidates_valid||m_failed||m_busy||
       m_action_market_generation==0||m_action_market_generation!=m_action_meta.market_state_id||
       !ValidateAction6Workspace())
-
-      return(false);
+     {
+      ReturnFalse
+     }
    plans=m_plan_source.getOutput();
 
    return(plans!=NULL);
@@ -14497,8 +14560,9 @@ bool CNeuronDPCCOCL::GetCandidateFlags(CBufferFloat*&flags)const
    if(m_actor_abi!=3||!m_action_candidates_valid||m_failed||m_busy||
       m_action_market_generation==0||m_action_market_generation!=m_action_meta.market_state_id||
       !ValidateAction6Workspace())
-
-      return(false);
+     {
+      ReturnFalse
+     }
    flags=m_action_flags;
 
    return(flags!=NULL);
@@ -14527,8 +14591,9 @@ bool CNeuronDPCCOCL::GetOracleCandidateMask(uchar&mask[],uint&horizon)const
       m_action_market_generation==0||m_action_market_generation!=m_action_meta.market_state_id||
       !workspace_valid||active_offset>(ulong)UINT_MAX/sizeof(float)||
       active_offset+(ulong)m_shape.M>(ulong)m_action_context.Total())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    float projection_status[];
    float active[];
@@ -14544,7 +14609,7 @@ bool CNeuronDPCCOCL::GetOracleCandidateMask(uchar&mask[],uint&horizon)const
      {
       ArrayFree(mask);
 
-      return(false);
+      ReturnFalse
      }
 
    for(uint i=0;i<m_shape.M;i++)
@@ -14563,7 +14628,7 @@ bool CNeuronDPCCOCL::GetOracleCandidateMask(uchar&mask[],uint&horizon)const
                         m_action_market_generation,m_action_meta.market_state_id,(int)workspace_valid,
                         active_offset,context_total);
 
-            return(false);
+            ReturnFalse
            }
         }
 
@@ -14600,8 +14665,9 @@ bool CNeuronDPCCOCL::GetSelectedCandidate(uint&candidate)const
    if(m_actor_abi!=3||!m_public_valid||m_failed||m_busy||m_transfer_pending||
       m_action_selected>=m_shape.M||m_action_market_generation==0||
       m_action_market_generation!=m_action_meta.market_state_id)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    candidate=m_action_selected;
 
    return(true);
@@ -14981,7 +15047,7 @@ bool CNeuronDPCCOCL::Action6Affine(CBufferFloat*source,CBufferFloat*destination,
            }
      }
 
-   return(false);
+   ReturnFalse
   }
 //+------------------------------------------------------------------+
 //| MergeAction6ProjectionMask - Retains the native projector's...   |
@@ -15078,14 +15144,14 @@ bool CNeuronDPCCOCL::RunAction6Forward(CNeuronBaseOCL*account,
      {
       PrintFormat("DPCC_ACTION6_FORWARD_FAIL stage=condition_pack status=%d",(int)m_status);
 
-      return(false);
+      ReturnFalse
      }
 
    if(!InitializeAction6Noise())
      {
       PrintFormat("DPCC_ACTION6_FORWARD_FAIL stage=noise_init status=%d",(int)m_status);
 
-      return(false);
+      ReturnFalse
      }
 
    if(!m_denoiser.BeginUnroll(m_action_meta.decision_id,m_shape.J,m_shape.M,bTrain))
@@ -15424,7 +15490,7 @@ bool CNeuronDPCCOCL::BindSelectedPolicyGradient(const ulong decision_id,const ui
      {
       ClearPolicyState();
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -15446,7 +15512,9 @@ bool CNeuronDPCCOCL::Action6GradientStep(const uint mode,CBufferFloat*source,
    const ulong  counts[]={count,count,count,count};
 
    if(!CompositeBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!other||other.GetOpenCL()!=OpenCL||other.GetIndex()<0||
       (ulong)other_offset+count>(ulong)other.Total()||
@@ -15476,7 +15544,9 @@ bool CNeuronDPCCOCL::Action6GradientStep(const uint mode,CBufferFloat*source,
      }
 
    if(!CompositeDispatch(def_k_DPCCAction6GradientStep,kernel_buffers,integers,reals,count))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(CompositeReduce(m_action_flags,m_action_scalar,count));
   }
@@ -15792,7 +15862,9 @@ bool CNeuronDPCCOCL::Action6Profile(const int f,const bool restore,SDPCCConfig&c
    if(restore)
      {
       if(FileReadArray(f,n,0,29)!=29||FileReadArray(f,r,0,11)!=11||n[5]==0||n[5]>64)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       c.shape.K=n[0];
       c.shape.V=n[1];
@@ -15840,15 +15912,20 @@ bool CNeuronDPCCOCL::Action6Profile(const int f,const bool restore,SDPCCConfig&c
       if(ArrayResize(beta,(int)c.shape.J+1)!=(int)c.shape.J+1||
          ArrayResize(schedule_alpha,(int)c.shape.J+1)!=(int)c.shape.J+1||
          ArrayResize(sigma,(int)c.shape.J+1)!=(int)c.shape.J+1)
-
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(FileWriteArray(f,n)!=29||FileWriteArray(f,r)!=11)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(ArraySize(scale)!=109||ArraySize(bias)!=109)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(restore)
      {
@@ -15857,16 +15934,18 @@ bool CNeuronDPCCOCL::Action6Profile(const int f,const bool restore,SDPCCConfig&c
          FileReadArray(f,beta,0,c.shape.J+1)!=c.shape.J+1||
          FileReadArray(f,schedule_alpha,0,c.shape.J+1)!=c.shape.J+1||
          FileReadArray(f,sigma,0,c.shape.J+1)!=c.shape.J+1)
-
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(FileWriteArray(f,c.action_bias)!=6||FileWriteArray(f,c.action_scale)!=6||
          FileWriteArray(f,scale)!=109||FileWriteArray(f,bias)!=109||
          FileWriteArray(f,beta)!=c.shape.J+1||FileWriteArray(f,schedule_alpha)!=c.shape.J+1||
          FileWriteArray(f,sigma)!=c.shape.J+1)
-
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -16288,8 +16367,9 @@ bool CNeuronDPCCOCL::Describe(CLayerDescription&desc,const uint type,
 
    if(ArrayResize(desc.windows,9)!=9||ArrayResize(desc.units,5)!=5||
       ArrayResize(desc.heads,1)!=1)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint windows[]={2,m_shape.K,m_shape.V,m_shape.H,m_shape.D,m_shape.M,m_shape.J,m_shape.E,m_shape.PlanBatch};
    const uint units[]={m_shape.Embedding,m_shape.Heads,m_shape.KeyDimension,6,13};
 
@@ -16577,7 +16657,9 @@ bool CNeuronDPCCOCL::Configure(const SDPCCConfig&config,const SDPCCDecoderCompos
    TrainMode(false);
 
    if(!Clear())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_loading)
      {
@@ -16683,7 +16765,9 @@ bool CNeuronDPCCOCL::Clear(void)
    if(m_actor_abi==3)
      {
       if((m_action_unroll_live||m_action_trace_live)&&!AbortAction6Unroll())
-         return(false);
+        {
+         ReturnFalse
+        }
 
       if(m_failed||m_busy||m_transfer_pending||!m_configured||!ValidateAction6())
          return(Fail(DPCC_CONTRACT_MISMATCH));
@@ -16808,11 +16892,15 @@ bool CNeuronDPCCOCL::SetSnapshotMeta(const SDPCCSnapshotMeta&meta)
 bool CNeuronDPCCOCL::DonorDescriptor(CNeuronBaseOCL*donor,const uint type,const bool allow_single)
   {
    if(!donor||donor.Type()!=(int)type||donor.GetOpenCL()!=OpenCL||!donor.CanStartForward())
-      return(false);
+     {
+      ReturnFalse
+     }
    CLayerDescription *desc=donor.GetLayerInfo();
 
    if(!desc)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const bool result=ArraySize(desc.windows)==9&&ArraySize(desc.units)==5&&
                        desc.windows[0]==2&&desc.windows[1]==m_shape.K&&desc.windows[2]==m_shape.V&&
@@ -16822,7 +16910,7 @@ bool CNeuronDPCCOCL::DonorDescriptor(CNeuronBaseOCL*donor,const uint type,const 
                        desc.units[0]==m_shape.Embedding&&desc.units[1]==m_shape.Heads&&
                        desc.units[2]==m_shape.KeyDimension&&desc.units[3]==6&&desc.units[4]==13&&
                        desc.activation==None&&desc.optimization==ADAM;
-   delete desc;
+   DeleteObj(desc)
 
    return(result);
   }
@@ -16835,23 +16923,30 @@ bool CNeuronDPCCOCL::ReadNormalizer(CNeuronBatchNormOCL*source,float&prepared[])
 
    if(!source||source.Type()!=defNeuronBatchNormOCL||source.GetOpenCL()!=OpenCL||
       source.Neurons()!=4||source.Activation()!=None||source.Optimization()!=ADAM)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *options=source.getBatchOptions();
 
    if(!ValidBuffer(options,36,OpenCL)||!options.BufferRead()||ArrayResize(prepared,36)!=36)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(uint i=0;i<36;i++)
       if(!MathIsValidNumber(options.At(i)))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    for(uint channel=0;channel<4;channel++)
      {
       const uint s=channel*9;
 
       if(options.At(s+1)<=0||options.At(s+3)!=1.0f||options.At(s+4)!=0.0f)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    //--- fixed normalization values only; no donor moments/normalized input.
       for(uint i=0;i<9;i++)
@@ -16871,11 +16966,15 @@ bool CNeuronDPCCOCL::WriteNormalizer(const float&prepared[])
    CBufferFloat *options=m_normalizer.getBatchOptions();
 
    if(ArraySize(prepared)!=36||!ValidBuffer(options,36,OpenCL))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(uint i=0;i<36;i++)
       if(!options.Update((int)i,prepared[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(options.BufferWrite()&&m_normalizer.SetBatchCount(1));
   }
@@ -16891,20 +16990,28 @@ bool CNeuronDPCCOCL::ReadNormalizationSnapshot(float&price_norm[])
    ArrayResize(price_norm,0);
 
    if(m_actor_abi!=2)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(m_failed||!m_configured||!m_imported||m_busy||m_transfer_pending||!ValidateOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
    const ulong before=TrainableStateFingerprint();
    const ulong fixed_before=WeightSignature();
 
    if(before==0||fixed_before==0)
-      return(false);
+     {
+      ReturnFalse
+     }
    float prepared[];
    float snapshot[];
 
    if(!ReadNormalizer(m_normalizer,prepared)||ArrayResize(snapshot,16)!=16)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(uint channel=0;channel<4;channel++)
      {
@@ -16913,7 +17020,9 @@ bool CNeuronDPCCOCL::ReadNormalizationSnapshot(float&price_norm[])
       const float deviation=(float)MathSqrt((double)prepared[source+1]);
 
       if(!MathIsValidNumber(deviation)||deviation<=0)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       snapshot[target]=prepared[source];
       snapshot[target+1]=deviation;
@@ -16927,7 +17036,7 @@ bool CNeuronDPCCOCL::ReadNormalizationSnapshot(float&price_norm[])
      {
       ArrayResize(price_norm,0);
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -17038,7 +17147,9 @@ bool CNeuronDPCCOCL::SetOpenCLChecked(COpenCLMy*target)
       return(target==OpenCL&&SupportsOpenCLChecked());
 
    if(!target||!SupportsOpenCLChecked()||(m_transfer_pending&&target!=m_transfer_target))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_transfer_pending&&target==OpenCL)
       return(ValidateOwned());
@@ -17222,19 +17333,25 @@ bool CNeuronDPCCOCL::AppendParameterFingerprint(ulong&fingerprint)
       const ulong contract=ContractSignature();
 
       if(contract==0)
-         return(false);
+        {
+         ReturnFalse
+        }
       ulong hash=fingerprint;
       DPCCRolloutHashWord(contract,hash);
 
       if(!m_denoiser.AppendFrameTrainingFingerprint(hash))
-         return(false);
+        {
+         ReturnFalse
+        }
       fingerprint=hash;
 
       return(true);
      }
 
    if(m_failed||m_transfer_pending||!m_configured||!ValidateOwned())
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(m_decoder.AppendParameterFingerprint(fingerprint)&&
           m_denoiser.AppendParameterFingerprint(fingerprint)&&
@@ -17279,11 +17396,15 @@ bool CNeuronDPCCOCL::ReadText(const int file_handle,string&value)
    value="";
 
    if(FileTell(file_handle)+INT_VALUE>FileSize(file_handle))
-      return(false);
+     {
+      ReturnFalse
+     }
    const int length=FileReadInteger(file_handle,INT_VALUE);
 
    if(length<=0||length>128)
-      return(false);
+     {
+      ReturnFalse
+     }
    value=FileReadString(file_handle,length);
 
    return(StringLen(value)==length);
@@ -17304,16 +17425,21 @@ bool CNeuronDPCCOCL::WriteProfile(const int f)
                            };
 
    if(FileWriteArray(f,integers)!=ArraySize(integers))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(c.margin_fx_profile!=DPCC_MARGIN_EXTERNAL_V2&&
       (FileWriteInteger(f,(int)c.margin_fx_profile,INT_VALUE)!=INT_VALUE||
        FileWriteInteger(f,(int)c.account_currency_digits,INT_VALUE)!=INT_VALUE))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileWriteInteger(f,(int)m_decoder_composition.embedding,INT_VALUE)!=INT_VALUE)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint graph[]={g.embedding,g.heads,g.key_dimension,g.depth,(uint)g.padding_mask,(uint)g.temporal_mask,
                          p.version,p.training_plan_batch,p.deployment_plan_batch,p.proposal_slots,p.logical_heads,p.key_dimension,
@@ -17321,23 +17447,30 @@ bool CNeuronDPCCOCL::WriteProfile(const int f)
                         };
 
    if(FileWriteArray(f,graph)!=ArraySize(graph))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const double reals[]={c.projection_improvement_atol,c.projection_distance_tie_atol,c.volume_scale,c.price_scale,
                            c.money_scale,c.max_quote_age_seconds,c.max_last_age_seconds,(double)c.risk_parameter,(double)c.mean_weight,(double)c.gamma,(double)c.probability_tolerance
                           };
 
    if(FileWriteArray(f,reals)!=ArraySize(reals))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(uint i=0;i<6;i++)
       if(FileWriteFloat(f,c.action_bias[i])!=sizeof(float)||FileWriteFloat(f,c.action_scale[i])!=sizeof(float))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(FileWriteArray(f,m_beta)!=ArraySize(m_beta)||FileWriteArray(f,m_alpha_bar)!=ArraySize(m_alpha_bar)||
       FileWriteArray(f,m_sigma)!=ArraySize(m_sigma))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const string texts[]={m_decoder_composition.architecture,m_decoder_composition.activation_profile,
                            m_decoder_composition.backward_profile,m_decoder_composition.optimizer_profile,m_decoder_composition.graph_digest,
@@ -17348,7 +17481,9 @@ bool CNeuronDPCCOCL::WriteProfile(const int f)
 
    for(uint i=0;i<(uint)ArraySize(texts);i++)
       if(!WriteText(f,texts[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -17373,7 +17508,9 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    double r[11];
 
    if(FileReadArray(f,n,0,27)!=27||n[5]==0||n[5]>64)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    c.shape.K=n[0];
    c.shape.V=n[1];
@@ -17408,25 +17545,34 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
       financial_envelope==DPCC_HISTORICAL_FX_ENVELOPE_VERSION)
      {
       if(FileTell(f)+2*INT_VALUE>FileSize(f))
-         return(false);
+        {
+         ReturnFalse
+        }
       c.margin_fx_profile=(uint)FileReadInteger(f,INT_VALUE);
       c.account_currency_digits=(uint)FileReadInteger(f,INT_VALUE);
 
       if(c.margin_fx_profile!=(financial_envelope==DPCC_HISTORICAL_FX_ENVELOPE_VERSION?
                                  DPCC_MARGIN_HISTORICAL_CLOSE_V1:DPCC_MARGIN_FOREX_SPOT_V1))
-
-         return(false);
+        {
+         ReturnFalse
+        }
      }
    else
       if(financial_envelope!=DPCC_BINARY_LAYER_VERSION)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(FileTell(f)+INT_VALUE>FileSize(f))
-      return(false);
+     {
+      ReturnFalse
+     }
    decoder.embedding=(uint)FileReadInteger(f,INT_VALUE);
 
    if(FileReadArray(f,g,0,14)!=14||g[4]>1||g[5]>1||g[12]>1||FileReadArray(f,r,0,11)!=11)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    denoiser.graph.embedding=g[0];
    denoiser.graph.heads=g[1];
@@ -17457,7 +17603,9 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
    c.probability_tolerance=(float)r[10];
 
    if(FileTell(f)+12*sizeof(float)>FileSize(f))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(uint i=0;i<6;i++)
      {
@@ -17468,13 +17616,16 @@ bool CNeuronDPCCOCL::ReadProfile(const int f,
 
    if(ArrayResize(beta,count)!=count||ArrayResize(schedule_alpha,count)!=count||ArrayResize(sigma,count)!=count||
       FileReadArray(f,beta,0,count)!=count||FileReadArray(f,schedule_alpha,0,count)!=count||FileReadArray(f,sigma,0,count)!=count)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    string texts[19];
 
    for(uint i=0;i<19;i++)
       if(!ReadText(f,texts[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    decoder.architecture=texts[0];
    decoder.activation_profile=texts[1];
@@ -17704,7 +17855,9 @@ bool CNeuronDPCCOCL::CompositeArithmeticLayout(SDPCCLayout&c,SDPCCLayout&r,uint&
 bool CNeuronDPCCOCL::CompositeArithmeticBuffers(CBufferFloat*&buffers[],const ulong&counts[])
   {
    if(!CompositeBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *scalar=m_work[DPCC_CW_SCALAR];
 
    if(!ValidBuffer(scalar,1,OpenCL))
@@ -17733,7 +17886,9 @@ bool CNeuronDPCCOCL::InitializeCompositeNoise(CBufferFloat*normalized)
    uint        count;
 
    if(!CompositeArithmeticLayout(c,r,count))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *flags=m_work[DPCC_CW_FLAGS];
    CBufferFloat *buffers[]={m_work[DPCC_CW_CONTEXT],m_work[DPCC_CW_ROLLOUT_CONTEXT],normalized,
@@ -17742,7 +17897,9 @@ bool CNeuronDPCCOCL::InitializeCompositeNoise(CBufferFloat*normalized)
    const ulong counts[]={c.total,r.total,count,m_shape.M,m_shape.M,count};
 
    if(!CompositeArithmeticBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={m_shape.M,m_shape.H,m_shape.J,(uint)c.offsets[10],(uint)r.offsets[7]};
    float      reals[];
 
@@ -17781,7 +17938,9 @@ bool CNeuronDPCCOCL::CompositeReverseArithmetic(CBufferFloat*normalized,CBufferF
    const ulong counts[]={count,count,c.total,r.total,count,count};
 
    if(!CompositeArithmeticBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint  integers[]={m_shape.M,m_shape.H,m_shape.J,j,(uint)c.offsets[10],(uint)r.offsets[7]};
    const float reals[]={beta,schedule_alpha,sigma};
 
@@ -17819,7 +17978,9 @@ bool CNeuronDPCCOCL::CompositeActionAffine(CBufferFloat*source,CBufferFloat*dest
    const ulong  counts[]={count,count,r.total,count};
 
    if(!CompositeArithmeticBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={m_shape.M,m_shape.H,(uint)r.offsets[7],direction};
 
    return(CompositeDispatch(def_k_DPCCCompositeActionAffine,buffers,integers,reals,count)&&
@@ -17846,7 +18007,9 @@ bool CNeuronDPCCOCL::MergeCompositeProjectionMask(CBufferFloat*normalized_correc
    const ulong counts[]={r.total,m_shape.M,m_shape.M,count,m_shape.M};
 
    if(!CompositeArithmeticBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={m_shape.M,m_shape.H,(uint)r.offsets[7]};
    float      reals[];
 
@@ -17926,7 +18089,9 @@ bool CNeuronDPCCOCL::BindSnapshotTimes(void)
    const ulong  counts[]={m_c_layout.total,(ulong)m_shape.H*4,(ulong)m_shape.K*m_shape.H};
 
    if(!CompositeBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint integers[]={m_shape.K,m_shape.H,m_shape.E,(uint)m_c_layout.offsets[7],
                             (uint)m_c_layout.offsets[8],(uint)m_c_layout.offsets[9],
@@ -17993,7 +18158,8 @@ ulong CNeuronDPCCOCL::SnapshotFingerprint(void)
    for(uint text_index=0;text_index<2;text_index++)
      {
       DPCCRolloutHashWord(StringLen(texts[text_index]),hash);
-      for(int i=0;i<StringLen(texts[text_index]);i++)DPCCRolloutHashWord(StringGetCharacter(texts[text_index],i),hash);
+      for(int i=0;i<StringLen(texts[text_index]);i++)
+         DPCCRolloutHashWord(StringGetCharacter(texts[text_index],i),hash);
      }
 
    return(hash);
@@ -18027,7 +18193,9 @@ bool CNeuronDPCCOCL::UpdateProjectionSummary(const uint stage)
                           };
 
    if(!CompositeBuffers(buffers,counts))
-      return(false);
+     {
+      ReturnFalse
+     }
    const uint integers[]={m_shape.M,(uint)m_r_layout.offsets[7],stage};
    float      reals[];
 
@@ -18060,8 +18228,9 @@ bool CNeuronDPCCOCL::PadAndValidateDistributions(void)
 
    if(!CompositeBuffers(buffers,counts)||!CompositeDispatch(def_k_DPCCCompositePad,buffers,integers,reals,m_shape.M)||
       !CompositeReduce(m_work[DPCC_CW_FLAGS],m_work[DPCC_CW_SCALAR],m_shape.M))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -18241,8 +18410,9 @@ bool CNeuronDPCCOCL::PrepareDecision(CNeuronBaseOCL*source,CBufferFloat*context)
                                 m_work[DPCC_CW_SCALAR],13)||
       !SnapshotCompositeContext(context,m_work[DPCC_CW_CONTEXT],m_work[DPCC_CW_FLAGS],
                                 m_work[DPCC_CW_SCALAR],(uint)m_c_layout.total)||!BindSnapshotTimes())
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_decoder.Clear()||!m_denoiser.Clear()||!m_rollout.Clear()||!m_projector.Clear()||
       !m_denorm.Clear()||!m_decoder_source.Clear()||!m_plan_source.Clear())
@@ -18250,7 +18420,9 @@ bool CNeuronDPCCOCL::PrepareDecision(CNeuronBaseOCL*source,CBufferFloat*context)
       return(Fail(DPCC_OPENCL_ERROR));
 
    if(!CopyFinitePrefix(m_work[DPCC_CW_CONTEXT],m_decoder_source.getOutput(),(uint)m_c_layout.lengths[0]))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_decoder.FeedForward(m_decoder_source))
       return(Fail(m_decoder.LastStatus()==DPCC_OK?DPCC_OPENCL_ERROR:m_decoder.LastStatus()));
@@ -18261,8 +18433,9 @@ bool CNeuronDPCCOCL::PrepareDecision(CNeuronBaseOCL*source,CBufferFloat*context)
                       m_work[DPCC_CW_FLAGS],m_work[DPCC_CW_SCALAR],m_c_layout,m_r_layout,m_config)||
       !PackCompositeCondition(m_work[DPCC_CW_CONTEXT],m_work[DPCC_CW_ACCOUNT13],m_work[DPCC_CW_CONDITION],
                               m_work[DPCC_CW_FLAGS],m_work[DPCC_CW_SCALAR],m_c_layout,m_config))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    const bool same_bar=m_bar_identity_valid&&m_bar_symbol==m_snapshot.symbol&&
                          m_bar_timeframe==m_snapshot.timeframe&&m_bar_time==(long)m_snapshot.decision_time;
 
@@ -18270,7 +18443,9 @@ bool CNeuronDPCCOCL::PrepareDecision(CNeuronBaseOCL*source,CBufferFloat*context)
       return(Fail(DPCC_CONTRACT_MISMATCH));
 
    if(!CaptureSnapshotIdentity())
-      return(false);
+     {
+      ReturnFalse
+     }
 
 //--- commit once per admitted real bar, not per repeat/key/seed or reverse step.
 //--- clear and failure revoke snapshots/caches but preserve this durable identity.
@@ -18298,7 +18473,9 @@ bool CNeuronDPCCOCL::InitializeNoise(void)
 bool CNeuronDPCCOCL::ReverseStep(const uint j)
   {
    if(!SetCompositeStep(j,m_shape.J,m_work[DPCC_CW_CONDITION],m_tokens))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!m_denoiser.SetContextIdentity(m_snapshot.decision_key,m_decision_serial,
                                      (ulong)m_work[DPCC_CW_CONTEXT].GetIndex()+1))
@@ -18328,7 +18505,9 @@ bool CNeuronDPCCOCL::ProjectCurrent(void)
 bool CNeuronDPCCOCL::MergeProjectionMask(void)
   {
    if(!CompositeActionAffine(m_projector.getOutput(),m_work[DPCC_CW_NEXT_PLAN],1))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(MergeCompositeProjectionMask(m_work[DPCC_CW_NEXT_PLAN]));
   }
@@ -18527,7 +18706,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.layer_or_axes";
 
-      return(false);
+      ReturnFalse
      }
    const uint   plan_count=horizon*actions;
    COpenCLMy    *context=OpenCL;
@@ -18541,14 +18720,14 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.gradient_buffers";
 
-      return(false);
+      ReturnFalse
      }
 
    if(!destination.Fill(0.0f))
      {
       reason="policy.oracle.gradient_clear";
 
-      return(false);
+      ReturnFalse
      }
 
    if(ArraySize(teacher_plan)!=(int)plan_count||ArraySize(valid_steps)!=(int)horizon||
@@ -18556,7 +18735,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.target_shape_or_gamma";
 
-      return(false);
+      ReturnFalse
      }
 
    for(uint i=0;i<plan_count;i++)
@@ -18564,7 +18743,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
         {
          reason=StringFormat("policy.oracle.target_value.%u",i);
 
-         return(false);
+         ReturnFalse
         }
    double discounts[];
 
@@ -18572,7 +18751,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.discount_capacity";
 
-      return(false);
+      ReturnFalse
      }
    double discount=1.0;
    double normalization=0.0;
@@ -18583,7 +18762,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
         {
          reason=StringFormat("policy.oracle.valid_step.%u",h);
 
-         return(false);
+         ReturnFalse
         }
       discounts[h]=discount;
       normalization+=(double)valid_steps[h]*discount;
@@ -18594,14 +18773,14 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.no_discounted_valid_steps";
 
-      return(false);
+      ReturnFalse
      }
 
    if(!actor_values.BufferRead())
      {
       reason="policy.oracle.actor_output_read";
 
-      return(false);
+      ReturnFalse
      }
 
    for(uint i=0;i<plan_count;i++)
@@ -18612,7 +18791,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
         {
          reason=StringFormat("policy.oracle.actor_output.%u",i);
 
-         return(false);
+         ReturnFalse
         }
      }
    const int plan_size=(int)plan_count;
@@ -18625,7 +18804,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.scratch_capacity";
 
-      return(false);
+      ReturnFalse
      }
 
    for(int i=0;i<plan_size;i++)
@@ -18653,7 +18832,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
      {
       reason="policy.oracle.scratch_init";
 
-      return(false);
+      ReturnFalse
      }
    CBufferFloat *scratch[]={GetPointer(target_buffer),GetPointer(weight_buffer),GetPointer(one_buffer),
                               GetPointer(zero_buffer),GetPointer(error_buffer),GetPointer(weighted_buffer),
@@ -18665,7 +18844,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
         {
          reason=StringFormat("policy.oracle.scratch_opencl.%d",i);
 
-         return(false);
+         ReturnFalse
         }
 
    if(!Difference(GetPointer(target_buffer),actor_values,
@@ -18684,7 +18863,7 @@ bool CNeuronDPCCActorOCL::PrepareOracleGradient(const uint horizon,const uint ac
       if(reason=="")
          reason="policy.oracle.gradient_dispatch";
 
-      return(false);
+      ReturnFalse
      }
    reason="";
 
@@ -18732,29 +18911,35 @@ bool CNeuronDPCCActorOCL::SaveActorState(const int handle,const bool training)
   {
    if(handle==INVALID_HANDLE||CheckPointer(WeightsConv)==POINTER_INVALID||WeightsConv.Total()<=0||
       (training&&!ValidateTrainingOwners()))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(FileWriteInteger(handle,Type(),INT_VALUE)!=INT_VALUE||
       FileWriteInteger(handle,Neurons(),INT_VALUE)!=INT_VALUE||
       FileWriteInteger(handle,Activation(),INT_VALUE)!=INT_VALUE)
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(training&&
       (FileWriteInteger(handle,(int)optimization,INT_VALUE)!=INT_VALUE||
        FileWriteInteger(handle,(int)iBatch,INT_VALUE)!=INT_VALUE||
        FileWriteLong(handle,(long)t)!=sizeof(long)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!SaveDPCCParameterBufferOnly(handle,Weights))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(training&&(!SaveDPCCParameterBufferOnly(handle,FirstMomentum)||
                    !SaveDPCCParameterBufferOnly(handle,SecondMomentum)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const int geometry[]={(int)GetWindow(),(int)GetInputStride(),(int)GetFilters(),
                            (int)GetVariables(),(int)GetUnits()
@@ -18762,10 +18947,14 @@ bool CNeuronDPCCActorOCL::SaveActorState(const int handle,const bool training)
 
    for(int i=0;i<ArraySize(geometry);i++)
       if(FileWriteInteger(handle,geometry[i],INT_VALUE)!=INT_VALUE)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(!SaveDPCCParameterBufferOnly(handle,WeightsConv))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(!training||(SaveDPCCParameterBufferOnly(handle,FirstMomentumConv)&&
                         SaveDPCCParameterBufferOnly(handle,SecondMomentumConv)));
@@ -18777,35 +18966,43 @@ bool CNeuronDPCCActorOCL::LoadActorState(const int handle,const bool training,co
   {
    if(handle==INVALID_HANDLE||CheckPointer(WeightsConv)==POINTER_INVALID||WeightsConv.Total()<=0||
       (training&&!ValidateTrainingOwners()))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    ResetLastError();
 
    if(FileReadInteger(handle,INT_VALUE)!=Type()||FileReadInteger(handle,INT_VALUE)!=Neurons()||
       FileReadInteger(handle,INT_VALUE)!=Activation()||GetLastError()!=0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    long step=0;
 
    if(training)
      {
       if(FileReadInteger(handle,INT_VALUE)!=(int)optimization||
          FileReadInteger(handle,INT_VALUE)!=(int)iBatch||GetLastError()!=0)
-
-         return(false);
+        {
+         ReturnFalse
+        }
       step=FileReadLong(handle);
 
       if(GetLastError()!=0||step<0||step>UINT_MAX)
-         return(false);
+        {
+         ReturnFalse
+        }
      }
 
    if(!LoadDPCCParameterBufferOnly(handle,Weights,apply))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(training&&(!LoadDPCCParameterBufferOnly(handle,FirstMomentum,apply)||
                    !LoadDPCCParameterBufferOnly(handle,SecondMomentum,apply)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const int geometry[]={(int)GetWindow(),(int)GetInputStride(),(int)GetFilters(),
                            (int)GetVariables(),(int)GetUnits()
@@ -18813,15 +19010,20 @@ bool CNeuronDPCCActorOCL::LoadActorState(const int handle,const bool training,co
 
    for(int i=0;i<ArraySize(geometry);i++)
       if(FileReadInteger(handle,INT_VALUE)!=geometry[i]||GetLastError()!=0)
-         return(false);
+        {
+         ReturnFalse
+        }
 
    if(!LoadDPCCParameterBufferOnly(handle,WeightsConv,apply))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(training&&(!LoadDPCCParameterBufferOnly(handle,FirstMomentumConv,apply)||
                    !LoadDPCCParameterBufferOnly(handle,SecondMomentumConv,apply)))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(training&&apply)
       t=(uint)step;
@@ -18834,7 +19036,9 @@ bool CNeuronDPCCActorOCL::LoadActorState(const int handle,const bool training,co
 bool CNeuronDPCCActorOCL::AppendDPCCPolicyTrainingFingerprint(ulong&fingerprint)
   {
    if(!ValidateTrainingOwners()||!AppendDPCCPolicyTrainingBaseFingerprint(fingerprint))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const ulong geometry[]={ulong(GetWindow()),ulong(GetInputStride()),ulong(GetFilters()),
                              ulong(GetVariables()),ulong(GetUnits())
@@ -18867,14 +19071,14 @@ bool CNeuronDPCCActorOCL::PrepareActionGradient(CBufferFloat*query_gradient,cons
      {
       reason="online.z.actor_gradient_contract";
 
-      return(false);
+      ReturnFalse
      }
 
    if(!Gradient.Fill(0.0f))
      {
       reason="online.z.actor_gradient_clear";
 
-      return(false);
+      ReturnFalse
      }
    const uint   count=(uint)Output.Total();
    CBufferFloat account_gradient;
@@ -18888,7 +19092,7 @@ bool CNeuronDPCCActorOCL::PrepareActionGradient(CBufferFloat*query_gradient,cons
      {
       reason="online.z.actor_gradient_scratch_init";
 
-      return(false);
+      ReturnFalse
      }
    CBufferFloat *scratch[]={GetPointer(account_gradient),GetPointer(action_gradient),
                               GetPointer(one),GetPointer(zero),GetPointer(factor)
@@ -18899,7 +19103,7 @@ bool CNeuronDPCCActorOCL::PrepareActionGradient(CBufferFloat*query_gradient,cons
         {
          reason="online.z.actor_gradient_scratch_context";
 
-         return(false);
+         ReturnFalse
         }
    const int arguments[]={account_gradient.GetIndex(),(int)account_width,action_gradient.GetIndex(),(int)actions,
                             account_gradient.GetIndex(),0,Gradient.GetIndex(),0,query_gradient.GetIndex()
@@ -18911,7 +19115,7 @@ bool CNeuronDPCCActorOCL::PrepareActionGradient(CBufferFloat*query_gradient,cons
         {
          reason="online.z.actor_gradient_split_argument";
 
-         return(false);
+         ReturnFalse
         }
    uint offset[2]={0,0};
    uint global[2]={1,account_width};
@@ -18926,7 +19130,7 @@ bool CNeuronDPCCActorOCL::PrepareActionGradient(CBufferFloat*query_gradient,cons
       if(reason=="")
          reason="online.z.actor_gradient_dispatch";
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);
@@ -18970,8 +19174,9 @@ bool CNeuronFQF::ForwardRowsReadOnly(CNeuronBaseOCL*input_owner,
    if(Neurons()!=1||!input_owner||input_owner.GetOpenCL()!=OpenCL||state.Context()!=OpenCL||
       work.Context()!=OpenCL||input_owner.Neurons()!=(int)width||n==0||n>defFQF_LOCAL_ARRAY_SIZE||
       !NNQValid(OpenCL,quantiles,(ulong)rows*n)||!NNQValid(OpenCL,fractions,(ulong)rows*n))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *logits=work.Take(rows*n);
    CBufferFloat *cosine=work.Take(rows*n);
@@ -18980,10 +19185,14 @@ bool CNeuronFQF::ForwardRowsReadOnly(CNeuronBaseOCL*input_owner,
    CBufferFloat *hidden=work.Take(rows*(uint)cQuantile1.Neurons());
 
    if(!logits||!cosine||!embedding||!product||!hidden)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!NNQDense(OpenCL,input_owner.getWeights(),source,logits,flags,rows,width,n,None))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *soft_buffers[]={logits,fractions,flags};
    uint         soft_values[]={n};
@@ -18991,18 +19200,23 @@ bool CNeuronFQF::ForwardRowsReadOnly(CNeuronBaseOCL*input_owner,
    float        reals[];
 
    if(!NNQLaunch(OpenCL,def_k_DPCCQRowsSoftmax,soft_buffers,soft_values,reals,soft_global))
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *cos_buffers[]={fractions,cosine,flags};
 
    if(!NNQLaunch(OpenCL,def_k_DPCCQRowsCosine,cos_buffers,soft_values,reals,soft_global))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!NNQDense(OpenCL,cCosine.getWeights(),cosine,embedding,flags,rows,n,width,LReLU)||
       !NNQMap(OpenCL,source,embedding,product,flags,rows,width,width,width,0,0,2)||
       !NNQDense(OpenCL,cQuantile0.getWeights(),product,hidden,flags,rows,width,(uint)cQuantile1.Neurons(),LReLU)||
       !NNQDense(OpenCL,cQuantile1.getWeights(),hidden,quantiles,flags,rows,(uint)cQuantile1.Neurons(),n,None))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(true);
   }
@@ -19015,8 +19229,9 @@ bool CNeuronACSRM::CaptureEvaluationState(SLayerReadState&state)
       !state.PutInt((long)m_rearrangement_ready)||!state.PutInt(m_last_invalid_quantile)||
       !state.PutInt(m_last_invalid_probability)||!state.PutInt(m_last_invalid_mass)||
       !state.PutInt(m_last_spectral_break)||!state.PutInt((long)m_last_srm_invalid))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={GetPointer(m_input_gradient_scratch),GetPointer(m_ordered_quantiles),
                               GetPointer(m_ordered_probabilities),GetPointer(m_rearrange_order),GetPointer(m_ordered_quantiles_gradient),
@@ -19025,7 +19240,9 @@ bool CNeuronACSRM::CaptureEvaluationState(SLayerReadState&state)
 
    for(int i=0;i<7;i++)
       if(!state.PutBuffer(buffers[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(true);
   }
@@ -19035,12 +19252,16 @@ bool CNeuronACSRM::CaptureEvaluationState(SLayerReadState&state)
 bool CNeuronACSRM::RestoreEvaluationState(SLayerReadState&state)
   {
    if(!CNeuronFQF::RestoreEvaluationState(state))
-      return(false);
+     {
+      ReturnFalse
+     }
    long values[7];
 
    for(int i=0;i<7;i++)
       if(!state.GetInt(values[i]))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    m_distribution_gradient_ready=(values[0]!=0);
    m_rearrangement_ready=(values[1]!=0);
@@ -19057,7 +19278,10 @@ bool CNeuronACSRM::RestoreEvaluationState(SLayerReadState&state)
    for(int i=0;i<7;i++)
      {
       CBufferFloat*original=buffers[i];
-      if(!state.GetBuffer(buffers[i])||buffers[i]!=original)return(false);
+      if(!state.GetBuffer(buffers[i])||buffers[i]!=original)
+        {
+         ReturnFalse
+        }
      }
 
    return(true);
@@ -19085,8 +19309,9 @@ bool CNeuronACSRM::SRMRowsReadOnly(CBufferFloat*quantiles,
       work.Context()!=OpenCL||Neurons()!=1||n==0||n>defFQF_LOCAL_ARRAY_SIZE||rows==0||
       !NNQValid(OpenCL,quantiles,(ulong)rows*n)||!NNQValid(OpenCL,fractions,(ulong)rows*n)||
       !NNQValid(OpenCL,scores,rows)||!NNQValid(OpenCL,flags,rows))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *validate[]={quantiles,fractions,flags};
    uint         counts[]={n};
@@ -19094,14 +19319,18 @@ bool CNeuronACSRM::SRMRowsReadOnly(CBufferFloat*quantiles,
    float        tolerance[]={defFQF_PROBABILITY_TOLERANCE};
 
    if(!NNQLaunch(OpenCL,def_k_DPCCQRowsValidate,validate,counts,tolerance,global_rows))
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *q=quantiles;
    CBufferFloat *p=fractions;
 
    if(risk_type!=defSRM_MEAN)
      {
       if((n&(n-1))!=0||OpenCL.GetMaxWorkGroupSize()<(long)n||OpenCL.GetMaxLocalSize(0)<n)
-         return(false);
+        {
+         ReturnFalse
+        }
 
       q=work.Take(rows*n);
       p=work.Take(rows*n);
@@ -19109,7 +19338,9 @@ bool CNeuronACSRM::SRMRowsReadOnly(CBufferFloat*quantiles,
       CBufferFloat *diagnostics=work.Take(rows*defFQF_DIAGNOSTIC_FLOATS);
 
       if(!q||!p||!order||!diagnostics)
-         return(false);
+        {
+         ReturnFalse
+        }
       CBufferFloat *buffers[]={quantiles,fractions,q,p,order,diagnostics};
 
       for(uint i=0;i<6;i++)
@@ -19130,15 +19361,18 @@ bool CNeuronACSRM::SRMRowsReadOnly(CBufferFloat*quantiles,
       !OpenCL.SetArgument(def_k_FQF_SRMForward,3,risk_type)||
       !OpenCL.SetArgument(def_k_FQF_SRMForward,4,risk_parameter)||
       !OpenCL.SetArgument(def_k_FQF_SRMForward,5,mean_weight))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    uint offset[]={0,0};
    uint global[]={n,rows};
    uint local[]={n,1};
 
    if(OpenCL.GetMaxWorkGroupSize()<(long)n||OpenCL.GetMaxLocalSize(0)<n)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    kernelExecuteLoc(def_k_FQF_SRMForward,offset,global,local)
 
@@ -19209,15 +19443,16 @@ bool NNQCaptureCritic(CNet*critic,SLayerReadState&state,const ulong owner,const 
   {
    if(!NNQCriticGraph(critic)||!state.Begin(critic.GetOpenCL(),owner,state_id)||
       !state.PutInt((long)critic.WeightsUpdateEnabled()))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<5;i++)
       if(!critic.Layer(i).CaptureEvaluationState(state))
         {
          state.Clear();
 
-         return(false);
+         ReturnFalse
         }
 
    return(true);
@@ -19228,16 +19463,22 @@ bool NNQCaptureCritic(CNet*critic,SLayerReadState&state,const ulong owner,const 
 bool NNQRestoreCritic(CNet*critic,SLayerReadState&state)
   {
    if(!NNQCriticGraph(critic)||state.Context()!=critic.GetOpenCL())
-      return(false);
+     {
+      ReturnFalse
+     }
    state.Rewind();
    long update=0;
 
    if(!state.GetInt(update))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    for(int i=0;i<5;i++)
       if(!critic.Layer(i).RestoreEvaluationState(state))
-         return(false);
+        {
+         ReturnFalse
+        }
 
    return(state.Complete()&&critic.SetWeightsUpdate(update!=0));
   }
@@ -19265,18 +19506,22 @@ bool NNQEvaluateCriticRows(CNet*critic,
    if(!NNQCriticGraph(critic)||state.Context()!=critic.GetOpenCL()||state.Owner()==0||state.State()==0||
       !work.Begin(critic.GetOpenCL(),rows,state.Owner(),state.State())||
       NNQOwnedByCritic(critic,scores)||NNQOwnedByCritic(critic,numeric_flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
    COpenCLMy *context=critic.GetOpenCL();
 
    if(!NNQValid(context,account13,13)||!NNQValid(context,plans,(ulong)rows*horizon*6)||
       !NNQValid(context,numeric_flags,rows)||!NNQValid(context,scores,rows)||horizon==0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    CBufferFloat *query=work.Take(rows*19);
 
    if(!query)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={account13,plans,query,numeric_flags};
    uint         values[]={horizon};
@@ -19284,7 +19529,9 @@ bool NNQEvaluateCriticRows(CNet*critic,
    float        reals[];
 
    if(!NNQLaunch(context,def_k_DPCCQRowsJoin,buffers,values,reals,global))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CNeuronScenarioCrossAttention *cross=dynamic_cast<CNeuronScenarioCrossAttention*>(critic.Layer(1));
    CNeuronConvOCL                *conv=dynamic_cast<CNeuronConvOCL*>(critic.Layer(2));
@@ -19295,22 +19542,27 @@ bool NNQEvaluateCriticRows(CNet*critic,
    CLayerDescription             *head_info=head.GetLayerInfo();
 
    if(!head_info)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    const uint n=head_info.window_out;
-   delete head_info;
+   DeleteObj(head_info)
    CBufferFloat *quantiles=work.Take(rows*n);
    CBufferFloat *fractions=work.Take(rows*n);
 
    if(!trunk||!projection||!dense||!quantiles||!fractions)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!cross.ForwardRowsReadOnly(query,rows,z,log_u,pi,forecast_type,state,work,trunk,numeric_flags)||
       !conv.ForwardRowsReadOnly(trunk,rows,state,work,projection,numeric_flags)||
       !critic.Layer(3).ForwardRowsReadOnly(projection,rows,conv.getWeights(),(uint)conv.Neurons(),work,dense,numeric_flags)||
       !head.ForwardRowsReadOnly(critic.Layer(3),dense,rows,state,work,quantiles,fractions,numeric_flags))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    return(head.SRMRowsReadOnly(quantiles,fractions,rows,risk_type,risk_parameter,mean_weight,work,scores,numeric_flags));
   }
@@ -19323,8 +19575,9 @@ bool NNQRankCriticRows(COpenCLMy*context,CBufferFloat*q1,CBufferFloat*q2,CBuffer
    if(rows==0||rows>16777216||!NNQValid(context,q1,rows)||!NNQValid(context,q2,rows)||
       !NNQValid(context,candidate_flags,rows)||!NNQValid(context,numeric_flags,rows)||
       !NNQValid(context,scores,rows)||!NNQValid(context,selected,1))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={q1,q2,candidate_flags,numeric_flags,scores,selected};
    uint         values[]={rows};
@@ -19352,19 +19605,23 @@ bool NNQSelectedPolicyGradient(CNet*critic,
    if(!NNQCriticGraph(critic)||!market||market.GetOpenCL()!=critic.GetOpenCL()||
       state.Context()!=critic.GetOpenCL()||!market.Layer(6)||!MathIsValidNumber(upstream)||!market.IsOpenCLTransferReady()||
       market.WeightsUpdateEnabled()||state.Owner()==0||state.State()==0)
-
-      return(false);
+     {
+      ReturnFalse
+     }
    CNeuronScenarioForecast *forecast=dynamic_cast<CNeuronScenarioForecast*>(market.Layer(6));
 
    if(!forecast||(forecast.Type()!=defNeuronScenarioForecast&&forecast.Type()!=defNeuronScenarioForecastPriceOCL))
-      return(false);
+     {
+      ReturnFalse
+     }
    COpenCLMy *context=critic.GetOpenCL();
 
    if(!work.Begin(context,1,state.Owner(),state.State())||!NNQValid(context,account13,13)||
       !NNQValid(context,action6,6)||!NNQValid(context,action_gradient,6)||
       NNQOwnedByCritic(critic,action_gradient))
-
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *query=work.Take(19);
    CBufferFloat *flags=work.Take(1);
@@ -19372,7 +19629,9 @@ bool NNQSelectedPolicyGradient(CNet*critic,
    CBufferFloat *gradient=work.Take(1);
 
    if(!query||!flags||!srm||!gradient||!flags.Fill(0)||!gradient.Fill(upstream))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    CBufferFloat *buffers[]={account13,action6,query,flags};
    uint         values[]={1};
@@ -19380,10 +19639,14 @@ bool NNQSelectedPolicyGradient(CNet*critic,
    float        reals[];
 
    if(!NNQLaunch(context,def_k_DPCCQRowsJoin,buffers,values,reals,global)||!query.BufferRead()||!flags.BufferRead()||flags.At(0)!=0)
-      return(false);
+     {
+      ReturnFalse
+     }
 
    if(!NNQRestoreCritic(critic,state))
-      return(false);
+     {
+      ReturnFalse
+     }
 
    bool ok=false;
    do
@@ -19413,7 +19676,7 @@ bool NNQSelectedPolicyGradient(CNet*critic,
      {
       action_gradient.Fill(0);
 
-      return(false);
+      ReturnFalse
      }
 
    return(true);

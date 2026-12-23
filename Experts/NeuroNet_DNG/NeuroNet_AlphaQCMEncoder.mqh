@@ -370,7 +370,8 @@ void CNeuronAlphaQCMEncoderOCL::ReleaseWorkspace(void)
    ReleaseInput(m_taus);
    for(int i=0;i<AQX_COUNT;i++)
      {
-      if(m_work[i].GetIndex()>=0) m_work[i].BufferFree();
+      if(m_work[i].GetIndex()>=0)
+         m_work[i].BufferFree();
       m_work[i].Shutdown();
      }
    m_bound=false; m_prepared=-1; m_forward_ready=false; m_gradient_ready=false;
@@ -688,8 +689,8 @@ bool CNeuronAlphaQCMEncoderOCL::RunBackward(void)
    return(true);
   }
 
-// Both CNet reverse passes visit the layer. Only calcInputGradients accumulates.
-// Discrete token input has no upstream derivative.
+//--- Both CNet reverse passes visit the layer. Only calcInputGradients accumulates.
+//--- Discrete token input has no upstream derivative.
 //+------------------------------------------------------------------+
 //| calcInputGradients - Accumulate encoder gradients                |
 //+------------------------------------------------------------------+
@@ -763,7 +764,8 @@ bool CNeuronAlphaQCMEncoderOCL::Preflight(const int flags,const int offset,const
 
    for(int i=0;i<AQX_FLAGS;i++)
      {
-      if(m_work[i].GetIndex()<0) continue;
+      if(m_work[i].GetIndex()<0)
+         continue;
       setBuffer(k,0,m_work[i].GetIndex())
       setBuffer(k,1,out)
       setArgument(k,2,count)
@@ -905,8 +907,8 @@ bool CNeuronAlphaQCMEncoderOCL::Load(const int handle)
    return(true);
   }
 
-// Validate the exact CArrayFloat/CBufferFloat framing emitted by the donor.
-// Inspection and TRAIN restore share this bounded streaming validation.
+//--- Validate the exact CArrayFloat/CBufferFloat framing emitted by the donor.
+//--- Inspection and TRAIN restore share this bounded streaming validation.
 //+------------------------------------------------------------------+
 //| AQCReadNetworkSpan - Validate a serialized float buffer          |
 //+------------------------------------------------------------------+
@@ -1037,8 +1039,7 @@ bool AQCBuildEncoderGraph(CNet *net,COpenCLMy *context,const int length,const in
    if(!sequence||!encoder)
      {
       DeleteObj(sequence)
-      DeleteObj(encoder)
-      ReturnFalse
+      DeleteObjAndFalse(encoder)
      }
 
    sequence.type=defNeuronBaseOCL;
@@ -1054,13 +1055,11 @@ bool AQCBuildEncoderGraph(CNet *net,COpenCLMy *context,const int length,const in
    if(!descriptions.Add(sequence))
      {
       DeleteObj(sequence)
-      DeleteObj(encoder)
-      ReturnFalse
+      DeleteObjAndFalse(encoder)
      }
    if(!descriptions.Add(encoder))
      {
-      DeleteObj(encoder)
-      ReturnFalse
+      DeleteObjAndFalse(encoder)
      }
 
    if(!net.UseOpenCLRuntime(context)||!net.Create(GetPointer(descriptions)))
