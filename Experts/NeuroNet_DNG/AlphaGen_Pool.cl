@@ -512,6 +512,19 @@ inline float AGPoolAffine(float x,__global const float *s)
    return((x / s[0]-s[1]) / s[2]-s[3]) / s[4];
   }
 
+//+------------------------------------------------------------------+
+//| AGFactorValue - Limit factor exposure after standardization       |
+//+------------------------------------------------------------------+
+inline float AGFactorValue(const float z)
+  {
+#if AE_FACTOR_LIMIT > 0
+   const float limit=(float)AE_FACTOR_LIMIT;
+   return(isfinite(z)?clamp(z,-limit,limit):z);
+#else
+   return(z);
+#endif
+  }
+
 //--- scratch layout: stack W*T, validity max(W*T,3*(T+1)), result W,
 //--- status W, target W, target-valid W, standardized-target N, target-stat 7,
 //--- standardized columns (K+1)*N, solve (K+1)*(K+2), weights K+1, metrics 3.
@@ -613,6 +626,11 @@ inline int AGPoolFitCached(__global const float*market,__global const float*cfg,
       else
          AGPoolEvaluate(market,record+5,(int)record[0],cfg,stack,valid,raw,status);
       AGPoolStandardize(raw,status,offset,n,cfg,z+j*n,record+5+t,0);
+#if AE_FACTOR_LIMIT > 0
+      if(record[10+t]==AG_OK)
+         for(int i=0;i<n;i++)
+            z[j*n+i]=AGFactorValue(z[j*n+i]);
+#endif
 
       if(record[10+t]!=AG_OK)
          return(int)record[10+t];
@@ -841,7 +859,7 @@ inline void AGPoolCopyGroup(__global const float*source,__global float*destinati
 //+------------------------------------------------------------------+
 inline void AGPoolStandardizeGroup(__global const float*input,__global const float*validity,
                                    const int      offset,const int count,__global const float*cfg,
-                                   __global float *normalized,__global float*statistics,
+                                   __global float *normalized,__global float*statistics,const bool factor,
                                    __local float  *reduce)
   {
    int lane=get_local_id(0);
@@ -928,7 +946,10 @@ inline void AGPoolStandardizeGroup(__global const float*input,__global const flo
    float sd=sqrt(variance);
 
    for(int i=lane;i<count;i+=lanes)
-      normalized[i]=((input[offset+i]/a-origin)/b-mean)/sd;
+     {
+      const float z=((input[offset+i]/a-origin)/b-mean)/sd;
+      normalized[i]=factor?AGFactorValue(z):z;
+     }
 
    if(lane==0)
      {
@@ -1244,7 +1265,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
 
    if(invalid>0.0f)
       return(AG_TECHNICAL);
-   AGPoolStandardizeGroup(target,tv,offset,n,cfg,y,yst,reduce);
+   AGPoolStandardizeGroup(target,tv,offset,n,cfg,y,yst,false,reduce);
 
    if(yst[5]!=AG_OK)
       return(AG_SKIP);
@@ -1298,7 +1319,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
          AGFormulaEvaluate(market,record+5,(int)record[0],cfg,stack,valid,raw,status,1,shared);
          BarrierGlob
         }
-      AGPoolStandardizeGroup(raw,status,offset,n,cfg,z+j*n,record+5+t,reduce);
+      AGPoolStandardizeGroup(raw,status,offset,n,cfg,z+j*n,record+5+t,true,reduce);
 
       //--- snapshot the branch result before a rejected transaction restores bank records.
       int column_status=(int)record[10+t];
@@ -1322,7 +1343,7 @@ inline int AGPoolFitGroup(__global const float*market,__global const float*cfg,
       status[i]=AG_OK;
      }
    BarrierGlob
-   AGPoolStandardizeGroup(raw,status,0,n,cfg,target,yst,reduce);
+   AGPoolStandardizeGroup(raw,status,0,n,cfg,target,yst,false,reduce);
    float ic=0.0f;
 
    if(yst[5]==AG_OK)
@@ -1902,7 +1923,7 @@ __kernel void AGPoolSignal(__global const float*market,__global const float*cfg,
          for(int j=0;j<(int)bank[0];j++)
            {
             __global float*record=bank+10+j*stride;
-            sum+=record[12+t]*AGPoolAffine(evaluated[(size_t)j*w*2+row],record+5+t);
+            sum+=record[12+t]*AGFactorValue(AGPoolAffine(evaluated[(size_t)j*w*2+row],record+5+t));
            }
          shifted[0]=sum;
         }
@@ -2060,6 +2081,13 @@ inline int AEIssue(float status,int row)
    return(status==AG_INVALID||(status==AG_SKIP&&row>=AE_FIRST)?1:AE_EVAL+1);
   }
 //+------------------------------------------------------------------+
+//| AEFitOffset - FIT transform and peak for each new P1 column      |
+//+------------------------------------------------------------------+
+inline int AEFitOffset(const int rank)
+  {
+   return(3*AE_K+1+RCtoFlat(rank,0,AE_K,5,0));
+  }
+//+------------------------------------------------------------------+
 //| AEColumns - Canonical factor order and frozen FIT scaling        |
 //+------------------------------------------------------------------+
 __kernel void AEColumns(__global const float *market,__global const float *cfg,
@@ -2127,6 +2155,9 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
          status[i]=isfinite(raw[i])?AG_OK:AG_TECHNICAL;
         }
    BarrierGlob
+#if AE_FACTOR_LIMIT > 0
+   float peak=0;
+#endif
    int slot=target?2*AE_K:is_new*AE_K+rank;
    int bad=0;
    float scale=0;
@@ -2160,7 +2191,29 @@ __kernel void AEColumns(__global const float *market,__global const float *cfg,
    if(lane==0)
       meta[slot==2*AE_K?3*AE_K:slot]=issues>AE_EVAL?-2:issues>0?-1:sd>1e-7f;
    for(int i=AE_FIRST+lane;i<=AE_LAST;i+=64)
-      x[RCtoFlat(slot,i,2*AE_K+1,w,0)]=target&&i>AE_GAP?raw[i]:(sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0);
+     {
+      float z=i!=AE_GAP&&sd>1e-7f&&issues==0?((raw[i]/scale-origin)-mean)/sd:0;
+      x[RCtoFlat(slot,i,2*AE_K+1,w,0)]=target?(i>AE_GAP?raw[i]:z):AGFactorValue(z);
+#if AE_FACTOR_LIMIT > 0
+      peak=fmax(peak,fabs(z));
+#endif
+     }
+#if AE_FACTOR_LIMIT > 0
+   if(is_new&&!target)
+     {
+      BarrierLoc
+      peak=LocalMax(peak,0,tree);
+      if(!lane)
+        {
+         const int pos=AEFitOffset(rank);
+         meta[pos]=scale;
+         meta[pos+1]=origin;
+         meta[pos+2]=mean;
+         meta[pos+3]=sd;
+         meta[pos+4]=peak;
+        }
+     }
+#endif
   }
 //+------------------------------------------------------------------+
 //| AECorrelation - Signed Pearson or exact midrank correlation      |
@@ -2532,8 +2585,15 @@ __kernel void AEStability(__global float *noise,__global const float *cfg,
       for(int i=lane;i<AE_BLOCK;i+=64)
         {
          int row=AE_SCORE+j*AE_BLOCK+i;
+#if AE_FACTOR_LIMIT > 0
+         const int pos=AEFitOffset(held);
+         const float sd=meta[pos+3];
+         a[i]=sd>1e-7f?AGFactorValue((clean[row]/meta[pos]-meta[pos+1]-meta[pos+2])/sd):0;
+         b[i]=sd>1e-7f?AGFactorValue((raw[row]/meta[pos]-meta[pos+1]-meta[pos+2])/sd):0;
+#else
          a[i]=clean[row];
          b[i]=raw[row];
+#endif
          issues+=AEIssue(status[row],row);
         }
       float issue=LocalSumRaw(issues,0,tree);
@@ -2738,6 +2798,15 @@ __kernel void AEReward(__global const float *x,__global const float *meta,__glob
    if(!lane)
      {
       float reward=0.5f*(mode==1?score[1]:mode<=3?gp:min(gp,0.0f)+pos*u*s);
+#if AE_FACTOR_LIMIT > 0
+      // Penalize only the retained candidate using its pre-clip FIT/SCORE peak.
+      if(held>=0&&meta[AE_K+held]>0)
+        {
+         const float peak=meta[AEFitOffset(held)+4];
+         if(peak>AE_FACTOR_LIMIT&&isfinite(reward))
+            reward=fmax(-1.0f,reward-(1.0f-(float)AE_FACTOR_LIMIT/peak));
+        }
+#endif
       if(held>=0&&meta[AE_K+held]==-1)
          reward=-1;
       int valid=meta[3*AE_K]==1&&isfinite(gp+ga+reward)&&fabs(reward)<=1.00001f;

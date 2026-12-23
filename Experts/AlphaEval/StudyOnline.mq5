@@ -18,6 +18,9 @@ input bool ClipTradeExample=false; // Limit the L2 norm before mini-batch averag
 #define ALPHAGEN_CLIP_TRADE_EXAMPLE ClipTradeExample
 input bool CutReversalGAE=true;   // Stop GAE carry on a direct position reversal
 #define ALPHAGEN_CUT_REVERSAL CutReversalGAE
+input bool WideActor=false; // Use 128 shared units in the final hidden layer of new models
+#define ALPHAEVAL_WIDE_ACTOR WideActor
+input datetime FirstBar=0; // Earliest H1 bar eligible in the tester
 #include "Trajectory.mqh"
 //+------------------------------------------------------------------+
 //| OnInit - Start the selected application                          |
@@ -33,6 +36,9 @@ int OnInit()
 //+------------------------------------------------------------------+
 void OnTick()
   {
+//--- A timer event can precede the first quote of the requested interval.
+   if(FirstBar>0&&MQLInfoInteger(MQL_TESTER)&&iTime(_Symbol,TimeFrame,0)<FirstBar)
+      return;
    if(!!Gen)
       Gen.Tick();
    else if(!!Qcm)

@@ -33,7 +33,7 @@ inline float AQTileReduce(const float value,const int width,const int operation,
 //+------------------------------------------------------------------+
 inline int AQNormalize(__global const float *x,__global const float *status,const int n,
                        __global const float *cfg,__global float *z,__global float *stats,
-                       const int width,const bool active,const bool prepared,__local float *reduce)
+                       const int width,const bool active,const bool prepared,const bool factor,__local float *reduce)
   {
    const int part=get_local_id(0)%width;
    float bad=n;
@@ -106,7 +106,10 @@ inline int AQNormalize(__global const float *x,__global const float *status,cons
       const float sd=sqrt(variance);
 
       for(int i=part;i<n;i+=width)
-         z[i]=((x[i]/scale-origin)/amplitude-mean)/sd;
+        {
+         const float value=((x[i]/scale-origin)/amplitude-mean)/sd;
+         z[i]=factor?AGFactorValue(value):value;
+        }
       if(part==0)
         {
          stats[0]=scale;
@@ -202,7 +205,7 @@ inline int AQRidge(__global const float *z,__global const float *target,int n,in
      }
 
    BarrierGlob
-   int status=AQNormalize(raw,valid,n,cfg,normalized,stats,lanes,true,false,reduce);
+   int status=AQNormalize(raw,valid,n,cfg,normalized,stats,lanes,true,false,false,reduce);
    if(status!=AG_OK&&status!=AG_SKIP)return(status);
    float dot=0;
    if(status==AG_OK)
@@ -359,7 +362,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
                    (isfinite(raw[i])?AG_OK:AQ_POOL_NUMERIC_ERROR):AG_TECHNICAL;
         }
       BarrierGlob
-       status=AQNormalize(raw,valid,n,cfg,y,stats,lanes,true,false,reduce);
+       status=AQNormalize(raw,valid,n,cfg,y,stats,lanes,true,false,false,reduce);
        AQRefreshFailure(work,1,status,-1,offset,n,raw,valid);
        const int width=min(8,lanes/2);
       const int columns=lanes/width;
@@ -373,7 +376,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
          __global const float *series=values+(size_t)column*2*span;
          __global const float *x=series+(span-w)+offset;
          int result=AQNormalize(x,x+span,n,cfg,z+column*n,scratch+10+column*stride+5+t,
-                                width,active,true,reduce);
+                                width,active,true,true,reduce);
          if(refit)
            {
             // The fit excludes the last horizon, but the signal must cover it.
@@ -461,7 +464,7 @@ __kernel void AQCMPoolOrdered(__global const float *market,__global const float 
            }
          __global float *record=scratch+10+count*stride;
          __global const float *x=values+(size_t)index*2*w+offset;
-          status=AQNormalize(x,x+w,n,cfg,z+count*n,record+5+t,lanes,true,false,reduce);
+          status=AQNormalize(x,x+w,n,cfg,z+count*n,record+5+t,lanes,true,false,true,reduce);
          if(status==AG_OK)
            {
             if(lane==0)
@@ -618,7 +621,7 @@ __kernel void AQCMPoolScore(__global const float *cfg,__global const float *bank
       __global const float *r=bank+10+j*stride;
       const float status=x[span];
       if(status==AG_OK)
-         sum+=r[12+t]*AGPoolAffine(x[0],r+5+t);
+         sum+=r[12+t]*AGFactorValue(AGPoolAffine(x[0],r+5+t));
       else
         {
          bad=fmin(bad,(float)j);

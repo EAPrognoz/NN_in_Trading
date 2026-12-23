@@ -50,6 +50,18 @@ bool AEProfileIdentity(const int type,const int timeframe)
    AEProfileWord((uint)RewardMode);
    AEProfileWord((uint)NoiseSeed);
    AEProfileWord((uint)(NoiseSeed>>32));
+   if(FactorLimit!=AE_UNBOUNDED)
+     {
+      AEProfileText("AE_FACTOR_LIMIT_1");
+      AEProfileWord((uint)FactorLimit);
+     }
+   if(PolicyP1)
+     {
+      AEProfileText("AE_AGE_HOURS_V1");
+      AEProfileWord(3);
+      AEProfileWord(1);
+      AEProfileWord(1);
+     }
    AEProfileText("AE_GPU_NOISE_1");
    AEProfileText("OHLCV:tick_volume:CloseDelta:1");
    AEProfileText(_Symbol);

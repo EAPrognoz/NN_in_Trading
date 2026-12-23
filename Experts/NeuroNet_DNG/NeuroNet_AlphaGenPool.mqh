@@ -36,7 +36,7 @@ bool CAlphaGenPool::Admit(CBufferFloat *market,CBufferFloat *service,bool &ready
          !Allocate(m_eval_market,planes*EvaluationWindow*AE_CHANNELS)||!Allocate(m_eval_time,ArraySize(AEClock))||
          !Allocate(m_score,46)||!Allocate(m_before,m_iBankSize)||
          !Allocate(m_scratch,(2*AE_K+17)*2*EvaluationWindow*(m_iTokens+1))||
-         !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,3*AE_K+1)||
+         !Allocate(m_columns,(2*AE_K+1)*EvaluationWindow)||!Allocate(m_flags,(FactorLimit==AE_UNBOUNDED?3:8)*AE_K+1)||
          !Allocate(m_gram,2*AE_K*(AE_K+1))||!Allocate(m_solve,AE_K*(EvaluationWindow/2))||
          !Allocate(m_noise,16*AE_CHANNELS*EvaluationWindow))
         {

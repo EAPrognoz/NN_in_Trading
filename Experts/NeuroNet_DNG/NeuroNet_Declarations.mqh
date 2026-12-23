@@ -28968,6 +28968,11 @@ public:
    ulong             max_forward;
    ulong             max_ppo;
 
+private:
+   int               reconciled_deals;
+   datetime          reconciled_bar;
+   double            reconciled_balance;
+
 public:
    //--- CAlphaQCMApplicationBase - Initialize the object state
    //--- Initialize owned runtime state and diagnostic counters.
@@ -28986,6 +28991,9 @@ public:
    void              MoneySample();
    virtual bool      ReconcileDeals(datetime now);
    void              Transaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result);
+
+protected:
+   bool              ReconcileHistory(datetime now,bool reuse);
   };
 
 //+------------------------------------------------------------------+
@@ -29054,6 +29062,9 @@ public:
    bool              StudyFinishStep();
    bool              StudyStep();
 #endif
+
+private:
+   bool              ReconcileTradingHistory(datetime now,bool reuse);
   };
 
 // The runtime must outlive the inherited CNet and every borrowed buffer.

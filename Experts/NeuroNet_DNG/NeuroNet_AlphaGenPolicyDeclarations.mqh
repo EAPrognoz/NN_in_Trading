@@ -36,6 +36,9 @@ public:
    bool         ForwardDense(CNeuronBaseOCL*source);
    bool         Copy(CBufferFloat*source);
    bool         Outer(CNeuronBaseOCL*next);
+#ifdef NN_ALPHAEVAL
+   bool         InitializeHe(const uint seed);
+#endif
    CBufferFloat *WeightGradient(void);
    bool         Check(CNeuronAlphaGenEvaluatorOCL*evaluator);
    bool         Apply(const bool prepared=false);

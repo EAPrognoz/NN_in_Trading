@@ -1338,11 +1338,18 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 bool CAlphaQCMApplication::ReconcileDeals(datetime now)
   {
+   return(ReconcileTradingHistory(now,false));
+  }
+//+------------------------------------------------------------------+
+//| ReconcileTradingHistory - Guard both tick and full checks        |
+//+------------------------------------------------------------------+
+bool CAlphaQCMApplication::ReconcileTradingHistory(datetime now,bool reuse)
+  {
    if(training&&(!qcm||agent!=qcm))
      {
       ReturnFalse
      }
-   return(CAlphaQCMApplicationBase::ReconcileDeals(now));
+   return(ReconcileHistory(now,reuse));
   }
 
 //+------------------------------------------------------------------+
@@ -3157,7 +3164,7 @@ void CAlphaQCMApplication::Tick()
       Fault("financial snapshot failed");
       return;
      }
-   if(!ReconcileDeals(quote.time))
+   if(!ReconcileTradingHistory(quote.time,training&&!simulated&&MQLInfoInteger(MQL_TESTER)))
      {
       Fault("INCOMPLETE_DATA: sealed cash has no mutable causal owner");
       return;

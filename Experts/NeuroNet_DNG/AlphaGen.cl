@@ -1032,6 +1032,42 @@ __kernel void AGSequence(__global const float*input,__global float*output,
                          __global const float *account)
   {
    int j=get_global_id(0);
+#ifdef AE_LSTM_TIME
+//--- Use only the sequence available at this decision.
+   if(mode==3||(mode==2&&j<hidden))
+     {
+      if(j>=hidden)
+         return;
+      __global const float *h=mode==2?input:account;
+      const int last=RCtoFlat(length-1,j,length,hidden,0);
+      float mean=0;
+      for(int t=0;t<length;t++)
+         mean+=h[RCtoFlat(t,j,length,hidden,0)];
+      mean/=length;
+      float variance=0;
+      for(int t=0;t<length;t++)
+        {
+         const float delta=h[RCtoFlat(t,j,length,hidden,0)]-mean;
+         variance+=delta*delta;
+        }
+      const float inv=rsqrt(variance/length+1.0e-8f);
+      const float z=(h[last]-mean)*inv;
+      if(mode==2)
+         output[j]=z;
+      else
+        {
+         // d z_last / d h_t includes the mean and variance terms.
+         const float gain=input[j]*inv;
+         for(int t=0;t<length;t++)
+           {
+            const int index=RCtoFlat(t,j,length,hidden,0);
+            const float centered=(h[index]-mean)*inv;
+            output[index]=gain*((index==last?1.0f:0.0f)-(1.0f+z*centered)/length);
+           }
+        }
+      return;
+     }
+#endif
 
    if(mode==0&&j<hidden)
      {

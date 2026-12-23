@@ -73,6 +73,35 @@ bool CNeuronAlphaGenDenseOCL::Configure(COpenCLMy*context,const int inputs,const
    return(AllocateChecks());
   }
 //+------------------------------------------------------------------+
+#ifdef NN_ALPHAEVAL
+//| InitializeHe - Set He uniform weights and zero biases            |
+//+------------------------------------------------------------------+
+bool CNeuronAlphaGenDenseOCL::InitializeHe(const uint seed)
+  {
+   const int stride=(int)Neurons()+1;
+   const float bound=(float)sqrt(6.0/(stride-1));
+   m_iRandom=seed==0?1:seed;
+   for(int row=0;row<m_iRows;row++)
+     {
+      for(int col=0;col<stride;col++)
+        {
+         float value=(2*GenerateWeight()-1)*bound;
+         if(col==stride-1)
+            value=0.0f;
+         if(!Weights.Update(row*stride+col,value))
+           {
+            ReturnFalse
+           }
+        }
+     }
+   if(!Weights.BufferWrite())
+     {
+      ReturnFalse
+     }
+   return(true);
+  }
+//+------------------------------------------------------------------+
+#endif
 //| Geometry - Validate serialized parameter geometry.               |
 //+------------------------------------------------------------------+
 bool CNeuronAlphaGenDenseOCL::Geometry(const int inputs,const int outputs)
@@ -406,6 +435,10 @@ bool CNeuronAlphaGenPolicyOCL::SequenceMap(CBufferFloat*source,CBufferFloat*outp
    setBuffer(def_k_AGSequence,def_ag_AGSequence_account,account.GetIndex())
    uint global_work_offset[]={0};
    uint global_work_size[]={(uint)(mode==0?hidden:mode==2?hidden+AG_ACCOUNT:length*hidden)};
+#ifdef NN_ALPHAEVAL
+   if(mode==3&&PolicyP1)
+      global_work_size[0]=(uint)hidden;
+#endif
    kernelExecute(def_k_AGSequence,global_work_offset,global_work_size)
 
    return(true);
@@ -778,11 +811,19 @@ bool CNeuronAlphaGenTradingPolicyOCL::Configure(COpenCLMy*context,const float&co
      }
 
    m_cRecurrent.Seed(seed+1);
+   int width=MLP();
+#ifdef ALPHAEVAL_WIDE_ACTOR
+   if(PolicyP1||ALPHAEVAL_WIDE_ACTOR)
+      width=4*MLP();
+#endif
 
    return(m_cRecurrent.Configure(context,1,TradeHidden(),(int)config[AG_CFG_W])&&
            m_cInput.Configure(context,TradeHidden()+AG_ACCOUNT,MLP(),seed+2)&&
-           m_cHidden1.Configure(context,MLP(),MLP(),seed+3,None)&&
-           m_cHidden2.Configure(context,MLP(),AG_ACTIONS*2+1,seed+4,None)&&
+           m_cHidden1.Configure(context,MLP(),width,seed+3,None)&&
+           m_cHidden2.Configure(context,width,AG_ACTIONS*2+1,seed+4,None)&&
+#ifdef NN_ALPHAEVAL
+           (!PolicyP1||(m_cInput.InitializeHe(seed+2)&&m_cHidden1.InitializeHe(seed+3)))&&
+#endif
            m_cHead.Configure(context,AG_ACTIONS*2+1,0,seed+5)&&
            Allocate(m_cSignalGradient,(int)config[AG_CFG_W]));
   }
@@ -835,14 +876,15 @@ bool CNeuronAlphaGenTradingPolicyOCL::Heads(CBufferFloat*account,const int mode)
       float signal[1];
       float state[1];
       float hidden[];
-      if(ArrayResize(hidden,MLP())==MLP()&&
+      const int width=(int)m_cHidden2.Neurons();
+      if(ArrayResize(hidden,width)==width&&
          OpenCL.BufferRead(m_cHead.getOutput().GetIndex(),head,0,0,ArraySize(head))&&
          OpenCL.BufferRead(m_cSignal.GetIndex(),signal,(m_iLength-1)*sizeof(float),0,1)&&
          OpenCL.BufferRead(m_cInput.getOutput().GetIndex(),state,0,0,1)&&
-         OpenCL.BufferRead(m_cHidden2.getOutput().GetIndex(),hidden,0,0,MLP()))
+         OpenCL.BufferRead(m_cHidden2.getOutput().GetIndex(),hidden,0,0,width))
         {
          int active=0;
-         for(int i=0;i<MLP();i++)
+         for(int i=0;i<width;i++)
             active+=(int)(hidden[i]>0);
          PrintFormat("AlphaEval policy mode=%d signal=%.8g state=%.8g dense=%d buy=%.8g sell=%.8g xi_buy=%.8g xi_sell=%.8g",
                      mode,signal[0],state[0],active,head[0],head[3],head[AG_ACTIONS],head[AG_ACTIONS+3]);
@@ -916,7 +958,7 @@ bool CNeuronAlphaGenTradingPolicyOCL::Backward(CNeuronAlphaGenEvaluatorOCL*evalu
       !m_cInput.Outer(GetPointer(m_cHidden1))||!m_cHidden1.Outer(GetPointer(m_cHidden2))||
       !m_cHidden2.Outer(GetPointer(m_cHead))||
       !SequenceMap(m_cInput.getGradient(),m_cRecurrent.SequenceGradient(),m_iLength,TradeHidden(),3,
-                   GetPointer(m_cNoise))||
+                   m_cRecurrent.SequenceOutput())||
       !m_cRecurrent.Backward(m_cSignal,GetPointer(m_cSignalGradient),ALPHAGEN_TRADE_BACKWARD_BARS))
      {
       ReturnFalse
@@ -1047,8 +1089,12 @@ bool CNeuronAlphaGenTradingPolicyOCL::Load(const int handle,COpenCLMy*context)
            m_cInput.LoadState(handle,context)&&m_cHidden1.LoadState(handle,context)&&
            m_cHidden2.LoadState(handle,context)&&m_cHead.LoadState(handle,context)&&
            m_cRecurrent.Geometry(1,TradeHidden(),(int)m_cConfig.At(AG_CFG_W))&&
-           m_cInput.Geometry(TradeHidden()+AG_ACCOUNT,MLP())&&m_cHidden1.Geometry(MLP(),MLP())&&
-           m_cHidden2.Geometry(MLP(),AG_ACTIONS*2+1)&&m_cHead.Geometry(AG_ACTIONS*2+1,0)&&
+           m_cInput.Geometry(TradeHidden()+AG_ACCOUNT,MLP())&&
+           ((m_cHidden1.Geometry(MLP(),MLP())&&m_cHidden2.Geometry(MLP(),AG_ACTIONS*2+1))
+#ifdef NN_ALPHAEVAL
+             ||(m_cHidden1.Geometry(MLP(),4*MLP())&&m_cHidden2.Geometry(4*MLP(),AG_ACTIONS*2+1))
+#endif
+           )&&m_cHead.Geometry(AG_ACTIONS*2+1,0)&&
            Allocate(m_cSignalGradient,(int)m_cConfig.At(AG_CFG_W)));
   }
 

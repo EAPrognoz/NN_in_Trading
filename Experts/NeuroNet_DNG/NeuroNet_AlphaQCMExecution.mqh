@@ -91,6 +91,9 @@ void CAlphaQCMEnvironment::Reset(double capital)
 bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
   {
    buy_profit=sell_profit=age_weight=margin=volume=0;
+#ifdef NN_ALPHAEVAL
+   double open_lots=0;
+#endif
 
    if(virtual_mode)
      {
@@ -107,7 +110,15 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            {
             sell_profit+=p;
            }
-         age_weight+=MathAbs(p)*(double)(time-parts[i].time);
+#ifdef NN_ALPHAEVAL
+         if(PolicyP1)
+           {
+            open_lots+=MathAbs(q);
+            age_weight+=MathAbs(q)*MathMax(0.0,(double)(time-parts[i].time));
+           }
+         else
+#endif
+            age_weight+=MathAbs(p)*(double)(time-parts[i].time);
          volume+=q;
 
          double m=0;
@@ -150,7 +161,15 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
            {
             sell_profit+=p;
            }
-         age_weight+=MathAbs(p)*(double)(time-position.Time());
+#ifdef NN_ALPHAEVAL
+         if(PolicyP1)
+           {
+            open_lots+=MathAbs(q);
+            age_weight+=MathAbs(q)*MathMax(0.0,(double)(time-position.Time()));
+           }
+         else
+#endif
+            age_weight+=MathAbs(p)*(double)(time-position.Time());
 
          sl=position.StopLoss();
          tp=position.TakeProfit();
@@ -177,6 +196,10 @@ bool CAlphaQCMEnvironment::Snapshot(double bid,double ask,datetime time)
       max_drawdown_fraction=MathMax(max_drawdown_fraction,(peak-equity)/peak);
      }
 
+#ifdef NN_ALPHAEVAL
+   if(PolicyP1)
+      age_weight=open_lots>0?age_weight/(3600.0*open_lots):0;
+#endif
    if(!MathIsValidNumber(balance+equity+volume+margin+age_weight))
      {
       ReturnFalse
@@ -204,6 +227,10 @@ bool CAlphaQCMEnvironment::Account(datetime time,float &a[])
    a[6]=(float)(buy_profit/previous_balance);
    a[7]=(float)(sell_profit/previous_balance);
    a[8]=(float)(age_weight/(AG_AGE_SECONDS*previous_balance));
+#ifdef NN_ALPHAEVAL
+   if(PolicyP1)
+      a[8]=(float)MathLog(1.0+age_weight);
+#endif
    a[9]=(float)MathSin(2*AG_PI*(double)time/AG_YEAR_SECONDS);
    a[10]=(float)MathCos(2*AG_PI*(double)time/PeriodSeconds(PERIOD_MN1));
    a[11]=(float)MathSin(2*AG_PI*(double)time/PeriodSeconds(PERIOD_W1));
@@ -758,6 +785,9 @@ bool CAlphaQCMEnvironment::TradeSessionOpen(const datetime time)
 //+------------------------------------------------------------------+
 CAlphaQCMApplicationBase::CAlphaQCMApplicationBase(void) :
    confirmed_requests(0),
+   reconciled_deals(-1),
+   reconciled_bar(0),
+   reconciled_balance(0),
    trained_money_msc(0),
    confirmed_boundary(0),
    snapshot_msc(0),
@@ -1082,6 +1112,10 @@ bool CAlphaQCMApplicationBase::Config(float &c[])
    c[AG_CFG_LAMBDA]=(float)AG_LAMBDA;
    c[AG_CFG_TOKEN_GAMMA]=(float)AG_TOKEN_GAMMA;
    c[AG_CFG_PASSES]=(float)AG_PPO_PASSES;
+#ifdef NN_ALPHAEVAL
+   if(PolicyP1)
+      c[AG_CFG_PASSES]=1;
+#endif
    c[AG_CFG_TRADE_ROLLOUT]=(float)AG_TRADING_ROLLOUT;
    c[AG_CFG_TOKEN_ROLLOUT]=(float)AG_TOKEN_ROLLOUT;
    c[AG_CFG_WARMUP_TRIALS]=(float)AG_WARMUP_TRIALS;
@@ -1110,6 +1144,7 @@ bool CAlphaQCMApplicationBase::Config(float &c[])
 //+------------------------------------------------------------------+
 void CAlphaQCMApplicationBase::ResetFinance()
   {
+   reconciled_deals=-1;
    double capital=Deposit();
    external_cash+=capital-money.equity;
    money.Reset(capital);
@@ -1223,8 +1258,16 @@ void CAlphaQCMApplicationBase::MoneySample()
 //+------------------------------------------------------------------+
 bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
   {
+   return(ReconcileHistory(now,false));
+  }
+//+------------------------------------------------------------------+
+//| ReconcileHistory - Reuse a confirmed ledger only within a bar    |
+//+------------------------------------------------------------------+
+bool CAlphaQCMApplicationBase::ReconcileHistory(datetime now,bool reuse)
+  {
    if(!HistorySelect(finance_started,now))
      {
+      reconciled_deals=-1;
       money.pending=true;
 
       return(true);
@@ -1233,6 +1276,15 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
 //--- Reconcile broker deal history with the cash and exposure ledger.
    CDealInfo deal;
    int       total=HistoryDealsTotal();
+   if(reuse&&reconciled_deals==total&&reconciled_bar==LastBarTime&&LastBarTime>0&&
+      reconciled_balance==money.balance&&!money.pending&&!money.unknown_request&&
+      !money.reconciling&&!money.stopout&&!controlled_stopping&&
+      confirmed_requests==ArraySize(request_owners)&&MathAbs(ledger_volume-money.volume)<AG_LOT_EPSILON&&
+      iTime(_Symbol,TimeFrame,0)==LastBarTime)
+      return(true);
+
+//--- Invalidate before any operation that could leave a partial ledger.
+   reconciled_deals=-1;
    for(int i=0;i<total;i++)
      {
       if(!deal.SelectByIndex(i))
@@ -1378,6 +1430,9 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
         }
      }
 
+   reconciled_bar=LastBarTime;
+   reconciled_balance=money.balance;
+   reconciled_deals=total;
    return(true);
   }
 
@@ -1386,6 +1441,8 @@ bool CAlphaQCMApplicationBase::ReconcileDeals(datetime now)
 //+------------------------------------------------------------------+
 void CAlphaQCMApplicationBase::Transaction(const MqlTradeTransaction &trans,const MqlTradeRequest &request,const MqlTradeResult &result)
   {
+   //--- A corrected deal can keep both its ticket and the history count.
+   reconciled_deals=-1;
    if(trans.type==TRADE_TRANSACTION_REQUEST&&result.request_id==money.request_id)
      {
       MqlTradeResult outcome=result;

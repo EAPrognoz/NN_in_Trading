@@ -17,6 +17,8 @@ input bool ClipTradeExample=false; // Limit the L2 norm before mini-batch averag
 #define ALPHAGEN_CLIP_TRADE_EXAMPLE ClipTradeExample
 input bool CutReversalGAE=true;   // Stop GAE carry on a direct position reversal
 #define ALPHAGEN_CUT_REVERSAL CutReversalGAE
+input bool WideActor=false; // Use 128 shared units in the final hidden layer of new models
+#define ALPHAEVAL_WIDE_ACTOR WideActor
 #include "Trajectory.mqh"
 //+------------------------------------------------------------------+
 //| OnInit - Start historical training                               |

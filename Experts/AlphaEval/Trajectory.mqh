@@ -6,6 +6,18 @@
 #define ALPHAEVAL_TRAJECTORY_MQH
 #property tester_indicator "Examples\\ATR.ex5"
 #define NN_ALPHAEVAL
+//+------------------------------------------------------------------+
+//| Input parameters                                                 |
+//+------------------------------------------------------------------+
+enum ENUM_AE_FACTOR_LIMIT
+  {
+   AE_UNBOUNDED=0,
+   AE_LIMIT_3=3,
+   AE_LIMIT_5=5,
+   AE_LIMIT_10=10
+  };
+input ENUM_AE_FACTOR_LIMIT FactorLimit=AE_UNBOUNDED; // Factor z-score limit and excess penalty
+input bool PolicyP1=false; // One PPO pass, He initialization, log age and temporal LSTM normalization
 input bool AlphaEvalTrace=false; // Log search gates and policy outputs
 #define NN_ALPHAQCM
 #define AQCM_ADVISOR
@@ -338,6 +350,9 @@ bool AEConfigure(void)
          AESourceIdentity=AEProvider.Identity();
      }
    AEProgram=StringFormat("#define AE_NORMALIZED 1\n#define AG_VOCABULARY %d\n#define AE_CHANNELS %d\n",AECount,AEPhysical);
+   AEProgram+=StringFormat("#define AE_FACTOR_LIMIT %d\n",(int)FactorLimit);
+   if(PolicyP1)
+      AEProgram+="#define AE_LSTM_TIME 1\n";
    AEProgram+=StringFormat("#define AE_HAS_BINARY %d\n#define AE_HAS_ROLL %d\n#define AE_HAS_PAIR %d\n",
                            (int)binary,(int)roll,(int)pair);
    int fit=EvaluationWindow/2;
@@ -355,6 +370,10 @@ bool AEConfigure(void)
 //+------------------------------------------------------------------+
 bool StartModel(const bool train,const bool offline)
   {
+   if(PolicyP1&&(SearchFramework!=AlphaQCM||FactorLimit!=AE_LIMIT_5))
+     {
+      ReturnFalseEx("P1 requires AlphaQCM and FactorLimit=5")
+     }
    uchar bytes[];
    int version=StringToCharArray("AE_GPU_NOISE_1",bytes,0,WHOLE_ARRAY,CP_UTF8)-1;
    AEKey=14695981039346656037;
