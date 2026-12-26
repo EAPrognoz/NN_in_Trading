@@ -1482,10 +1482,6 @@ bool CAlphaQCMApplication::InitializeModel(const string path,const bool train,co
       out.activation=None;
       out.optimization=ADAM;
       out.batch=1;
-      out.window=window;
-      out.window_out=AG_POOL_SIZE;
-      out.step=AG_LOOKBACK;
-      out.layers=AG_MAX_TOKENS;
 #ifdef NN_ALPHAEVAL
       if(!AlphaEvalInsertNorm(description,in.count))
         {

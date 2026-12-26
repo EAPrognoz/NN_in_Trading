@@ -1525,10 +1525,6 @@ bool CAlphaGenApplication::InitializeModel(const string path,const bool train,co
       out.count=AG_OUTPUT_SIZE;
       out.activation=None;
       out.optimization=ADAM;
-      out.window=window;
-      out.window_out=AG_POOL_SIZE;
-      out.step=AG_LOOKBACK;
-      out.layers=AG_MAX_TOKENS;
       description.Add(in);
       description.Add(out);
 #ifdef NN_ALPHAEVAL
