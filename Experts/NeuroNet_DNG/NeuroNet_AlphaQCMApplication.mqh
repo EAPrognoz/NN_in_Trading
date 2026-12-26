@@ -3165,7 +3165,7 @@ void CAlphaQCMApplication::Tick()
       Fault("financial snapshot failed");
       return;
      }
-   if(!ReconcileTradingHistory(quote.time,training&&!simulated&&MQLInfoInteger(MQL_TESTER)))
+   if(!ReconcileTradingHistory(quote.time,!simulated&&MQLInfoInteger(MQL_TESTER)))
      {
       Fault("INCOMPLETE_DATA: sealed cash has no mutable causal owner");
       return;
