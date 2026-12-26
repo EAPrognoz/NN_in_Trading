@@ -7114,7 +7114,7 @@ bool CNet::Create(CArrayObj*Description)
 
    if(!Description)
      {
-      ReturnFalse
+      return(false);
      }
 
 //---
@@ -16046,7 +16046,7 @@ bool CBufferFloat::BufferFree(void)
      }
 
 //---
-   ReturnFalse
+   return(false);
   }
 //+------------------------------------------------------------------+
 //| BufferRead - Handles the CBufferFloat buffer read operation.     |
