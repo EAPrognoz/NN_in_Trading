@@ -2478,6 +2478,7 @@ bool CNeuronMLMHAttentionOCL::ConvolutionForward(CBufferFloat*weights,
    setArgument(def_k_FeedForwardConv,def_k_ffc_window_in,(int)window)
    setArgument(def_k_FeedForwardConv,def_k_ffс_window_out,(int)window_out)
    setArgument(def_k_FeedForwardConv,def_k_ffc_activation,(int)activ)
+   setBuffer(def_k_FeedForwardConv,def_k_ffc_gelu_input,outputs.PrepareGeluInput(activ))
    kernelExecute(def_k_FeedForwardConv,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!outputs.BufferRead())
@@ -2703,17 +2704,22 @@ bool CNeuronMLMHAttentionOCL::ConvolutionInputGradients(CBufferFloat*weights,
 //---
    uint global_work_offset[2]={0,0};
    uint global_work_size[2];
-   global_work_size[0]=inputs.Total();
+   if(!variables||!step||!window_out||inputs.Total()%variables!=0||
+      (long)gradient.Total()<(long)shift_out||(gradient.Total()-shift_out)%variables!=0)
+     {
+      ReturnFalse
+     }
+   global_work_size[0]=inputs.Total()/variables;
    global_work_size[1]=variables;
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_w,weights.GetIndex())
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_g,gradient.GetIndex())
-   setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_o,inputs.GetIndex())
+   setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_o,inputs.DerivativeInput(activ))
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_ig,inp_gradient.GetIndex())
-   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_outputs,gradient.Total()-shift_out)
+   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_outputs,int((gradient.Total()-shift_out)/variables))
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_step,(int)step)
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_window_in,(int)window)
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_window_out,(int)window_out)
-   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_activation,(int)activ)
+   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_activation,inputs.DerivativeFunction(activ))
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_shift_out,(int)shift_out)
    kernelExecute(def_k_CalcHiddenGradientConv,global_work_offset,global_work_size)
 #ifdef  _DEBUG
@@ -12650,7 +12656,6 @@ bool CNeuronComplexMLMHAttention::ConvolutionForward(CBufferFloat*weights,
    setArgument(def_k_FeedForwardComplexConv,def_k_ffc_inputs,(int)(inputs.Total()/2))
    setArgument(def_k_FeedForwardComplexConv,def_k_ffc_step,(int)step)
    setArgument(def_k_FeedForwardComplexConv,def_k_ffc_window_in,(int)window)
-   setArgument(def_k_FeedForwardComplexConv,def_k_ffс_window_out,(int)window_out)
    setArgument(def_k_FeedForwardComplexConv,def_k_ffc_activation-1,(int)activ)
 
 //---
@@ -12771,7 +12776,11 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
    uint global_work_offset[2]={0,0};
    uint global_work_size[2];
    global_work_size[0]=weights.Total()/2;
-   global_work_size[1]=weights.Total()/2;
+   global_work_size[1]=1;
+   if(!step||!window_out||gradient.Total()%(2*window_out)!=0)
+     {
+      ReturnFalse
+     }
 
    if(weights.GetIndex()<0)
      {
@@ -12806,6 +12815,7 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
       setArgument(def_k_UpdateWeightsComplexConvMomentum,def_k_uwcm_window_in,(int)window)
       setArgument(def_k_UpdateWeightsComplexConvMomentum,def_k_uwcm_window_out,(int)window_out)
       setArgument(def_k_UpdateWeightsComplexConvMomentum,def_k_uwcm_step,(int)step)
+      setArgument(def_k_UpdateWeightsComplexConvMomentum,def_k_uwcm_units,int(gradient.Total()/(2*window_out)))
       ResetLastError();
       kernelExecute(def_k_UpdateWeightsComplexConvMomentum,global_work_offset,global_work_size)
 #ifdef  _DEBUG
@@ -12856,6 +12866,7 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_window_in,(int)window)
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_window_out,(int)window_out)
       setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_step,(int)step)
+      setArgument(def_k_UpdateWeightsComplexConvAdam,def_k_uwca_units,int(gradient.Total()/(2*window_out)))
       ResetLastError();
       kernelExecute(def_k_UpdateWeightsComplexConvAdam,global_work_offset,global_work_size)
       momentum1.AdvanceAdamBlock(t);
@@ -12925,7 +12936,7 @@ bool CNeuronComplexMLMHAttention::ConvolutionInputGradients(CBufferFloat*weights
    setBuffer(def_k_CalcHiddenGradientComplexConv,def_k_chgc_matrix_g,gradient.GetIndex())
    setBuffer(def_k_CalcHiddenGradientComplexConv,def_k_chgc_matrix_o,inputs.GetIndex())
    setBuffer(def_k_CalcHiddenGradientComplexConv,def_k_chgc_matrix_ig,inp_gradient.GetIndex())
-   setArgument(def_k_CalcHiddenGradientComplexConv,def_k_chgc_outputs,int(Neurons()/2)-shift_out)
+   setArgument(def_k_CalcHiddenGradientComplexConv,def_k_chgc_outputs,int(gradient.Total()/2)-shift_out)
    setArgument(def_k_CalcHiddenGradientComplexConv,def_k_chgc_step,(int)step)
    setArgument(def_k_CalcHiddenGradientComplexConv,def_k_chgc_window_in,(int)window)
    setArgument(def_k_CalcHiddenGradientComplexConv,def_k_chgc_window_out,(int)window_out)
@@ -33966,7 +33977,9 @@ bool CNeuronSNSMHAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                                  uint              m_units,float sparse,
                                  ENUM_OPTIMIZATION optimization_type,uint batch)
   {
-   if(!sparse>=1||sparse<0)
+   if(!MathIsValidNumber(sparse)||sparse<0||sparse>=1||!units||units>16777216||
+      !window||!heads||!m_units||window>INT_MAX/units||m_units>INT_MAX/units||
+      heads>INT_MAX/units/2||heads>INT_MAX/units/m_units)
      {
       ReturnFalse
      }
@@ -33989,7 +34002,7 @@ bool CNeuronSNSMHAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
    CBufferFloat *temp=cNeighbors.getOutput();
 
    if(!temp||
-      !temp.Random(0,(float)(units-1)))
+      !temp.RandomIndexes(units))
      {
       ReturnFalse
      }
@@ -34004,7 +34017,7 @@ bool CNeuronSNSMHAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
    temp=cRamdomCandidates.getOutput();
 
    if(!temp||
-      !temp.Random(0,(float)(units-1)))
+      !temp.RandomIndexes(units))
      {
       ReturnFalse
      }
@@ -34041,11 +34054,17 @@ bool CNeuronSNSMHAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
 bool CNeuronSNSMHAttention::SignificantNeighborsSampling(CNeuronBaseOCL*NeuronOCL)
   {
    uint units=cProjection[0].GetUnits();
+   if(!OpenCL||!units||GetUnits()%units!=0)
+     {
+      ReturnFalse
+     }
    uint m_units=GetUnits()/units;
    uint window=cProjection[0].GetWindow();
 
 //---
-   if(!NeuronOCL||NeuronOCL.Neurons()!=(units*window))
+   if(!NeuronOCL||NeuronOCL.Neurons()!=(units*window)||
+      !OpenCL.FitsLocalGroup(def_k_SignificantNeighborsSampling,1,m_units)||
+      !OpenCL.FitsLocalGroup(def_k_SparseMHScores,1,m_units))
      {
       ReturnFalse
      }
@@ -34058,7 +34077,7 @@ bool CNeuronSNSMHAttention::SignificantNeighborsSampling(CNeuronBaseOCL*NeuronOC
    CBufferFloat *temp=cRamdomCandidates.getOutput();
 
    if(!temp||
-      !temp.Random(0,float(units)))
+      !temp.RandomIndexes(units))
      {
       ReturnFalse
      }
@@ -34107,7 +34126,7 @@ bool CNeuronSNSMHAttention::SparseMHScores(void)
    setArgument(kernel,def_k_smhs_sparse,fSparse)
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
-   if(!cNeighbors.getOutput().BufferRead())
+   if(!cScores.getOutput().BufferRead())
      {
       ReturnFalse
      }
@@ -34121,6 +34140,11 @@ bool CNeuronSNSMHAttention::SparseMHScores(void)
 bool CNeuronSNSMHAttention::SparseMHScoresGrad(void)
   {
    uint units=cProjection[0].GetUnits();
+   if(!OpenCL||!units||GetUnits()%units!=0||
+      !OpenCL.FitsLocalGroup(def_k_SparseMHScoresGrad,1,GetUnits()/units))
+     {
+      ReturnFalse
+     }
    uint m_units=GetUnits()/units;
    uint heads=iWindow;
 
@@ -34304,6 +34328,11 @@ bool CNeuronSNSMHAttention::Load(const int file_handle)
 
 //---
    dFileReadUFloat(file_handle,fSparse)
+   if(!MathIsValidNumber(fSparse)||fSparse<0||fSparse>=1||!iWindow||Neurons()<=0||
+      iWindow>(uint)(INT_MAX/Neurons()))
+     {
+      ReturnFalse
+     }
 
 //---
    if(!LoadInsideLayer(file_handle,cNeighbors.AsObject()))
@@ -34318,6 +34347,12 @@ bool CNeuronSNSMHAttention::Load(const int file_handle)
         }
 
 //---
+   const uint units=cProjection[0].GetUnits();
+   if(!units||units>16777216||Neurons()%units!=0||cNeighbors.Neurons()!=Neurons()||
+      iWindow>INT_MAX/units/2||cProjection[1].Neurons()!=2*units*iWindow)
+     {
+      ReturnFalse
+     }
    int index=1;
 
    if(!cRamdomCandidates.Init(0,index,OpenCL,Neurons(),optimization,iBatch))
@@ -34435,8 +34470,8 @@ bool CNeuronGlobalLocalAttention::GlobalLocalAttention(void)
 
 //---
    uint global_work_offset[3]={0};
-   uint global_work_size[3]={units,units,2*heads};
-   uint local_work_size[3]={1,units,1};
+   uint global_work_size[3]={units,(uint)MathMax(units,m_units),2*heads};
+   uint local_work_size[3]={1,global_work_size[1],1};
 
 //---
    uint kernel=def_k_GlobalLocalAttention;
@@ -34471,8 +34506,8 @@ bool CNeuronGlobalLocalAttention::GlobalLocalAttentionGrad(void)
 
 //---
    uint global_work_offset[3]={0};
-   uint global_work_size[3]={units,units,2*heads};
-   uint local_work_size[3]={1,units,1};
+   uint global_work_size[3]={units,(uint)MathMax(units,m_units),2*heads};
+   uint local_work_size[3]={1,global_work_size[1],1};
 
 //---
    uint kernel=def_k_GlobalLocalAttentionGrad;
@@ -34489,6 +34524,7 @@ bool CNeuronGlobalLocalAttention::GlobalLocalAttentionGrad(void)
    setArgument(kernel,def_k_glatt_gr_total_q,units)
    setArgument(kernel,def_k_glatt_gr_total_kv,units)
    setArgument(kernel,def_k_glatt_gr_total_mask,m_units)
+   setBuffer(kernel,def_k_glatt_gr_out,cMHAttention.getOutputIndex())
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!cQ.getGradient().BufferRead())

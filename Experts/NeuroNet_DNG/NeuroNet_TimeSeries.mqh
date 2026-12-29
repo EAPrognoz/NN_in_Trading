@@ -20562,6 +20562,11 @@ bool CNeuronComplexConvOCL::Init(uint numOutputs,
                                  uint              batch
                                 )
   {
+   if(!units_count||!variables||!window||!window_out||window>=INT_MAX||
+      window_out>INT_MAX/2/variables/units_count||window_out>INT_MAX/2/variables/(window+1))
+     {
+      ReturnFalse
+     }
    if(!CNeuronBaseOCL::Init(numOutputs,myIndex,open_cl,2*units_count*window_out*variables,optimization_type,batch))
      {
       ReturnFalse
@@ -20767,12 +20772,13 @@ bool CNeuronComplexConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setBuffer(kernel,def_k_uwcm_matrix_g,getGradientIndex())
          setBuffer(kernel,def_k_uwcm_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(kernel,def_k_uwcm_matrix_dw,DeltaWeightsConv.GetIndex())
-         setBuffer(kernel,def_k_uwcm_inputs,NeuronOCL.Neurons()/(2*iVariables))
+         setArgument(kernel,def_k_uwcm_inputs,int(NeuronOCL.Neurons()/(2*iVariables)))
          setArgument(kernel,def_k_uwcm_learning_rates,lr)
          setArgument(kernel,def_k_uwcm_momentum,alpha)
-         setBuffer(kernel,def_k_uwcm_window_in,(int)iWindow)
-         setBuffer(kernel,def_k_uwcm_window_out,(int)iWindowOut)
-         setBuffer(kernel,def_k_uwcm_step,(int)iStep)
+         setArgument(kernel,def_k_uwcm_window_in,(int)iWindow)
+         setArgument(kernel,def_k_uwcm_window_out,(int)iWindowOut)
+         setArgument(kernel,def_k_uwcm_step,(int)iStep)
+         setArgument(kernel,def_k_uwcm_units,int(Neurons()/(2*iVariables*iWindowOut)))
          kernelExecute(kernel,global_work_offset,global_work_size)
          break;
 
@@ -20791,6 +20797,7 @@ bool CNeuronComplexConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setArgument(kernel,def_k_uwca_window_in,(int)iWindow)
          setArgument(kernel,def_k_uwca_window_out,(int)iWindowOut)
          setArgument(kernel,def_k_uwca_step,(int)iStep)
+         setArgument(kernel,def_k_uwca_units,int(Neurons()/(2*iVariables*iWindowOut)))
 
          //---
          kernelExecute(kernel,global_work_offset,global_work_size)

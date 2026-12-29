@@ -159,9 +159,9 @@ uint rnd_t=0;
                                 !Activation(obj.getOutput(), obj.getOutput(), obj.Activation())) ReturnFalse;
 #define dWeightsUpdate(obj,source,tau)     if(!obj.WeightsUpdate(source.obj.AsObject(),tau)) ReturnFalse;
 #define dFileWriteUInt(file_handle, value)  if(FileWriteInteger(file_handle, (int)value,INT_VALUE)<INT_VALUE) ReturnFalse;
-#define dFileReadUInt(file_handle, value)   if(FileIsEnding(file_handle)) ReturnFalse; value = (uint)FileReadInteger(file_handle);
+#define dFileReadUInt(file_handle, value)   if(FileTell(file_handle)+4>FileSize(file_handle)) ReturnFalse; value = (uint)FileReadInteger(file_handle);
 #define dFileWriteFloat(file_handle, value)  if(FileWriteFloat(file_handle, (float)value)<sizeof(float)) ReturnFalse;
-#define dFileReadUFloat(file_handle, value)   if(FileIsEnding(file_handle)) ReturnFalse; value = FileReadFloat(file_handle);
+#define dFileReadUFloat(file_handle, value)   if(FileTell(file_handle)+4>FileSize(file_handle)) ReturnFalse; value = FileReadFloat(file_handle);
 //--- d2Skill shared MQL5 contract constants.  NeuroNet.cl is a separate
 //--- openCL program and keeps matching device-side constants in its source.
 #define D2SKILL_FORMAT                           8
@@ -629,6 +629,8 @@ union uaLongChar
 #define  def_k_ff_numeric_flags  5
 /// Nonzero enables numeric status writes
 #define  def_k_ff_flags_enabled  6
+#define  def_k_ff_gelu_input     7
+#define  GELU_PREACTIVATION     -4
 //---@}
 //---\defgroup neuron_base_gr Gradients Calculation kernels
 //--- describes the process of gradients calculation for the Neuron Base.
@@ -792,6 +794,7 @@ union uaLongChar
 #define  def_k_ffс_window_out     6
 /// Activation type (#ENUM_ACTIVATION)
 #define  def_k_ffc_activation     7
+#define  def_k_ffc_gelu_input     8
 //---@}
 //---
 //---\defgroup neuron_conv_gr Convolution layer's neuron Gradients Calculation kernels
@@ -846,6 +849,7 @@ union uaLongChar
 #define  def_k_uwcm_window_out     8
 /// Step size
 #define  def_k_uwcm_step           9
+#define  def_k_uwcm_units         10
 //---
 /// Index of the kernel of the convolution neuron to update weights Adam (#UpdateWeightsConvAdam)
 #define  def_k_UpdateWeightsConvAdam   10
@@ -873,6 +877,7 @@ union uaLongChar
 #define  def_k_uwca_window_out    10
 /// Step size
 #define  def_k_uwca_step          11
+#define  def_k_uwca_units         12
 //---
 /// Index of the kernel of the convolution neuron to update weights Least Squares(#UpdateWeightsConvLS)
 #define  def_k_UpdateWeightsConvLS   29
@@ -2758,6 +2763,7 @@ union uaLongChar
 #define def_k_glatt_gr_total_q                  10
 #define def_k_glatt_gr_total_kv                 11
 #define def_k_glatt_gr_total_mask               12
+#define def_k_glatt_gr_out                      13
 //---
 #define def_k_SparseSoftMax                     224
 #define def_k_ssoftmax_data                     0

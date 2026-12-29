@@ -624,6 +624,11 @@ public:
       return(uMaxWorkGroup.data[0]);
      }
    ulong GetBufferSize(const int buffer_index)const;
+   bool FitsLocalGroup(const int kernel,const int axis,const uint width)
+     {
+      return(axis>=0&&axis<3&&width>0&&width<=GetMaxLocalSize(axis)&&width<=GetMaxWorkGroupSize()&&
+             width<=GetKernelInfoInteger(kernel,CL_KERNEL_WORK_GROUP_SIZE));
+     }
 
    //--- return a power-of-two group within both runtime and kernel limits.
    //--- recurrent reductions need four lanes per row and at most 128 slots.
@@ -1478,6 +1483,14 @@ protected:
 
    //--- index of buffer
    int  m_myIndex;
+   // Transient preactivation follows the buffer through output swaps.
+   int  m_gelu_input;
+   void ReleaseGeluInput(void)
+     {
+      if(m_gelu_input>=0&&CheckPointer(OpenCL)!=POINTER_INVALID)
+         OpenCL.BufferFree(m_gelu_input);
+      m_gelu_input=INVALID_HANDLE;
+     }
    uint m_adam_step;
 public:
 //+------------------------------------------------------------------+
@@ -1543,10 +1556,31 @@ public:
    //--- read data from buffer to array @param[out] values Array to read data
    virtual int GetData(CArrayFloat*values);
 
-   //--- get buffer index @return Index
-//+------------------------------------------------------------------+
-//| GetIndex - Read the index                                        |
-//+------------------------------------------------------------------+
+   // Allocate only for GELU. Other activation modes leave the argument unused.
+   int PrepareGeluInput(const int function)
+     {
+      if(function!=GELU)
+        {
+         ReleaseGeluInput();
+         return(GetIndex());
+        }
+      if(!OpenCL||m_data_total<=0||m_data_total>UINT_MAX/sizeof(float))
+         return(INVALID_HANDLE);
+      const uint bytes=(uint)m_data_total*sizeof(float);
+      if(m_gelu_input>=0&&OpenCL.GetBufferSize(m_gelu_input)!=bytes)
+         ReleaseGeluInput();
+      if(m_gelu_input<0)
+         m_gelu_input=OpenCL.AddBuffer(bytes,CL_MEM_READ_WRITE);
+      return(m_gelu_input);
+     }
+   int DerivativeInput(const int function)const
+     {
+      return(function==GELU&&m_gelu_input>=0?m_gelu_input:GetIndex());
+     }
+   int DerivativeFunction(const int function)const
+     {
+      return(function==GELU&&m_gelu_input>=0?GELU_PREACTIVATION:function);
+     }
    virtual int   GetIndex(void)const
      {
       return(m_myIndex);
@@ -1618,6 +1652,17 @@ public:
    template<typename T>
    bool         Fill(const vector<T>&obj);
    virtual bool Random(const float min_value,const float max_value);
+   bool RandomIndexes(const uint count)
+     {
+      if(!count||count>16777216)
+         return(false);
+      for(int i=0;i<m_data_total;i++)
+        {
+         const uint sample=((uint)MathRand()<<15)|(uint)MathRand();
+         m_data[i]=(float)(((ulong)sample*count)>>30);
+        }
+      return(!OpenCL||BufferWrite());
+     }
 
    //---
    //--- identificator of class.@return Type of class
@@ -1670,6 +1715,7 @@ bool CBufferFloat::BufferSet(int index)
      {
       ReturnFalse
      }
+   ReleaseGeluInput();
    m_myIndex=index;
 
    return(true);
@@ -1887,6 +1933,19 @@ public:
    virtual int getOutputIndex(void)const
      {
       return(Output.GetIndex());
+     }
+   int GradientSource(const int function)const
+     {
+      const int index=getOutputIndex();
+      if(function!=GELU||index<0||!getOutput()||getOutput().GetIndex()!=index)
+         return(index);
+      return(getOutput().DerivativeInput(function));
+     }
+   int GradientActivation(const int function)const
+     {
+      if(function!=GELU||getOutputIndex()<0||!getOutput()||getOutput().GetIndex()!=getOutputIndex())
+         return(function);
+      return(getOutput().DerivativeFunction(function));
      }
 
    //--- get index of previous iteration output buffer @return Index
@@ -5038,6 +5097,15 @@ class CNeuronSoftMaxOCL:public CNeuronBaseOCL
   {
 protected:
    uint iHeads;
+   bool ValidSoftMaxShape(void)const
+     {
+      return(iHeads>0&&CheckPointer(Output)!=POINTER_INVALID&&Output.Total()>0&&Output.Total()%iHeads==0);
+     }
+   bool ValidSoftMaxBuffer(CBufferFloat *buffer,const uint count)const
+     {
+      return(CheckPointer(buffer)!=POINTER_INVALID&&buffer.GetOpenCL()==OpenCL&&(long)buffer.Total()>=(long)count&&
+             OpenCL.GetBufferSize(buffer.GetIndex())>=(ulong)count*sizeof(float));
+     }
 public:
 
    //---
@@ -5063,7 +5131,7 @@ public:
 //+------------------------------------------------------------------+
    virtual void SetHeads(int heads)
      {
-      iHeads=heads;
+      iHeads=(heads>0?(uint)heads:0);
      }
 
    //---@}
@@ -19775,7 +19843,7 @@ public:
 //+------------------------------------------------------------------+
    virtual uint         DimensionOut(void)const
      {
-      return(uint(Neurons()/iHeads));
+      return(ValidSoftMaxShape()?uint(Output.Total()/iHeads):0);
      }
 protected:
 

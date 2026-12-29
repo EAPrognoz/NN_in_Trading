@@ -431,8 +431,8 @@ int COpenCLMy::GradientArgument(const int kernel) const
       case def_k_RPBUpdateAdam: return(6);
       case def_k_NODEF_UpdateWeightsAdam: return(20);
       case def_k_PatchUpdateWeightsAdam: return(11);
-      case def_k_UpdateWeightsComplexConvMomentum: return(10);
-      case def_k_UpdateWeightsComplexConvAdam: return(12);
+      case def_k_UpdateWeightsComplexConvMomentum: return(11);
+      case def_k_UpdateWeightsComplexConvAdam: return(13);
       case def_k_UpdateWeightsAdamMini: return(8);
       case def_k_UpdateWeightsConvAdamMini: return(10);
       case def_k_UpdateWeightsMHConvAdam: return(14);
@@ -7109,9 +7109,6 @@ bool CNet::Create(CArrayObj*Description)
       ReturnFalse
      }
 
-   recentAverageError=0;
-   backPropCount=0;
-
    if(!Description)
      {
       return(false);
@@ -7120,9 +7117,20 @@ bool CNet::Create(CArrayObj*Description)
 //---
    int total=Description.Total();
 
-   if(total<=0)
+   if(total<2)
      {
       ReturnFalse
+     }
+   for(int i=0;i<total;i++)
+     {
+      CLayerDescription *item=Description.At(i);
+      if(!item||((item.type==defNeuronConv||item.type==defNeuronProof)&&!item.step)||
+         (item.type==defNeuronSoftMaxOCL&&(!item.step||!item.count||item.count>INT_MAX/item.step))||
+         (item.type==defNeuronSparseSoftMax&&(!item.count||!item.window_out||
+            item.window_out>item.window||item.window>INT_MAX/item.count)))
+        {
+         ReturnFalse
+        }
      }
 
 //---
@@ -7134,6 +7142,8 @@ bool CNet::Create(CArrayObj*Description)
       ReturnFalse
      }
 
+   recentAverageError=0;
+   backPropCount=0;
    layers.FreeMode(true);
    layers.Clear();
 
@@ -15654,7 +15664,15 @@ bool CNeuronConv::Load(const int file_handle)
       ReturnFalse
      }
 
+   if(FileTell(file_handle)+8>FileSize(file_handle))
+     {
+      ReturnFalse
+     }
    param=(float)FileReadDouble(file_handle);
+   if(!MathIsValidNumber(param))
+     {
+      ReturnFalse
+     }
 
 //---
    return(true);
@@ -15949,7 +15967,7 @@ CNet::~CNet(void)
 //+------------------------------------------------------------------+
 //| CBufferFloat - Constructor: initializes the CBufferFloat layer...|
 //+------------------------------------------------------------------+
-CBufferFloat::CBufferFloat(void):m_myIndex(INVALID_HANDLE),m_adam_step(0)
+CBufferFloat::CBufferFloat(void):m_myIndex(INVALID_HANDLE),m_gelu_input(INVALID_HANDLE),m_adam_step(0)
   {
    OpenCL=NULL;
   }
@@ -15958,6 +15976,7 @@ CBufferFloat::CBufferFloat(void):m_myIndex(INVALID_HANDLE),m_adam_step(0)
 //+------------------------------------------------------------------+
 CBufferFloat::~CBufferFloat(void)
   {
+   ReleaseGeluInput();
    if(CheckPointer(OpenCL)!=POINTER_INVALID&&m_myIndex>=0)
      {
       if(OpenCL.BufferFree(m_myIndex))
@@ -15973,6 +15992,7 @@ CBufferFloat::~CBufferFloat(void)
 //+------------------------------------------------------------------+
 bool CBufferFloat::BufferCreate(COpenCL*opencl)
   {
+   ReleaseGeluInput();
    if(CheckPointer(opencl)==POINTER_INVALID)
      {
       ReturnFalse
@@ -16034,6 +16054,7 @@ bool CBufferFloat::BufferCreate(COpenCL*opencl)
 //+------------------------------------------------------------------+
 bool CBufferFloat::BufferFree(void)
   {
+   ReleaseGeluInput();
    if(CheckPointer(OpenCL)!=POINTER_INVALID&&m_myIndex>=0)
      {
       if(OpenCL.BufferFree(m_myIndex))
@@ -16075,6 +16096,7 @@ bool CBufferFloat::BufferRead(void)
 //+------------------------------------------------------------------+
 bool CBufferFloat::BufferWrite(void)
   {
+   ReleaseGeluInput();
    if(m_data_total<=0)
       return(true);
 
@@ -16102,6 +16124,7 @@ bool CBufferFloat::BufferWrite(void)
 //+------------------------------------------------------------------+
 bool CBufferFloat::BufferInit(uint count,float value)
   {
+   ReleaseGeluInput();
    if(m_data_total!=count&&!!OpenCL)
       BufferFree();
 
@@ -16955,6 +16978,7 @@ bool CNeuronBaseOCL::feedForwardChecked(CNeuronBaseOCL*NeuronOCL,
 
    setBuffer(kernel,def_k_ff_numeric_flags,(numeric_flags?numeric_flags.GetIndex():Output.GetIndex()))
    setArgument(kernel,def_k_ff_flags_enabled,(numeric_flags?1:0))
+   setBuffer(kernel,def_k_ff_gelu_input,Output.PrepareGeluInput(activation))
 
 //--- execute the dense feed-forward kernel.
    uint global_work_offset[2]={0,0};
@@ -16989,10 +17013,10 @@ bool CNeuronBaseOCL::calcHiddenGradients(CNeuronBaseOCL*NeuronOCL)
    uint local_work_size[2]={1,global_work_size[1]};;
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_w,getWeightsIndex())
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_g,NeuronOCL.getGradientIndex())
-   setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_o,getOutputIndex())
+   setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_o,GradientSource(Activation()))
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_ig,getGradientIndex())
    setArgument(def_k_CalcHiddenGradient,def_k_chg_outputs,NeuronOCL.Neurons())
-   setArgument(def_k_CalcHiddenGradient,def_k_chg_activation,Activation())
+   setArgument(def_k_CalcHiddenGradient,def_k_chg_activation,GradientActivation(Activation()))
 
 //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
    kernelExecuteLoc(def_k_CalcHiddenGradient,global_work_offset,global_work_size,local_work_size)
@@ -17020,10 +17044,10 @@ bool CNeuronBaseOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    global_work_size[0]=NeuronOCL.Neurons();
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_w,NeuronOCL.getWeightsIndex())
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_g,getGradientIndex())
-   setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_o,NeuronOCL.getOutputIndex())
+   setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_o,NeuronOCL.GradientSource(NeuronOCL.Activation()))
    setBuffer(def_k_CalcHiddenGradient,def_k_chg_matrix_ig,NeuronOCL.getGradientIndex())
    setArgument(def_k_CalcHiddenGradient,def_k_chg_outputs,Neurons())
-   setArgument(def_k_CalcHiddenGradient,def_k_chg_activation,NeuronOCL.Activation())
+   setArgument(def_k_CalcHiddenGradient,def_k_chg_activation,NeuronOCL.GradientActivation(NeuronOCL.Activation()))
 
 //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
    kernelExecute(def_k_CalcHiddenGradient,global_work_offset,global_work_size)
@@ -17066,9 +17090,9 @@ bool CNeuronBaseOCL::calcOutputGradients(CBufferFloat*target,float&error)
      {
       setBuffer(def_k_CalcOutputGradient,def_k_cog_matrix_t,target.GetIndex())
      }
-   setBuffer(def_k_CalcOutputGradient,def_k_cog_matrix_o,getOutputIndex())
+   setBuffer(def_k_CalcOutputGradient,def_k_cog_matrix_o,GradientSource(activation))
    setBuffer(def_k_CalcOutputGradient,def_k_cog_matrix_ig,getGradientIndex())
-   setArgument(def_k_CalcOutputGradient,def_k_cog_activation,(int)activation)
+   setArgument(def_k_CalcOutputGradient,def_k_cog_activation,GradientActivation(activation))
    setArgument(def_k_CalcOutputGradient,def_k_cog_error,error)
    ResetLastError();
 
@@ -17849,6 +17873,10 @@ bool CNeuronBaseOCL::Load(const int file_handle)
      }
 
 //---
+   if(FileTell(file_handle)+5*INT_VALUE>FileSize(file_handle))
+     {
+      ReturnFalse
+     }
    activation=(ENUM_ACTIVATION)FileReadInteger(file_handle,INT_VALUE);
    optimization=(ENUM_OPTIMIZATION)FileReadInteger(file_handle,INT_VALUE);
    iBatch=(uint)FileReadInteger(file_handle,INT_VALUE);
@@ -17930,7 +17958,9 @@ bool CNeuronBaseOCL::Load(const int file_handle)
      }
 
 //---
-   if(FileReadInteger(file_handle)==0)
+   uint has_weights;
+   dFileReadUInt(file_handle,has_weights)
+   if(has_weights==0)
      {
       DeleteObj(Weights)
       DeleteObj(DeltaWeights)
@@ -18789,6 +18819,7 @@ bool CNeuronConvOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_FeedForwardConv,def_k_ffc_window_in,(int)iWindow)
    setArgument(def_k_FeedForwardConv,def_k_ffс_window_out,(int)iWindowOut)
    setArgument(def_k_FeedForwardConv,def_k_ffc_activation,(int)activation)
+   setBuffer(def_k_FeedForwardConv,def_k_ffc_gelu_input,Output.PrepareGeluInput(activation))
 
 //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
    kernelExecute(def_k_FeedForwardConv,global_work_offset,global_work_size)
@@ -18834,6 +18865,7 @@ bool CNeuronConvOCL::FeedForwardBuffer(CBufferFloat*source)
    setArgument(def_k_FeedForwardConv,def_k_ffc_window_in,(int)iWindow)
    setArgument(def_k_FeedForwardConv,def_k_ffс_window_out,(int)iWindowOut)
    setArgument(def_k_FeedForwardConv,def_k_ffc_activation,(int)activation)
+   setBuffer(def_k_FeedForwardConv,def_k_ffc_gelu_input,Output.PrepareGeluInput(activation))
    kernelExecute(def_k_FeedForwardConv,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!Output.BufferRead())
@@ -18859,13 +18891,13 @@ bool CNeuronConvOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    global_work_size[1]=iVariables;
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_w,WeightsConv.GetIndex())
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_g,Gradient.GetIndex())
-   setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_o,NeuronOCL.getOutputIndex())
+   setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_o,NeuronOCL.GradientSource(NeuronOCL.Activation()))
    setBuffer(def_k_CalcHiddenGradientConv,def_k_chgc_matrix_ig,NeuronOCL.getGradientIndex())
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_outputs,Neurons()/iVariables)
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_step,(int)iStep)
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_window_in,(int)iWindow)
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_window_out,(int)iWindowOut)
-   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_activation,(int)NeuronOCL.Activation())
+   setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_activation,NeuronOCL.GradientActivation(NeuronOCL.Activation()))
    setArgument(def_k_CalcHiddenGradientConv,def_k_chgc_shift_out,(int)0)
 
 //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
@@ -22295,6 +22327,12 @@ bool CNeuronSoftMaxOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
      }
 
    uint global_work_offset[2]={0,0};
+   if(!ValidSoftMaxShape()||!ValidSoftMaxBuffer(Output,Output.Total())||
+      !ValidSoftMaxBuffer(NeuronOCL.getOutput(),Output.Total())||
+      !OpenCL.FitsLocalGroup(def_k_SoftMax_FeedForward,0,Output.Total()/iHeads))
+     {
+      ReturnFalse
+     }
    uint size=Output.Total()/iHeads;
    uint global_work_size[2]={size,iHeads};
    uint local_work_size[2]={size,1};
@@ -22321,6 +22359,13 @@ bool CNeuronSoftMaxOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
    uint global_work_offset[2]={0,0};
+   if(!ValidSoftMaxShape()||!ValidSoftMaxBuffer(Output,Output.Total())||
+      !ValidSoftMaxBuffer(NeuronOCL.getGradient(),Output.Total())||
+      !ValidSoftMaxBuffer(Gradient,Output.Total())||
+      !OpenCL.FitsLocalGroup(def_k_SoftMax_HiddenGradient,0,Output.Total()/iHeads))
+     {
+      ReturnFalse
+     }
    uint size=Output.Total()/iHeads;
    uint global_work_size[2]={size,iHeads};
    uint local_work_size[2]={size,1};
@@ -22342,7 +22387,8 @@ bool CNeuronSoftMaxOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
 //+------------------------------------------------------------------+
 bool CNeuronSoftMaxOCL::calcOutputGradients(CBufferFloat*Target,float&error)
   {
-   if(!OpenCL||!Target)
+   if(!OpenCL||!Target||!ValidSoftMaxShape()||!ValidSoftMaxBuffer(Output,Output.Total())||
+      !ValidSoftMaxBuffer(Gradient,Output.Total()))
      {
       ReturnFalse
      }
@@ -22395,6 +22441,8 @@ bool CNeuronSoftMaxOCL::calcOutputGradients(CBufferFloat*Target,float&error)
 //+------------------------------------------------------------------+
 CLayerDescription*CNeuronSoftMaxOCL::GetLayerInfo(void)
   {
+   if(!ValidSoftMaxShape())
+      return(NULL);
    CLayerDescription *result=CNeuronBaseOCL::GetLayerInfo();
 
    if(!result)
@@ -22410,7 +22458,7 @@ CLayerDescription*CNeuronSoftMaxOCL::GetLayerInfo(void)
 //+------------------------------------------------------------------+
 bool CNeuronSoftMaxOCL::Save(const int file_handle)
   {
-   if(!CNeuronBaseOCL::Save(file_handle))
+   if(!ValidSoftMaxShape()||!CNeuronBaseOCL::Save(file_handle))
      {
       ReturnFalse
      }
@@ -22433,10 +22481,11 @@ bool CNeuronSoftMaxOCL::Load(const int file_handle)
       ReturnFalse
      }
 
-   iHeads=(uint)FileReadInteger(file_handle);
-
-   if(iHeads<=0)
-      iHeads=1;
+   dFileReadUInt(file_handle,iHeads)
+   if(!ValidSoftMaxShape())
+     {
+      ReturnFalse
+     }
 
 //---
    return(true);
@@ -26464,7 +26513,7 @@ bool CNeuronLearnabledPE::Init(uint numOutputs,
 //+------------------------------------------------------------------+
 bool CNeuronBaseOCL::Activation(CBufferFloat*inputs,CBufferFloat*outputs,int activat)
   {
-   if(!OpenCL||!inputs||!outputs)
+   if(!OpenCL||!inputs||!outputs||outputs.Total()<inputs.Total())
      {
       ReturnFalse
      }
@@ -26474,6 +26523,18 @@ bool CNeuronBaseOCL::Activation(CBufferFloat*inputs,CBufferFloat*outputs,int act
    uint global_work_size[1]={inputs.Total()};
    ResetLastError();
    setBuffer(def_k_Activation,def_k_act_inputs,inputs.GetIndex())
+   // Preserve x before a possible in-place activation, including the negative branch.
+   const int saved=outputs.PrepareGeluInput(activat);
+   if(activat==GELU)
+     {
+      if(saved<0)
+        {
+         ReturnFalse
+        }
+      setBuffer(def_k_Activation,def_k_act_outputs,saved)
+      setArgument(def_k_Activation,def_k_act_activation,(int)None)
+      kernelExecute(def_k_Activation,global_work_offset,global_work_size)
+     }
    setBuffer(def_k_Activation,def_k_act_outputs,outputs.GetIndex())
    setArgument(def_k_Activation,def_k_act_activation,(int)activat)
 
@@ -26502,10 +26563,10 @@ bool CNeuronBaseOCL::DeActivation(CBufferFloat*inputs,CBufferFloat*inputs_gr,CBu
    uint global_work_offset[1]={0};
    uint global_work_size[1]={inputs.Total()};
    ResetLastError();
-   setBuffer(def_k_DeActivation,def_k_deact_inputs,inputs.GetIndex())
+   setBuffer(def_k_DeActivation,def_k_deact_inputs,inputs.DerivativeInput(activat))
    setBuffer(def_k_DeActivation,def_k_deact_inputs_gr,inputs_gr.GetIndex())
    setBuffer(def_k_DeActivation,def_k_deact_output_gr,output_gr.GetIndex())
-   setArgument(def_k_DeActivation,def_k_deact_activation,(int)activat)
+   setArgument(def_k_DeActivation,def_k_deact_activation,inputs.DerivativeFunction(activat))
 
 //---
    kernelExecute(def_k_DeActivation,global_work_offset,global_work_size)
@@ -27417,6 +27478,7 @@ bool CNeuronBaseSAMOCL::feedForwardSAM(CNeuronBaseOCL*NeuronOCL)
    setArgument(kernel,def_k_ff_activation,(int)activation)
    setBuffer(kernel,def_k_ff_numeric_flags,Output.GetIndex())
    setArgument(kernel,def_k_ff_flags_enabled,0)
+   setBuffer(kernel,def_k_ff_gelu_input,Output.PrepareGeluInput(activation))
 
 //---
    kernelExecute(kernel,global_work_offset,global_work_size)
@@ -27674,6 +27736,7 @@ bool CNeuronConvSAMOCL::feedForwardSAM(CNeuronBaseOCL*NeuronOCL)
    setArgument(kernel,def_k_ffc_window_in,(int)iWindow)
    setArgument(kernel,def_k_ffс_window_out,(int)iWindowOut)
    setArgument(kernel,def_k_ffc_activation,(int)activation)
+   setBuffer(kernel,def_k_ffc_gelu_input,Output.PrepareGeluInput(activation))
 
 //---
    kernelExecute(kernel,global_work_offset,global_work_size)

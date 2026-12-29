@@ -8823,7 +8823,7 @@ bool CNeuronSparseSoftMax::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                                 uint              units,uint dimension_in,uint dimension_out,
                                 ENUM_OPTIMIZATION optimization_type,uint batch)
   {
-   if(dimension_in<dimension_out)
+   if(!units||!dimension_out||dimension_in<dimension_out||dimension_in>INT_MAX/units)
      {
       ReturnFalse
      }
@@ -8851,8 +8851,11 @@ bool CNeuronSparseSoftMax::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
 //+------------------------------------------------------------------+
 bool CNeuronSparseSoftMax::feedForward(CNeuronBaseOCL*NeuronOCL)
   {
-   if(!OpenCL||!NeuronOCL||
-      NeuronOCL.Neurons()<int(iHeads*iDimensionIn))
+   if(!OpenCL||!NeuronOCL||!ValidSoftMaxShape()||iDimensionIn<DimensionOut()||
+      iDimensionIn>INT_MAX/iHeads||!OpenCL.FitsLocalGroup(def_k_SparseSoftMax,1,iDimensionIn)||
+      !ValidSoftMaxBuffer(NeuronOCL.getOutput(),iHeads*iDimensionIn)||
+      !ValidSoftMaxBuffer(Output,Output.Total())||
+      !ValidSoftMaxBuffer(GetIndexes(),Output.Total()))
      {
       ReturnFalse
      }
@@ -8880,8 +8883,12 @@ bool CNeuronSparseSoftMax::feedForward(CNeuronBaseOCL*NeuronOCL)
 //+------------------------------------------------------------------+
 bool CNeuronSparseSoftMax::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
   {
-   if(!OpenCL||!NeuronOCL||
-      NeuronOCL.Neurons()<int(iHeads*iDimensionIn))
+   if(!OpenCL||!NeuronOCL||!ValidSoftMaxShape()||iDimensionIn<DimensionOut()||
+      iDimensionIn>INT_MAX/iHeads||!OpenCL.FitsLocalGroup(def_k_SparseSoftMaxGrad,1,iDimensionIn)||
+      !ValidSoftMaxBuffer(NeuronOCL.getGradient(),iHeads*iDimensionIn)||
+      !ValidSoftMaxBuffer(Output,Output.Total())||
+      !ValidSoftMaxBuffer(Gradient,Output.Total())||
+      !ValidSoftMaxBuffer(GetIndexes(),Output.Total()))
      {
       ReturnFalse
      }
@@ -8931,6 +8938,10 @@ bool CNeuronSparseSoftMax::Load(const int file_handle)
      }
 
    dFileReadUInt(file_handle,iDimensionIn)
+   if(!ValidSoftMaxShape()||iDimensionIn<DimensionOut()||iDimensionIn>INT_MAX/iHeads)
+     {
+      ReturnFalse
+     }
 
 //---
    cIndexes.BufferFree();

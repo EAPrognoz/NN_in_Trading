@@ -36,6 +36,7 @@
 #define ActFunc_LReLU         2
 #define ActFunc_SoftPlus      3
 #define ActFunc_GELU          4
+#define GELU_PREACTIVATION   -4
 #define ActFunc_MinusSoftPlus 5
 #define ActFunc_ELU           6
 //--- spectral Risk Measure risk types (FQF_SRMForward)
@@ -106,13 +107,13 @@ float fActivation(const float value,const int function)
             result*=0.01f;
          break;
       case ActFunc_SoftPlus: //SoftPlus
-         result=(result>=20.0f?result:IsNaNOrInf(log(1+exp(result)),0));
+         result=(result>=20.0f?result:IsNaNOrInf(log1p(exp(result)),0));
          break;
       case ActFunc_GELU: //GELU
          result=result/(1+exp(clamp(-1.702f*result,-20.0f,20.0f)));
          break;
       case ActFunc_MinusSoftPlus: // -SoftPlus
-         result=-fActivation(result,3);
+         result=-(result>=20.0f?result:log1p(exp(result)));
          break;
       case ActFunc_ELU: //ELU
 
@@ -153,15 +154,37 @@ float Deactivation(const float grad,const float inp_value,const int function)
                result*=0.01f;
             break;
          case ActFunc_SoftPlus: //SoftPlus
-            result*=(1.0f-exp(-inp_value));
+            result*=-expm1(-inp_value);
             break;
+         case GELU_PREACTIVATION:
+           {
+            const float z=1.702f*inp_value;
+            const float sigmoid=1.0f/(1.0f+exp(clamp(-z,-20.0f,20.0f)));
+            result*=fabs(z)<20.0f?sigmoid*(1.0f+z*(1.0f-sigmoid)):sigmoid;
+            break;
+           }
          case ActFunc_GELU: //GELU
-
-            if(inp_value<0.9f)
-               result*=fActivation(5*inp_value,1);
+           {
+            // Only y is available here. Invert y=x*sigmoid(1.702*x)
+            // on its increasing branch (negative y has two possible inputs).
+            const float u=1.702f*inp_value;
+            if(u>=20.0f)
+               break;
+            const float z=u*exp(-u);
+            if(z<=-0.36787944f)
+               return(0.0f);
+            float t=z<0.0f?sqrt(2.0f*(1.0f+M_E_F*z))-1.0f:z;
+            for(int j=0;j<4;j++)
+              {
+               const float e=exp(t);
+               const float f=t*e-z;
+               t-=f/((t+1.0f)*e-0.5f*(t+2.0f)*f/(t+1.0f));
+              }
+            result*=(1.0f+t)/(1.0f+exp(-u-t));
             break;
+           }
          case ActFunc_MinusSoftPlus: // -SoftPlus
-            result=Deactivation(-result,-inp_value,ActFunc_SoftPlus);
+            result*=expm1(inp_value);
             break;
          case ActFunc_ELU: //ELU
 
@@ -248,7 +271,9 @@ float LocalMax(const float value,const int loc,__local float*Temp)
      }
    while(count>1);
 //---
-   return(Temp[0]);
+   val=Temp[0];
+   BarrierLoc
+   return(val);
   }
 //+------------------------------------------------------------------+
 //| LocalMin - Performs a local reduction (local min) over the...    |
@@ -287,7 +312,9 @@ float LocalMin(const float value,const int loc,__local float*Temp)
      }
    while(count>1);
 //---
-   return(Temp[0]);
+   val=Temp[0];
+   BarrierLoc
+   return(val);
   }
 //+------------------------------------------------------------------+
 //| LocalSumRaw - Reduce a work group without filtering NaN or Inf   |
@@ -333,6 +360,7 @@ static inline float LocalSumRaw(const float value,const int loc,__local float*Te
      }
    while(count>1);
    result=Temp[0];
+   BarrierLoc
 
 //---
    return(result);
@@ -390,6 +418,7 @@ float4 LocalSum4(const float4 value,const int loc,__local float4*Temp)
    while(count>1);
 //---
    result=IsNaNOrInf4(Temp[0],0.0f);
+   BarrierLoc
 
 //---
    return(result);
@@ -446,7 +475,8 @@ __kernel void FeedForward(__global const float*matrix_w, ///<[in] Weights matrix
                           const int            inputs, ///< Number of inputs
                           const int            activation, ///< Activation type (#ENUM_ACTIVATION)
                           __global float       *numeric_flags, ///<[out] One status per output
-                          const int            flags_enabled
+                          const int            flags_enabled,
+                          __global float       *gelu_input
                          )
   {
    const int i=get_global_id(0);
@@ -518,6 +548,8 @@ __kernel void FeedForward(__global const float*matrix_w, ///<[in] Weights matrix
          invalid+=isnan(activation_value)||isinf(activation_value);
          numeric_flags[i]=(invalid>0.0f?1.0f:0.0f);
         }
+      if(activation==ActFunc_GELU)
+         gelu_input[i]=sum;
       matrix_o[i]=activation_value;
      }
   }
@@ -542,7 +574,10 @@ __kernel void CalcOutputGradient(__global float*matrix_t, ///<[in] Target tensor
    float temp=0;
 
    if(!isnan(out)&&!isinf(out))
-      temp=Deactivation(matrix_t[i]-out,out,activation);
+     {
+      const float y=activation==GELU_PREACTIVATION?fActivation(out,ActFunc_GELU):out;
+      temp=Deactivation(matrix_t[i]-y,out,activation);
+     }
    matrix_ig[i]=temp;
   }
 //+------------------------------------------------------------------+
@@ -961,7 +996,8 @@ __kernel void FeedForwardConv(__global const float*matrix_w, ///<[in] Weights ma
                               const int            step, ///< Step size
                               const int            window_in, ///< Size of input window
                               const int            window_out, ///< Size of output window
-                              const int            activation ///< Activation type (#ENUM_ACTIVATION)
+                              const int            activation,
+                              __global float       *gelu_input
                              )
   {
    const size_t i=get_global_id(0);
@@ -997,7 +1033,9 @@ __kernel void FeedForwardConv(__global const float*matrix_w, ///<[in] Weights ma
    sum+=IsNaNOrInf(matrix_w[shift_var_w+shift+window_in],0.0f);
 
 //---
-   matrix_o[shift_var_out+out+shift_out]=fActivation(sum,activation);;
+   if(activation==ActFunc_GELU)
+      gelu_input[shift_var_out+out+shift_out]=sum;
+   matrix_o[shift_var_out+out+shift_out]=fActivation(sum,activation);
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_conv_gr
@@ -6598,28 +6636,17 @@ __kernel void CalcHiddenGradientComplexConv(__global const float2*__attribute__(
 
 //---
    float2 sum=(float2)0;
-   float2 out=matrix_o[i];
-   int    start=i-window_in+step;
-   start=max((start-start%step)/step,0)+var*inputs;
-   int stop=(i+step-1)/step;
-
-   if(stop>(outputs/window_out))
-      stop=outputs/window_out;
-   stop+=var*outputs;
-
-//---
+   const int input_index=var*inputs+i;
+   float2 out=matrix_o[input_index];
+   const int start=max(((int)i-window_in+step)/step,0);
+   const int stop=min((int)i/step+1,outputs/window_out);
    for(int h=0;h<window_out;h++)
-     {
       for(int k=start;k<stop;k++)
         {
-         int shift_g=k*window_out+h;
-         int shift_w=(stop-k-1)*step+i%step+h*(window_in+1);
-
-         if(shift_g>=outputs||shift_w>=(window_in+1)*window_out)
-            break;
+         const int shift_g=var*outputs+k*window_out+h;
+         const int shift_w=(var*window_out+h)*(window_in+1)+i-k*step;
          sum+=ComplexMul(matrix_g[shift_out+shift_g],matrix_w[shift_w]);
         }
-     }
    sum=IsNaNOrInf2(sum,(float2)0);
 
 //---
@@ -6642,7 +6669,7 @@ __kernel void CalcHiddenGradientComplexConv(__global const float2*__attribute__(
       default:
          break;
      }
-   matrix_ig[i]=sum;
+   matrix_ig[input_index]=sum;
   }
 //+------------------------------------------------------------------+
 //| UpdateWeightsComplexConvMomentum - Updates the trainable...      |
@@ -6658,6 +6685,7 @@ __kernel void UpdateWeightsComplexConvMomentum(__global float2*__attribute__((al
       int             window_in, ///< Size of input window
       int             window_out, ///< Size of output window
       int             step, ///< Step size
+      const int total,
       __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
@@ -6666,15 +6694,13 @@ __kernel void UpdateWeightsComplexConvMomentum(__global float2*__attribute__((al
    const size_t variables=get_global_size(1);
    const int    shift=i%(window_in+1);
    int          shift_out=(i-shift)/(window_in+1);
-   int          total=(inputs-window_in)%step;
-   total=(inputs-window_in-total)/step+(total>0?1:0);
    shift_out+=total*window_out*var;
    float2 grad=0;
 
 //---
    for(int t=0;t<total;t++)
      {
-      if(shift!=window_in&&(shift+t*window_in)>=inputs)
+      if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
       grad+=ComplexMul(matrix_g[t*window_out+shift_out],
                        (shift==window_in?(float2)(1,0):matrix_i[inputs*var+shift+t*step]));
@@ -6704,6 +6730,7 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
       int                   window_in, ///< Size of input window
       int                   window_out, ///< Size of output window
       int                   step, ///< Step size
+      const int total,
       __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
@@ -6714,10 +6741,8 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
 //---
    const int shift=i%(window_in+1);
    int       shift_out=(i-shift)/(window_in+1);
-   int       total=(inputs-window_in+step-1)/step;
    shift_out+=total*window_out*var;
    const int shift_var_in=var*inputs;
-   const int shift_var_out=var*total*window_out;
 
 //---
    float2 grad=0;
@@ -6725,9 +6750,9 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
 //---
    for(int t=0;t<total;t++)
      {
-      if(shift!=window_in&&(shift+t*window_in)>=inputs)
+      if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
-      grad+=IsNaNOrInf2(ComplexMul(matrix_g[t*window_out+shift_out+shift_var_out],
+      grad+=IsNaNOrInf2(ComplexMul(matrix_g[t*window_out+shift_out],
                                    (shift==window_in?(float2)(1,0):matrix_i[shift+t*step+shift_var_in])),(float2)0);
      }
    ClipL2(grad,length(grad))
@@ -6748,75 +6773,22 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
 __kernel void ComplexSoftMax_FeedForward(__global float2*__attribute__((aligned(8)))inputs,
                                          __global float2 *__attribute__((aligned(8)))outputs,const int total)
   {
-   const uint i=(uint)get_global_id(0);
-   const uint l=(uint)get_local_id(0);
-   const uint h=(uint)get_global_id(1);
-   const uint ls=min((uint)get_local_size(0),(uint)LOCAL_ARRAY_SIZE);
-   uint       shift_head=h*total;
-
-//---
-   __local float2 temp[LOCAL_ARRAY_SIZE];
-   uint           count=0;
-
-   if(l<ls)
-      do
-        {
-         uint shift=shift_head+count*ls+l;
-
-         if(shift<((h+1)*total))
-            temp[l].x=(count>0?fmax(ComplexAbs(inputs[shift]),temp[l].x)
-                         :ComplexAbs(inputs[shift]));
-         count++;
-        }
-      while((count*ls+l)<total);
-   BarrierLoc
-   float max_value=temp[0].x;
-
-//---
-   for(int i=1;i<ls;i++)
-      max_value=fmax(max_value,temp[i].x);
-
-//---
-   count=0;
-
-   if(l<ls)
-      do
-        {
-         uint shift=shift_head+count*ls+l;
-         temp[l]=(count>0?temp[l]:(float2)0)+
-                   (shift<((h+1)*total)?ComplexExp(ComplexDiv(inputs[shift],(float2)(max_value,0))):(float2)0);
-         count++;
-        }
-      while((count*ls+l)<total);
-   BarrierLoc
-   count=min(ls,(uint)total);
-   do
-     {
-      count=(count+1)/2;
-
-      if(l<ls)
-         temp[l]+=(l<count&&(l+count)<total?temp[l+count]:(float2)0);
-
-      if(l+count<ls)
-         temp[l+count]=(float2)0;
-      BarrierLoc
-     }
-   while(count>1);
-//---
-   float2 sum=temp[0];
-
-   if(ComplexAbs(sum)>0)
-     {
-      count=0;
-      while((count*ls+l)<total)
-        {
-         uint shift=shift_head+count*ls+l;
-
-         if(shift<((h+1)*total))
-            outputs[shift]=ComplexDiv(ComplexExp(ComplexDiv(inputs[shift],(float2)(max_value,0))),sum);
-         count++;
-        }
-     }
+   const int lane=get_local_id(0);
+   const int stride=get_local_size(0);
+   const int base=get_global_id(1)*total;
+   __local float scratch[LOCAL_ARRAY_SIZE];
+   float peak=0;
+   for(int i=lane;i<total;i+=stride)
+      peak=fmax(peak,ComplexAbs(inputs[base+i]));
+   const float2 scale=(float2)(LocalMax(peak,0,scratch),0);
+   float2 part=0;
+   for(int i=lane;i<total;i+=stride)
+      part+=ComplexExp(ComplexDiv(inputs[base+i],scale));
+   float2 sum;
+   sum.x=LocalSum(part.x,0,scratch);
+   sum.y=LocalSum(part.y,0,scratch);
+   for(int i=lane;i<total;i+=stride)
+      outputs[base+i]=ComplexDiv(ComplexExp(ComplexDiv(inputs[base+i],scale)),sum);
   }
 //+------------------------------------------------------------------+
 //| ComplexSoftMax_HiddenGradient - Computes the complex soft max... |
@@ -13783,180 +13755,60 @@ __kernel void SignificantNeighborsSampling(__global const float*data,
                                            const int            dimension
                                           )
   {
-   const size_t main=get_global_id(0);
-   const size_t slave=get_local_id(1);
-   const int    total_main=(int)get_global_size(0);
-   const int    total_slave=(int)get_local_size(1);
+   const int row=get_global_id(0);
+   const int lane=get_local_id(1);
+   const int rows=get_global_size(0);
+   const int width=get_local_size(1);
+   const int base=row*width;
+   __local int ids[LOCAL_ARRAY_SIZE];
+   __local float distances[LOCAL_ARRAY_SIZE];
+   int id[2];
+   float dist[2]={0,0};
+   int rank[2]={0,0};
 
-//---
-   __local int   Idx[LOCAL_ARRAY_SIZE];
-   __local float Temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min(total_slave,(int)LOCAL_ARRAY_SIZE);
-
-//---
-   const int shift_main=RCtoFlat(main,0,total_main,dimension,0);
-   int       cand=(int)candidates[slave];
-   int       rand_cand=(int)random_cands[slave];
-
-//--- duplicate check
-   if(rand_cand==cand)
-      rand_cand=-1;
-
-//--- look in candidates
-   for(int l=0;l<total_slave;l+=ls)
+   // Keep the first occurrence in (previous row, random row) order.
+   for(int k=0;k<2;k++)
      {
-      if(slave>=l&&slave<(l+ls))
-         Idx[slave-l]=cand;
-      BarrierLoc
-
-      for(int i=0;i<ls;i++)
+      const float raw=k?random_cands[base+lane]:candidates[base+lane];
+      id[k]=(raw>=0&&raw<rows)?(int)raw:-1;
+      for(int j=0;j<k*width+lane&&id[k]>=0;j++)
         {
-         if(i>=(slave-l))
-            continue;
-
-         if(cand==Idx[i])
-            cand=-1;
-
-         if(rand_cand==Idx[i])
-            rand_cand=-1;
+         const float earlier=j<width?candidates[base+j]:random_cands[base+j-width];
+         if(earlier>=0&&earlier<rows&&(int)earlier==id[k])
+            id[k]=-1;
         }
-      BarrierLoc
-     }
-
-//--- look in random candidates
-   for(int l=0;l<total_slave;l+=ls)
-     {
-      if(slave>=l&&slave<(l+ls))
-         Idx[slave-l]=rand_cand;
-      BarrierLoc
-
-      for(int i=0;i<ls;i++)
-        {
-         if(i>=(slave-l))
-            continue;
-
-         if(cand==Idx[i])
-            cand=-1;
-
-         if(rand_cand==Idx[i])
-            rand_cand=-1;
-        }
-      BarrierLoc
-     }
-
-//---
-   const int shift_cand=RCtoFlat(cand,0,total_main,dimension,0);
-   const int shift_rand_cand=RCtoFlat(rand_cand,0,total_main,dimension,0);
-
-//--- calc distance
-   float dist_cand=0;
-   float dist_rand_cand=0;
-
-   for(int d=0;d<dimension;d++)
-     {
-      float value=IsNaNOrInf(data[shift_main+d],0);
-
-      if(main!=cand&&cand>=0)
-        {
-         float delta=value-IsNaNOrInf(data[shift_cand+d],0);
-         dist_cand+=delta*delta;
-        }
-
-      if(main!=rand_cand&&rand_cand>=0)
-        {
-         float delta=value-IsNaNOrInf(data[shift_rand_cand+d],0);
-         dist_rand_cand+=delta*delta;
-        }
-     }
-
-//--- calc position
-   int cand_position=0;
-   int rand_position=(int)(dist_cand>=dist_rand_cand);
-
-//--- by candidates
-   for(int l=0;l<total_slave;l+=ls)
-     {
-      if(slave>=l&&slave<(l+ls))
-         Temp[slave-l]=(cand>=0?IsNaNOrInf(dist_cand,-1):-1);
-      BarrierLoc
-
-      for(int i=0;i<ls;i++)
-        {
-         if(i==(slave-l))
-            continue;
-
-         if(Temp[i]<0)
-            continue;
-
-         if(cand>=0)
+      if(id[k]>=0)
+         for(int d=0;d<dimension;d++)
            {
-            if(Temp[i]<dist_cand)
-               cand_position++;
-            else
-               if(Temp[i]<dist_cand&&i<(slave-l))
-                  cand_position++;
+            const float delta=IsNaNOrInf(data[row*dimension+d],0)-
+                              IsNaNOrInf(data[id[k]*dimension+d],0);
+            dist[k]+=delta*delta;
            }
-
-         if(rand_cand>=0)
-           {
-            if(Temp[i]<dist_rand_cand)
-               rand_position++;
-            else
-               if(Temp[i]<dist_rand_cand&&i<(slave-l))
-                  rand_position++;
-           }
-        }
-      BarrierLoc
      }
 
-//--- by random candidates
-   for(int l=0;l<total_slave;l+=ls)
-     {
-      if(slave>=l&&slave<(l+ls))
-         Temp[slave-l]=(rand_cand>=0?IsNaNOrInf(dist_rand_cand,-1):-1);
-      BarrierLoc
-
-      for(int i=0;i<ls;i++)
+   // Rank unique neighbors by (squared distance, ID), including cross-block ties.
+   for(int source=0;source<2;source++)
+      for(int start=0;start<width;start+=LOCAL_ARRAY_SIZE)
         {
-         if(i==(slave-l))
-            continue;
-
-         if(Temp[i]<0)
-            continue;
-
-         if(cand>=0)
+         const int count=min((int)LOCAL_ARRAY_SIZE,width-start);
+         if(lane>=start&&lane<start+count)
            {
-            if(Temp[i]<dist_cand)
-               cand_position++;
-            else
-               if(Temp[i]<dist_cand&&i<(slave-l))
-                  cand_position++;
+            ids[lane-start]=id[source];
+            distances[lane-start]=dist[source];
            }
-
-         if(rand_cand>=0)
-           {
-            if(Temp[i]<dist_rand_cand)
-               rand_position++;
-            else
-               if(Temp[i]<dist_rand_cand&&i<(slave-l))
-                  rand_position++;
-           }
+         BarrierLoc
+         for(int i=0;i<count;i++)
+            if(ids[i]>=0)
+               for(int k=0;k<2;k++)
+                  if(distances[i]<dist[k]||(distances[i]==dist[k]&&ids[i]<id[k]))
+                     rank[k]++;
+         BarrierLoc
         }
-      BarrierLoc
-     }
-
-//--- result
-   if(cand>=0&&cand_position<total_slave)
-     {
-      const int shift_dist_cand=RCtoFlat(main,cand_position,total_main,total_slave,0);
-      neighbors[shift_dist_cand]=cand;
-     }
-
-   if(rand_cand>=0&&rand_position<total_slave)
-     {
-      const int shift_dist_cand=RCtoFlat(main,rand_position,total_main,total_slave,0);
-      neighbors[shift_dist_cand]=rand_cand;
-     }
+   neighbors[base+lane]=-1;
+   BarrierGlob
+   for(int k=0;k<2;k++)
+      if(id[k]>=0&&rank[k]<width)
+         neighbors[base+rank[k]]=id[k];
   }
 //+------------------------------------------------------------------+
 //| SparseMHScores - Implements the sparse mh scores kernel on the...|
@@ -13978,22 +13830,17 @@ __kernel void SparseMHScores(__global const float*data,
    __local float Temp[LOCAL_ARRAY_SIZE];
 
 //---
-   float value=IsNaNOrInf(data[RCtoFlat(main,head,total_mains,2*total_heads,0)],0);
-   int   slave_id=(int)indexes[RCtoFlat(main,slave,total_mains,total_slaves,0)];
-
-   if(slave_id<total_mains&&slave_id>=0)
-      value+=IsNaNOrInf(data[RCtoFlat(slave_id,head+total_heads,total_mains,2*total_heads,0)],0);
-
-//---
-   const float max_value=LocalMax(value,1,Temp);
-   const float min_value=LocalMin(value,1,Temp);
-   const float threshold=(max_value-min_value)*sparse+min_value;
-   value=(threshold<=value?IsNaNOrInf(exp(value-max_value),0):0);
-   const float sum=LocalSum(value,1,Temp);
-   value=IsNaNOrInf(value/sum,0);
-
-//---
-   scores[RCtoFlat(slave,head,total_slaves,total_heads,main)]=value;
+   const int shift=RCtoFlat(slave,head,total_slaves,total_heads,main);
+   const float idx=indexes[main*total_slaves+slave];
+   const int valid=idx>=0&&idx<total_mains;
+   // The common query offset cancels in both thresholding and softmax.
+   const float value=valid?IsNaNOrInf(data[(int)idx*2*total_heads+total_heads+head],0):0;
+   const float high=LocalMax(valid?value:MIN_VALUE,1,Temp);
+   const float low=LocalMin(valid?value:MAX_VALUE,1,Temp);
+   const float threshold=low+(high-low)*sparse;
+   const float weight=valid&&value>=threshold?exp(value-high):0;
+   const float sum=LocalSum(weight,1,Temp);
+   scores[shift]=sum>0?weight/sum:0;
   }
 //+------------------------------------------------------------------+
 //| SparseMHScoresGrad - Computes the sparse mh scores grad...       |
@@ -14013,53 +13860,23 @@ __kernel void SparseMHScoresGrad(__global float*data_gr,
 
 //---
    __local float Temp[LOCAL_ARRAY_SIZE];
-   const uint    ls=min((uint)total_slaves,(uint)LOCAL_ARRAY_SIZE);
-
-//--- calc grad by main
+   // The threshold mask is fixed within each differentiable region.
+   float grad=0;
+   for(int row=0;row<total_mains;row++)
      {
-      float       value=IsNaNOrInf(scores[RCtoFlat(slave,head,total_slaves,total_heads,main)],0);
-      int         slave_id=(int)indexes[RCtoFlat(main,slave,total_mains,total_slaves,0)];
-      const float sc_gr=IsNaNOrInf(scores_gr[RCtoFlat(slave,head,total_slaves,total_heads,main)],0);
-
-      //---
-      float grad=0;
-
-      for(uint d=0;d<total_slaves;d+=ls)
-        {
-         if(slave>=d&&slave<(d+ls))
-            Temp[slave-d]=IsNaNOrInf(sc_gr,0);
-         BarrierLoc
-
-         for(uint l=0;l<min(ls,(uint)(total_slaves-d));l++)
-            grad+=IsNaNOrInf(Temp[l]*((float)((d+l)==slave&&slave_id==main)-value),0);
-         BarrierLoc
-        }
-      grad=LocalSum(grad,1,Temp);
-
-      if(slave==0)
-         data_gr[RCtoFlat(main,head,total_mains,2*total_heads,0)]=grad;
+      const int shift=RCtoFlat(slave,head,total_slaves,total_heads,row);
+      const float y=IsNaNOrInf(scores[shift],0);
+      const float g=IsNaNOrInf(scores_gr[shift],0);
+      const float dz=LocalSoftMaxGrad(y,g,1,Temp);
+      if(indexes[row*total_slaves+slave]==(float)main)
+         grad+=dz;
      }
-
-//--- calc grad by slave
+   grad=LocalSum(grad,1,Temp);
+   if(slave==0)
      {
-      float grad=0;
-
-      for(uint d=0;d<total_mains;d++)
-        {
-         float       value=IsNaNOrInf(scores[RCtoFlat(slave,head,total_slaves,total_heads,d)],0);
-         const float sc_gr=IsNaNOrInf(scores_gr[RCtoFlat(slave,head,total_slaves,total_heads,d)],0);
-         int         slave_id=(int)indexes[RCtoFlat(d,slave,total_mains,total_slaves,0)];
-
-         //---
-         float gr=IsNaNOrInf(sc_gr*((float)(slave_id==d)-value),0);
-         gr=LocalSum(gr,1,Temp);
-
-         if(slave==0)
-            grad+=gr;
-        }
-
-      if(slave==0)
-         data_gr[RCtoFlat(main,head+total_heads,total_mains,2*total_heads,0)]=IsNaNOrInf(grad,0);
+      const int base=main*2*total_heads+head;
+      data_gr[base]=0;
+      data_gr[base+total_heads]=grad;
      }
   }
 //+------------------------------------------------------------------+
@@ -14136,9 +13953,10 @@ __kernel void SparseMatMultGrad(__global const float*sparse_index,
          Temp[0]=sparse_index[shift_sparse];
         }
       BarrierLoc
-      uint full_row=(uint)Temp[0];
+      int full_row=(int)Temp[0];
+      BarrierLoc
 
-      if(full_row<(uint)full_rows)
+      if(full_row>=0&&full_row<full_rows)
          for(int i=local_id;i<full_cols;i+=total_local)
            {
             int shift_result=RCtoFlat(row_id,i,sparse_rows,full_cols,0);
@@ -14164,11 +13982,8 @@ __kernel void SparseMatMultGrad(__global const float*sparse_index,
            {
             int shift_sparse=RCtoFlat(r,c,sparse_rows,sparse_cols,0);
 
-            if((int)sparse_index[shift_sparse]==(int)row_id)
-              {
-               s=sparse_data[shift_sparse];
-               break;
-              }
+            if(sparse_index[shift_sparse]==(float)row_id)
+               s+=sparse_data[shift_sparse];
            }
          s=LocalSum(s,1,Temp);
 
@@ -14470,7 +14285,8 @@ __kernel void GlobalLocalAttention(__global const float*q,
       if(local_id<total_mask)
         {
          const int l=RCtoFlat(q_id,local_id,total_q,total_mask,0);
-         kv_id=IsNaNOrInf(label[l],-1);
+         const float id=label[l];
+         kv_id=id>=0&&id<total_kv?(int)id:-1;
          m=IsNaNOrInf(mask[l],0);
          shift_kv=RCtoFlat(h_id,0,total_heads,dimension,kv_id);
 
@@ -14484,7 +14300,7 @@ __kernel void GlobalLocalAttention(__global const float*q,
          score=MIN_VALUE;
 
       //--- norm score
-      score=LocalSoftMax(score*m,1,temp);
+      score=LocalSoftMax(kv_id>=0?score*m:MIN_VALUE,1,temp);
 
       if(local_id<total_mask)
          scores[shift_s]=score;
@@ -14515,250 +14331,93 @@ __kernel void GlobalLocalAttentionGrad(__global const float*q,
                                        const int            dimension,
                                        const int            total_q,
                                        const int            total_kv,
-                                       const int            total_mask
+                                       const int            total_mask,
+                                       __global const float *out
                                       )
   {
-//--- init
-   const int global_id=get_global_id(0);
-   const int local_id=get_local_id(1);
-   const int h_id=get_global_id(2);
-   const int total_global=get_global_size(0);
-   const int total_local=get_local_size(1);
-   const int total_heads=get_global_size(2);
-
-//---
+   const int row=get_global_id(0);
+   const int lane=get_local_id(1);
+   const int head=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int sparse=head%2;
+   const int stride=total_kv+total_mask;
    __local float temp[LOCAL_ARRAY_SIZE];
 
-//---
-   if(h_id%2==0)
+   // d(logit_j) = weight_j * dot(dOut, V_j - Out).
+   // One lane per neighbor. Only the first sparse head writes the shared mask.
+   if(row<total_q)
      {
-      //--- value Gradient global_id -> v_id, local_id -> q_id
-      for(int d=0;d<dimension;d++)
-        {
-         const int shift_v=RCtoFlat(h_id,2*d+1,total_heads,2*dimension,global_id);
-         float     grad=0;
-
-         for(int q_id=local_id;q_id<total_q;q_id+=total_local)
+      const int l=row*total_mask+lane;
+      const float id=sparse?(lane<total_mask?label[l]:-1.0f):(float)lane;
+      const int valid=id>=0&&id<total_kv;
+      const int node=valid?(int)id:0;
+      float dq_scale=0,dm=0;
+      if(valid)
+         for(int h=head;h<(head==1?heads:head+1);h+=2)
            {
-            int shift_s=RCtoFlat(h_id/2,global_id,total_heads/2,total_kv+total_mask,q_id);
-            int shift_q=RCtoFlat(h_id,d,total_heads,dimension,q_id);
-            grad+=IsNaNOrInf(scores[shift_s]*out_gr[shift_q],0);
+            const int qi=(row*heads+h)*dimension;
+            const int ki=(node*heads+h)*2*dimension;
+            const int si=(row*(heads/2)+h/2)*stride+sparse*total_kv+lane;
+            float dot_grad=0,raw=0;
+            for(int j=0;j<dimension;j++)
+              {
+               dot_grad+=IsNaNOrInf((kv[ki+2*j+1]-out[qi+j])*out_gr[qi+j],0);
+               raw+=IsNaNOrInf(q[qi+j]*kv[ki+2*j],0);
+              }
+            const float dz=scores[si]*dot_grad;
+            if(h==head)
+               dq_scale=dz*(sparse?IsNaNOrInf(mask[l],0):1);
+            dm+=dz*raw;
            }
-         grad=LocalSum(grad,1,temp);
-         kv_gr[shift_v]=grad;
-        }
-
-      //--- query Gradient global_id -> q_id, local_id -> k_id/v_id
-      if(global_id<total_q)
+      if(head==1&&lane<total_mask)
+         mask_gr[l]=IsNaNOrInf(dm,0);
+      for(int j=0;j<dimension;j++)
         {
-         //--- 1. Score grad
-         float     grad_s=0;
-         const int shift_v=RCtoFlat(h_id,1,total_heads,2*dimension,local_id);
-         const int shift_s=RCtoFlat(h_id/2,local_id,total_heads/2,total_kv+total_mask,global_id);
-         int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,global_id);
-
-         if(local_id<total_kv)
-            for(int d=0;d<dimension;d++)
-               grad_s+=IsNaNOrInf(kv[shift_v+2*d]*out_gr[shift_q+d],0);
-
-         //--- 2. SoftMax grad
-         grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-
-         //--- 3. Query grad
-         const int shift_k=shift_v-1;
-
-         for(int d=0;d<dimension;d++)
-           {
-            float grad=0;
-
-            if(local_id<total_kv)
-               grad=kv[shift_k+2*d]*grad_s;
-            grad=LocalSum(grad,1,temp);
-
-            if(local_id==0)
-               q_gr[shift_q+d]=grad;
-           }
-        }
-
-      //--- key Gradient global_id -> k_id, local_id -> score_id/v_id/dimension
-      if(global_id<total_kv)
-        {
-         float grad=0;
-
-         for(int q_id=0;q_id<total_q;q_id++)
-           {
-            //--- 1. Score grad local_id -> score_id/v_id
-            float     grad_s=0;
-            const int shift_v=RCtoFlat(h_id,1,total_heads,2*dimension,local_id);
-            const int shift_s=RCtoFlat(h_id/2,local_id,total_heads/2,total_kv+total_mask,q_id);
-            int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,q_id);
-
-            if(local_id<total_kv)
-               for(int d=0;d<dimension;d++)
-                  grad_s+=IsNaNOrInf(kv[shift_v+2*d]*out_gr[shift_q+d],0);
-
-            //--- 2. SoftMax grad
-            grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-            BarrierLoc
-
-            if(global_id==local_id)
-               temp[0]=grad_s;
-            BarrierLoc
-            grad_s=temp[0];
-
-            //--- 3. Key grad local_id -> dimension
-            shift_q=RCtoFlat(h_id,local_id,total_heads,dimension,q_id);
-
-            if(local_id<dimension)
-               grad+=IsNaNOrInf(q[shift_q]*grad_s,0);
-           }
-         const int shift_k=RCtoFlat(h_id,2*local_id,total_heads,2*dimension,global_id);
-
-         if(local_id<dimension)
-            kv_gr[shift_k]=IsNaNOrInf(grad,0);
+         const int k=((node*heads+head)*dimension+j)*2;
+         const float dq=LocalSum(valid?kv[k]*dq_scale:0,1,temp);
+         if(lane==0)
+            q_gr[(row*heads+head)*dimension+j]=dq;
         }
      }
-   else
+
+   // One lane per source query. Gather by node ID, not by slot number.
+   if(row<total_kv)
      {
-      //--- value Gradient global_id -> v_id, local_id -> mask_index/dimension
-      if(global_id<total_kv)
+      const int ki=(row*heads+head)*2*dimension;
+      const int qi=(lane*heads+head)*dimension;
+      float key_scale=0,value_scale=0;
+      if(lane<total_q)
         {
-         float grad=0;
-
-         for(int q_id=0;q_id<total_q;q_id++)
+         const int si=(lane*(heads/2)+head/2)*stride;
+         if(sparse)
            {
-            //--- 1. kv_id
-            int       kv_id=-1;
-            float     m=0;
-            const int l=RCtoFlat(q_id,local_id,total_q,total_mask,0);
-            const int shift_s=RCtoFlat(h_id/2,total_kv+local_id,total_heads/2,total_kv+total_mask,q_id);
-
-            //--- check for use current Value
-            if(local_id<total_mask)
-               kv_id=(int)label[l];
-
-            if(local_id==0)
-               temp[0]=0;
-            BarrierLoc
-
-            if(kv_id==global_id)
-               temp[0]=scores[shift_s];
-            BarrierLoc
-
-            if(temp[0]==0)
-               continue;
-
-            //--- value grad
-            int shift_q=RCtoFlat(h_id,local_id,total_heads,dimension,q_id);
-
-            if(local_id<dimension)
-               grad+=IsNaNOrInf(temp[0]*out_gr[shift_q],0);
-           }
-         const int shift_v=RCtoFlat(h_id,2*local_id+1,total_heads,2*dimension,global_id);
-
-         if(local_id<dimension)
-            kv_gr[shift_v]=IsNaNOrInf(grad,0);
-        }
-
-      //--- query Gradient global_id -> q_id, local_id -> mask label
-      if(global_id<total_q)
-        {
-         //--- 1. kv_id;
-         int       kv_id=-1;
-         float     m=0;
-         const int l=RCtoFlat(global_id,local_id,total_q,total_mask,0);
-
-         if(local_id<total_mask)
-           {
-            kv_id=(int)IsNaNOrInf(label[l],-1);
-            m=IsNaNOrInf(mask[l],0);
-           }
-
-         //--- 2. Score grad
-         float     grad_s=0;
-         const int shift_v=RCtoFlat(h_id,1,total_heads,2*dimension,kv_id);
-         const int shift_s=RCtoFlat(h_id/2,total_kv+local_id,total_heads/2,total_kv+total_mask,global_id);
-         int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,global_id);
-
-         if(local_id<total_mask)
-            for(int d=0;d<dimension;d++)
-               grad_s+=IsNaNOrInf(kv[shift_v+2*d]*out_gr[shift_q+d],0);
-
-         //--- 3. SoftMax grad
-         float score=IsNaNOrInf(scores[shift_s],0);
-         grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-         mask_gr[l]=IsNaNOrInf(grad_s*score,0);
-         grad_s*=m;
-
-         //--- 4. Query grad
-         const int shift_k=shift_v-1;
-
-         for(int d=0;d<dimension;d++)
-           {
-            float grad=0;
-
-            if(local_id<total_mask)
-               grad=kv[shift_k+2*d]*grad_s;
-            grad=LocalSum(grad,1,temp);
-
-            if(local_id==0)
-               q_gr[shift_q+d]=grad;
-           }
-        }
-
-      //--- key Gradient global_id -> k_id, local_id -> score_id/v_id/dimension
-      if(global_id<total_kv)
-        {
-         float grad=0;
-
-         for(int q_id=0;q_id<total_q;q_id++)
-           {
-            //--- 1. kv_id;
-            int       kv_id=-1;
-            float     m=0;
-            const int l=RCtoFlat(global_id,local_id,total_q,total_mask,0);
-
-            if(local_id<total_mask)
+            for(int j=0;j<total_mask;j++)
               {
-               kv_id=(int)label[l];
-
-               if(kv_id==global_id)
-                  m=mask[l];
+               const int l=lane*total_mask+j;
+               if(label[l]==(float)row)
+                 {
+                  const float y=scores[si+total_kv+j];
+                  value_scale+=y;
+                  key_scale+=y*IsNaNOrInf(mask[l],0);
+                 }
               }
-            m=LocalSum(m,1,temp);
-
-            if(m==0)
-               continue;
-
-            //--- 2. Score grad local_id -> score_id/v_id
-            float     grad_s=0;
-            const int shift_v=RCtoFlat(h_id,1,total_heads,2*dimension,kv_id);
-            const int shift_s=RCtoFlat(h_id/2,total_kv+local_id,total_heads/2,total_kv+total_mask,q_id);
-            int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,q_id);
-
-            if(local_id<total_mask)
-               for(int d=0;d<dimension;d++)
-                  grad_s+=IsNaNOrInf(kv[shift_v+2*d]*out_gr[shift_q+d],0);
-
-            //--- 3. SoftMax grad
-            grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-            BarrierLoc
-
-            if(global_id==local_id)
-               temp[0]=grad_s*m;
-            BarrierLoc
-            grad_s=temp[0];
-
-            //--- 4. Key grad local_id -> dimension
-            shift_q=RCtoFlat(h_id,local_id,total_heads,dimension,q_id);
-
-            if(local_id<dimension)
-               grad+=IsNaNOrInf(q[shift_q]*grad_s,0);
            }
-         const int shift_k=RCtoFlat(h_id,2*local_id,total_heads,2*dimension,global_id);
-
-         if(local_id<dimension)
-            kv_gr[shift_k]=IsNaNOrInf(grad,0);
+         else
+            key_scale=value_scale=scores[si+row];
+         float dot_grad=0;
+         for(int j=0;j<dimension;j++)
+            dot_grad+=IsNaNOrInf((kv[ki+2*j+1]-out[qi+j])*out_gr[qi+j],0);
+         key_scale*=dot_grad;
+        }
+      for(int j=0;j<dimension;j++)
+        {
+         const float dk=LocalSum(lane<total_q?key_scale*q[qi+j]:0,1,temp);
+         const float dv=LocalSum(lane<total_q?value_scale*out_gr[qi+j]:0,1,temp);
+         if(lane==0)
+           {
+            kv_gr[ki+2*j]=dk;
+            kv_gr[ki+2*j+1]=dv;
+           }
         }
      }
   }
@@ -14789,20 +14448,16 @@ __kernel void SparseSoftMax(__global const float*data,
 
    for(int l=0;l<total_cols_in;l+=ls)
      {
-      if(col_in>=l&&col_in<(l+ls))
+      const int count=min(ls,total_cols_in-l);
+      if(col_in>=l&&col_in<(l+count))
          Temp[col_in-l]=value;
       BarrierLoc
 
-      for(int i=0;i<ls;i++)
+      for(int i=0;i<count;i++)
         {
-         if(i==(col_in-l))
-            continue;
-
-         if(Temp[i]>value)
+         // Break ties by original column across all blocks.
+         if(Temp[i]>value||(Temp[i]==value&&(l+i)<col_in))
             position++;
-         else
-            if(Temp[i]==value&&i<(col_in-l))
-               position++;
         }
       BarrierLoc
      }
@@ -14857,7 +14512,7 @@ __kernel void SparseSoftMaxGrad(__global float*data_gr,
          Ind[col_in-l]=idx;
       BarrierLoc
 
-      for(int i=0;(i<ls&&position<0);i++)
+      for(int i=0;i<min(ls,out_dimension-l)&&position<0;i++)
         {
          if(Ind[i]==col_in)
             position=l+i;
@@ -16163,9 +15818,10 @@ __kernel void SparseConcatenateGrad(__global const float*sparse_index,
          Temp[0]=sparse_index[shift_sparse];
         }
       BarrierLoc
-      uint full_row=(uint)Temp[0];
+      int full_row=(int)Temp[0];
+      BarrierLoc
 
-      if(full_row<(uint)full_rows)
+      if(full_row>=0&&full_row<full_rows)
          for(int i=local_id;i<full_cols;i+=total_local)
            {
             int shift_out=RCtoFlat(col_id,i,sparse_cols,full_cols,row_id);
@@ -16191,12 +15847,11 @@ __kernel void SparseConcatenateGrad(__global const float*sparse_index,
            {
             int shift_sparse=RCtoFlat(r,c,sparse_rows,sparse_cols,0);
 
-            if((uint)sparse_index[shift_sparse]==(uint)row_id)
+            if(sparse_index[shift_sparse]==(float)row_id)
               {
                s=sparse_data[shift_sparse];
                int shift_out=RCtoFlat(c,col_id,sparse_cols,full_cols,r);
                grad+=IsNaNOrInf(s*result_gr[shift_out],0.0f);
-               break;
               }
            }
         }
