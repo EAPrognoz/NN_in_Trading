@@ -655,7 +655,8 @@ __kernel void CalcHiddenGradient(__global float*matrix_w, ///<[in] Weights matri
       sum=LocalSum(sum,1,Temp);
 
 //---
-   matrix_ig[i]=Deactivation(sum,out,activation);
+   if(loc==0)
+      matrix_ig[i]=Deactivation(sum,out,activation);
   }
 //+------------------------------------------------------------------+
 //| GradientIndex - Flatten optimizer coordinates without offsets    |
@@ -1112,6 +1113,7 @@ __kernel void UpdateWeightsConvMomentum(__global float*matrix_w, ///<[in,out] We
                                         int   window_in, ///< Size of input window
                                         int   window_out, ///< Size of output window
                                         int   step, ///< Step size
+                                        const int            total,
                                         __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
@@ -1119,8 +1121,7 @@ __kernel void UpdateWeightsConvMomentum(__global float*matrix_w, ///<[in,out] We
 //---
    const int v=i/((window_in+1)*window_out);
    const int shift=i%(window_in+1);
-   const int shift_out=i/(window_in+1)-v;
-   const int total=(inputs-window_in+step-1)/step;
+   const int shift_out=i/(window_in+1)-v*window_out;
 
 //---
    const int shift_var_in=v*inputs;
@@ -1132,7 +1133,7 @@ __kernel void UpdateWeightsConvMomentum(__global float*matrix_w, ///<[in,out] We
 //---
    for(int t=0;t<total;t++)
      {
-      if(shift!=window_in&&(shift+t*window_in)>=inputs)
+      if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
       grad+=IsNaNOrInf(matrix_g[t*window_out+shift_out+shift_var_out]*
                          (shift==window_in?1:matrix_i[shift+t*step+shift_var_in]),
@@ -1171,6 +1172,7 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
                                     int                  window_in, ///< Size of input window
                                     int                  window_out, ///< Size of output window
                                     int                  step, ///< Step size
+                                    const int            total,
                                     __global float *norm_data,int measure)
   {
    const size_t i=get_global_id(0);
@@ -1179,7 +1181,6 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
    const int v=i/((window_in+1)*window_out);
    const int shift=i%(window_in+1);
    const int shift_out=i/(window_in+1)-v*window_out;
-   const int total=(inputs-(window_in-step)+(step-1))/step;
 
 //---
    const int shift_var_in=v*inputs;
@@ -1191,7 +1192,7 @@ __kernel void UpdateWeightsConvAdam(__global float*matrix_w, ///<[in,out] Weight
 //---
    for(int t=0;t<total;t++)
      {
-      if(shift!=window_in&&(shift+t*window_in)>=inputs)
+      if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
       grad+=IsNaNOrInf(matrix_g[t*window_out+shift_out+shift_var_out]*
                          (shift==window_in?1:matrix_i[shift+t*step+shift_var_in]),0);
@@ -1227,18 +1228,18 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
                                   int                  window_in, ///< Size of input window
                                   int                  window_out, ///< Size of output window
                                   int                  step, ///< Step size
+                                  const int            total,
                                   __global float *norm_data,int measure)
   {
    if(measure)
       norm_data[2+GradientIndex()]=0.0f;
-   const int i=get_global_id(0);
-
-   if(i>window_in)
-      return;
-
-//---
-   int total=(inputs-(window_in-step))%step;
-   total=(inputs-(window_in-step)-total)/step+(total>0?1:0);
+   const int i=get_global_id(0)%(window_in+1);
+   const int v=get_global_id(0)/(window_in+1);
+   matrix_i+=v*inputs;
+   matrix_g+=v*total*window_out;
+   matrix_w+=v*window_out*(window_in+1);
+   matrix_xg+=v*window_out*(window_in+1);
+   matrix_xx+=v*window_out*(window_in+1);
 
 //---
    float magnitude=0.0f;
@@ -1252,7 +1253,7 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
 
          for(int t=0;t<total;t++)
            {
-            if(i!=window_in&&(i+t*window_in)>=inputs)
+            if(i!=window_in&&(i+t*step)>=inputs)
                break;
             xg+=(float4)(matrix_g[t*window_out+out],
                          matrix_g[t*window_out+out+1],
@@ -1319,7 +1320,7 @@ __kernel void UpdateWeightsConvLS(__global float*matrix_w, ///<[in,out] Weights 
 
          for(int t=0;t<total;t++)
            {
-            if(i!=window_in&&(i+t*window_in)>=inputs)
+            if(i!=window_in&&(i+t*step)>=inputs)
                break;
             xg+=matrix_g[t*window_out+out]*
                   (i==window_in?1:matrix_i[i+t*step]);
@@ -1376,14 +1377,14 @@ __kernel void AttentionScore(__global float*querys, ///<[in] Matrix of Querys
 
    if(koef<1)
       koef=1;
-   float sum=0;
+   float peak=MIN_VALUE;
 
 //---
    for(int k=0;k<units;k++)
      {
       if(mask>0&&k>q)
         {
-         score[shift_s+k]=0;
+         score[shift_s+k]=0.0f;
          continue;
         }
       float result=0;
@@ -1391,13 +1392,21 @@ __kernel void AttentionScore(__global float*querys, ///<[in] Matrix of Querys
 
       for(int i=0;i<dimension;i++)
          result+=(querys[shift_q+i]*keys[shift_k+i]);
-      result=IsNaNOrInf(exp(result/koef),0);
-      score[shift_s+k]=result;
-      sum+=result;
+      const float logit=IsNaNOrInf(result/koef,0.0f);
+      score[shift_s+k]=logit;
+      peak=fmax(peak,logit);
      }
 
-//---
-   for(int k=0;(k<units&&sum>0);k++)
+//--- Shift only visible logits. Masked entries stay exactly zero.
+   const int visible=(mask>0?q+1:units);
+   float sum=0.0f;
+   for(int k=0;k<visible;k++)
+     {
+      float weight=exp(score[shift_s+k]-peak);
+      score[shift_s+k]=weight;
+      sum+=weight;
+     }
+   for(int k=0;k<visible;k++)
       score[shift_s+k]/=sum;
   }
 //+------------------------------------------------------------------+
@@ -1413,7 +1422,8 @@ __kernel void AttentionScore(__global float*querys, ///<[in] Matrix of Querys
 __kernel void AttentionOut(__global float*scores, ///<[in] Matrix of Scores
                            __global float *values, ///<[in] Matrix of Values
                            __global float *inputs, ///<[in] Inputs tensor
-                           __global float *out ///<[out] Output tensor
+                           __global float *out, ///<[out] Output tensor
+                           __global float *weighted
                           )
   {
    int   units=get_global_size(0);
@@ -1426,6 +1436,7 @@ __kernel void AttentionOut(__global float*scores, ///<[in] Matrix of Scores
 //---
    for(int i=0;i<units;i++)
       result+=IsNaNOrInf(scores[u*units+i],0)*IsNaNOrInf(values[i*dimension+d],0);
+   weighted[shift]=IsNaNOrInf(result,0);
    out[shift]=IsNaNOrInf(result,0)+inputs[shift];
   }
 //+------------------------------------------------------------------+
@@ -1522,7 +1533,8 @@ __kernel void Sum5Matrix(__global float*matrix1, ///<[in] First matrix
 __kernel void AttentionInsideGradients(__global float*querys,__global float*querys_g,
                                        __global float *keys,__global float*keys_g,
                                        __global float *values,__global float*values_g,
-                                       __global float *scores,__global float*gradient)
+                                       __global float *scores,__global float*gradient,
+                                       __global const float *weighted)
   {
    int   u=get_global_id(0);
    int   d=get_global_id(1);
@@ -1544,24 +1556,17 @@ __kernel void AttentionInsideGradients(__global float*querys,__global float*quer
       vg+=sc*g;
 
       //---
-      float sqg=0;
-      float skg=0;
-
+      float sqg=0.0f;
+      float skg=0.0f;
       for(int id=0;id<dimension;id++)
         {
-         sqg+=values[iu*dimension+id]*gradient[u*dimension+id];
-         skg+=values[u*dimension+id]*gradient[iu*dimension+id];
+         int row=u*dimension+id;
+         int other=iu*dimension+id;
+         sqg+=(values[other]-weighted[row])*gradient[row];
+         skg+=(values[row]-weighted[other])*gradient[other];
         }
-      qg+=(scores[u*units+iu]==0||scores[u*units+iu]==1
-             ?0.0001f
-             :scores[u*units+iu]*(1-scores[u*units+iu]))*
-            sqg*keys[iu*dimension+d]/koef;
-
-      //---
-      kg+=(scores[iu*units+u]==0||scores[iu*units+u]==1
-             ?0.0001f
-             :scores[iu*units+u]*(1-scores[iu*units+u]))*
-            skg*querys[iu*dimension+d]/koef;
+      qg+=scores[u*units+iu]*sqg*keys[iu*dimension+d]/koef;
+      kg+=sc*skg*querys[iu*dimension+d]/koef;
      }
    int shift=u*dimension+d;
    values_g[shift]=clamp(IsNaNOrInf(vg,0.0f),-1.0f,1.0f);
@@ -1806,14 +1811,14 @@ __kernel void MHAttentionScore(__global float*qkv, ///<[in] Matrix of Querys, Ke
 
    if(koef<1)
       koef=1;
-   float sum=0;
+   float peak=MIN_VALUE;
 
 //---
    for(int k=0;k<units;k++)
      {
       if(mask>0&&k>q)
         {
-         score[shift_s+k]=0;
+         score[shift_s+k]=0.0f;
          continue;
         }
       float result=0;
@@ -1832,16 +1837,21 @@ __kernel void MHAttentionScore(__global float*qkv, ///<[in] Matrix of Querys, Ke
          else
             result+=IsNaNOrInf(qkv[shift_q+i]*qkv[shift_k+i],0);
         }
-      result=exp(clamp(result/koef,-100.0f,100.0f));
-
-      if(isnan(result))
-         result=0;
-      score[shift_s+k]=result;
-      sum+=result;
+      const float logit=IsNaNOrInf(result/koef,0.0f);
+      score[shift_s+k]=logit;
+      peak=fmax(peak,logit);
      }
 
-//---
-   for(int k=0;(k<units&&sum>1);k++)
+//--- Shift only visible logits. Masked entries stay exactly zero.
+   const int visible=(mask>0?q+1:units);
+   float sum=0.0f;
+   for(int k=0;k<visible;k++)
+     {
+      float weight=exp(score[shift_s+k]-peak);
+      score[shift_s+k]=weight;
+      sum+=weight;
+     }
+   for(int k=0;k<visible;k++)
       score[shift_s+k]/=sum;
   }
 //+------------------------------------------------------------------+
@@ -1903,7 +1913,8 @@ __kernel void MHAttentionOut(__global float*scores, ///<[in] Matrix of Scores
 //+------------------------------------------------------------------+
 __kernel void MHAttentionInsideGradients(__global float*qkv,__global float*qkv_g,
                                          __global float *scores,
-                                         __global float *gradient)
+                                         __global float *gradient,
+                                         __global const float *weighted)
   {
    size_t u=get_global_id(0);
    size_t h=get_global_id(1);
@@ -1934,41 +1945,25 @@ __kernel void MHAttentionInsideGradients(__global float*qkv,__global float*qkv_g
       sum+=gradient[(h+i*heads)*dimension+d]*scores[shift_score+u+i*step_score];
    qkv_g[shift_v+d]=sum;
 
-//--- calculating Query's gradients
-   shift_score=h*units+u*step_score;
-   float grad=0;
-   float grad_out=gradient[shift_g+d];
-
-//---
-   for(int k=0;k<units;k++)
+//--- Contract all value channels with the upstream gradient for each head.
+   float grad_q=0.0f;
+   float grad_k=0.0f;
+   for(int i=0;i<units;i++)
      {
-      float sc_g=0;
-      float sc=scores[shift_score+k];
-
-      for(int v=0;v<units;v++)
-         sc_g+=scores[shift_score+v]*qkv[dimension*(heads*(3*v+2)+h)]*
-                 grad_out*((k==v)-sc);
-      grad+=sc_g/koef*qkv[dimension*(heads*(3*k+1)+h)+d];
+      const int other_g=dimension*(heads*i+h);
+      const int other_v=dimension*(heads*(3*i+2)+h);
+      float dq=0.0f;
+      float dk=0.0f;
+      for(int j=0;j<dimension;j++)
+        {
+         dq+=(qkv[other_v+j]-weighted[shift_g+j])*gradient[shift_g+j];
+         dk+=(qkv[shift_v+j]-weighted[other_g+j])*gradient[other_g+j];
+        }
+      grad_q+=scores[shift_score+u*step_score+i]*dq*qkv[dimension*(heads*(3*i+1)+h)+d];
+      grad_k+=scores[shift_score+i*step_score+u]*dk*qkv[dimension*(heads*3*i+h)+d];
      }
-   qkv_g[shift_q+d]=grad;
-
-//--- calculating Key's gradients
-   grad=0;
-
-//---
-   for(int q=0;q<units;q++)
-     {
-      shift_score=h*units+q*step_score;
-      float sc_g=0;
-      float sc=scores[shift_score+u];
-      float grad_out=gradient[dimension*(heads*q+h)+d];
-
-      for(int v=0;v<units;v++)
-         sc_g+=scores[shift_score+v]*qkv[dimension*(heads*(3*v+2)+h)]*
-                 grad_out*((u==v)-sc);
-      grad+=sc_g/koef*qkv[dimension*(heads*3*q+h)+d];
-     }
-   qkv_g[shift_k+d]=grad;
+   qkv_g[shift_q+d]=IsNaNOrInf(grad_q/koef,0.0f);
+   qkv_g[shift_k+d]=IsNaNOrInf(grad_k/koef,0.0f);
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_dropout Kernel for Dropout.
@@ -1992,21 +1987,21 @@ __kernel void Dropout(__global const float*inputs, ///<[in] Input matrix
 //---
    for(int k=i;k<min(dimension,i+4);k++)
      {
-      m=IsNaNOrInf(map[i+k],0.0f);
+      m=IsNaNOrInf(map[k],0.0f);
 
       if(m==0)
         {
-         out[i+k]=0;
+         out[k]=0;
          continue;
         }
-      inp=IsNaNOrInf(inputs[i+k],0.0f);
+      inp=IsNaNOrInf(inputs[k],0.0f);
 
       if(inp==0)
         {
-         out[i+k]=0;
+         out[k]=0;
          continue;
         }
-      out[i+k]=IsNaNOrInf(inp*m,0);
+      out[k]=IsNaNOrInf(inp*m,0);
      }
   }
 //+------------------------------------------------------------------+
@@ -2147,7 +2142,7 @@ __kernel void BatchFeedForward(__global float*inputs,__global float*options,
 //---
    float inp=IsNaNOrInf(inputs[n],0);
 
-   if(training!=0&&batch<=1)
+   if(training!=0&&batch<1)
       return;
    output[n]=fActivation(BatchObservation(inp,options,shift,batch,training),activation);
   }
@@ -2167,34 +2162,26 @@ __kernel void CalcHiddenGradientBatch(__global float*options, ///<[in] Options m
                                       __global float *matrix_ig, ///<[out] Tensor of gradients at previous layer
                                       int            activation, ///< Activation type (#ENUM_ACTIVATION)
                                       int            batch, ///< Batch size
-                                      int            optimization ///< Optimization type
+                                      int            optimization, ///< Optimization type
+                                      float          input_scale
                                      )
   {
-   if(batch<=1)
-      return;
-
-//---
-   int n=get_global_id(0);
-   int shift=n*(optimization==0?7:9);
-
-//---
+   const int n=get_global_id(0);
+   const int shift=n*(optimization==0?7:9);
+   const float inp=IsNaNOrInf(matrix_i[n],0);
+   const float delta=inp-IsNaNOrInf(options[shift],0);
    float variance=IsNaNOrInf(options[shift+1],1);
-
-//---
-   float inp=IsNaNOrInf(matrix_i[n],0);
-   float gnx=IsNaNOrInf(matrix_g[n],0)*IsNaNOrInf(options[shift+3],1);
-   float temp=(variance>0?1.0f/sqrt(variance):0);
-   float gmu=(-temp)*gnx;
-   float gvar=
-      (variance>0
-       ?(IsNaNOrInf(options[shift],0)*inp)/(2*pow(variance,3.0f/2.0f))*gnx
-       :0);
-   float batch_ratio=max((float)(batch-1),0.0f)/max((float)batch,1.0f);
-   float gx=temp*gnx+gmu/max(batch,1)+
-              gvar*2*inp/max(batch,1)*batch_ratio*batch_ratio;
-
-//---
-   matrix_ig[n]=Deactivation(gx,inp,activation);;
+   float gamma=IsNaNOrInf(options[shift+3],1);
+   if(variance<=0)
+      variance=1;
+   if(gamma==0)
+      gamma=1;
+   // Batch zero denotes frozen statistics.
+   float slope=rsqrt(variance);
+   if(batch>0)
+      slope*=((float)(batch-1)/batch)*(1.0f-delta*delta/(variance*batch));
+   float gx=IsNaNOrInf(matrix_g[n]*gamma*input_scale*slope,0);
+   matrix_ig[n]=Deactivation(gx,inp,activation);
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_opt Batch normalization Neuron SGD optimization Updating
@@ -2288,7 +2275,7 @@ __kernel void UpdateBatchOptionsAdam(__global float*options, ///<[in,out] Option
    float2 delta=l*mt/AdamDenominator(vt);
    delta.s0=IsNaNOrInf(delta.s0,0);
    delta.s1=IsNaNOrInf(delta.s1,0);
-   float2 weight=delta-
+   float2 weight=delta-l*
                    (l1*sign((float2)(gamma,betta))+
                     l2*(float2)(gamma,betta)/inputs);
 
@@ -2393,74 +2380,36 @@ __kernel void VAE_CalcHiddenGradient(__global float*inputs,
 __kernel void LSTM_FeedForward(__global const float*inputs,int inputs_size,
                                __global const float *weights,
                                __global float       *concatenated,
-                               __global float       *memory,__global float*output)
+                               __global float       *memory,__global float*output,
+                               __global const float *hidden_state)
   {
-   uint id=(uint)get_global_id(0);
-   uint total=(uint)get_global_size(0);
-   uint id2=(uint)get_local_id(1);
-   uint idv=(uint)get_global_id(2);
-   uint total_v=(uint)get_global_size(2);
-
-//---
+   size_t id=get_global_id(0);
+   size_t total=get_global_size(0);
+   size_t gate=get_local_id(1);
+   size_t v=get_global_id(2);
+   size_t row=gate*total+id;
+   size_t offset=row*(total+inputs_size+1);
    __local float Temp[4];
 
-//---
-   float sum=0;
-   uint  shift_in=idv*inputs_size;
-   uint  shift_out=idv*total;
-   uint  shift=(inputs_size+total+1)*(id2+id);
-
-//---
-   for(uint i=0;i<total;i+=4)
-     {
-      if(total-i>4)
-         sum+=IsNaNOrInf(
-                   dot((float4)(output[shift_out+i],output[shift_out+i+1],output[shift_out+i+2],output[shift_out+i+3]),
-                       (float4)(weights[shift+i],weights[shift+i+1],
-                                weights[shift+i+2],weights[shift+i+3])),0);
-      else
-         for(uint k=i;k<total;k++)
-            sum+=IsNaNOrInf(output[shift_out+k]*weights[shift+k],0);
-     }
-
-//---
-   shift+=total;
-
-//---
-   for(uint i=0;i<inputs_size;i+=4)
-     {
-      if(total-i>4)
-         sum+=IsNaNOrInf(
-                   dot((float4)(inputs[shift_in+i],inputs[shift_in+i+1],inputs[shift_in+i+2],inputs[shift_in+i+3]),
-                       (float4)(weights[shift+i],weights[shift+i+1],
-                                weights[shift+i+2],weights[shift+i+3])),0);
-      else
-         for(uint k=i;k<total;k++)
-            sum+=IsNaNOrInf(inputs[shift_in+k]*weights[shift+k],0);
-     }
-   sum+=IsNaNOrInf(weights[shift+inputs_size],0);
-
-   if(id2<3)
-      sum=fActivation(sum,1);
-   else
-      sum=fActivation(sum,0);
-   Temp[id2]=sum;
-   concatenated[4*shift_out+id2*total+id]=sum;
-
-//---
+//--- Read the previous state from a snapshot shared by all work groups.
+   float sum=weights[offset+total+inputs_size];
+   for(size_t i=0;i<total;i++)
+      sum+=IsNaNOrInf(hidden_state[v*total+i]*weights[offset+i],0);
+   for(size_t i=0;i<inputs_size;i++)
+      sum+=IsNaNOrInf(inputs[v*inputs_size+i]*weights[offset+total+i],0);
+   float val=fActivation(sum,(gate<3 ? ActFunc_SIGMOID : ActFunc_TANH));
+   Temp[gate]=val;
+   concatenated[4*v*total+row]=val;
    BarrierLoc
 
-   if(id2==0)
+   if(gate==0)
      {
-      float mem=memory[shift_out+id+total_v*total]=memory[shift_out+id];
-      float fg=Temp[0];
-      float ig=Temp[1];
-      float og=Temp[2];
-      float nc=Temp[3];
-
-      //---
-      memory[shift_out+id]=mem=IsNaNOrInf(mem*fg+ig*nc,0);
-      output[shift_out+id]=IsNaNOrInf(og*fActivation(mem,0),0);
+      size_t index=v*total+id;
+      float prev=memory[index];
+      memory[index+get_global_size(2)*total]=prev;
+      float cell=IsNaNOrInf(prev*Temp[0]+Temp[1]*Temp[3],0);
+      memory[index]=cell;
+      output[index]=IsNaNOrInf(Temp[2]*tanh(cell),0);
      }
   }
 //+------------------------------------------------------------------+
@@ -2504,143 +2453,39 @@ __kernel void LSTM_ConcatenatedGradient(__global float*gradient,
 //+------------------------------------------------------------------+
 __kernel void LSTM_HiddenGradient(__global float*concatenated_gradient,__global float*inputs_gradient,
                                   __global float *weights_gradient,__global float*hidden_state,
-                                  __global float *inputs,__global float*weights,__global float*output,
+                                  __global float *inputs,__global float*weights,__global const float*concatenated,
                                   const int      hidden_size,const int inputs_size)
   {
-   uint id=get_global_id(0);
-   uint total=get_global_size(0);
-   uint idv=(uint)get_global_id(1);
-   uint total_v=(uint)get_global_size(1);
-
-//---
+   size_t id=get_global_id(0);
+   size_t v=get_global_id(1);
+   size_t step=hidden_size+inputs_size+1;
    __local float Temp[LOCAL_ARRAY_SIZE];
-   uint          ls=min(total_v,(uint)LOCAL_ARRAY_SIZE);
 
-//---
-   uint shift_in=idv*inputs_size;
-   uint shift_out=idv*total;
-   uint weights_step=hidden_size+inputs_size+1;
-
-//---
-//---
-   for(int i=id;i<(hidden_size+inputs_size);i+=total)
+//--- Each column includes a single bias at the end of the weight row.
+   for(size_t col=id;col<step;col+=get_global_size(0))
      {
-      float inp=0;
-
-      if(i<hidden_size)
-        {
-         inp=hidden_state[shift_out+i];
-         hidden_state[shift_out+i]=output[shift_out+i];
-        }
+      float value=1;
+      if(col<hidden_size)
+         value=hidden_state[v*hidden_size+col];
       else
+         if(col<step-1)
+            value=inputs[v*inputs_size+col-hidden_size];
+
+      float grad=0;
+      for(size_t row=0;row<4*hidden_size;row++)
         {
-         inp=inputs[shift_in+i-hidden_size];
-         float grad=0;
-
-         for(uint g=0;g<3*hidden_size;g++)
-           {
-            float temp=concatenated_gradient[4*shift_out+g];
-            grad+=temp*(1-temp)*weights[i+g*weights_step];
-           }
-
-         for(uint g=3*hidden_size;g<4*hidden_size;g++)
-           {
-            float temp=concatenated_gradient[4*shift_out+g];
-            grad+=temp*(1-temp*temp)*weights[i+g*weights_step];
-           }
-         inputs_gradient[shift_in+i-hidden_size]=grad;
-        }
-
-      //---
-      for(uint g=0;g<3*hidden_size;g++)
-        {
-         float temp=concatenated_gradient[4*shift_out+g];
-
-         if(idv<ls)
-            Temp[idv%ls]=0;
-         BarrierLoc
-
-         for(uint v=0;v<total_v;v+=ls)
-           {
-            if(idv>=v&&idv<v+ls)
-               Temp[idv%ls]+=temp*(1-temp)*inp;
-            BarrierLoc
-           }
-
-         if(idv==0)
-           {
-            temp=Temp[0];
-
-            for(int v=1;v<ls;v++)
-               temp+=Temp[v];
-            weights_gradient[i+g*weights_step]=temp;
-           }
+         size_t pos=v*4*hidden_size+row;
+         float y=concatenated[pos];
+         float delta=concatenated_gradient[pos]*(row<3*hidden_size ? y*(1-y) : 1-y*y);
+         size_t index=row*step+col;
+         grad+=IsNaNOrInf(delta*weights[index],0);
+         float dw=LocalSum(IsNaNOrInf(delta*value,0),1,Temp);
+         if(v==0)
+            weights_gradient[index]=dw;
          BarrierLoc
         }
-
-      for(uint g=3*hidden_size;g<4*hidden_size;g++)
-        {
-         float temp=concatenated_gradient[4*shift_out+g];
-
-         if(idv<ls)
-            Temp[idv%ls]=0;
-         BarrierLoc
-
-         for(uint v=0;v<total_v;v+=ls)
-           {
-            if(idv>=v&&idv<v+ls)
-               Temp[idv%ls]+=temp*(1-temp*temp)*inp;
-            BarrierLoc
-           }
-
-         if(idv==0)
-           {
-            temp=Temp[0];
-
-            for(int v=1;v<ls;v++)
-               temp+=Temp[v];
-            weights_gradient[i+g*weights_step]=temp;
-           }
-         BarrierLoc
-        }
-     }
-
-//---
-   for(int i=id;i<4*hidden_size;i+=total)
-     {
-      if(idv<ls)
-         Temp[idv%ls]=0;
-      BarrierLoc
-      float temp=concatenated_gradient[4*shift_out+i];
-
-      if(i<3*hidden_size)
-        {
-         for(uint v=0;v<total_v;v+=ls)
-           {
-            if(idv>=v&&idv<v+ls)
-               Temp[idv%ls]+=temp*(1-temp);
-            BarrierLoc
-           }
-        }
-      else
-        {
-         for(uint v=0;v<total_v;v+=ls)
-           {
-            if(idv>=v&&idv<v+ls)
-               Temp[idv%ls]+=1-temp*temp;
-            BarrierLoc
-           }
-        }
-
-      if(idv==0)
-        {
-         temp=Temp[0];
-
-         for(int v=1;v<ls;v++)
-            temp+=Temp[v];
-         weights_gradient[(i+1)*weights_step]=temp;
-        }
-      BarrierLoc
+      if(col>=hidden_size && col<step-1)
+         inputs_gradient[v*inputs_size+col-hidden_size]=grad;
      }
   }
 //+------------------------------------------------------------------+
@@ -2818,7 +2663,7 @@ __kernel void FQF_CosineGradient(__global float*softmax,
 //---
    for(int it=0;it<i;it++)
       cumul+=softmax[shift+it];
-   float result=-M_PI_F*i*
+   float result=-0.5f*M_PI_F*i*
                   sin(M_PI_F*i*(cumul+softmax[shift+i]/2))*
                   output_gr[shift+i];
 
@@ -2827,8 +2672,7 @@ __kernel void FQF_CosineGradient(__global float*softmax,
      {
       cumul+=softmax[shift+it-1];
       float temp=cumul+softmax[shift+it]/2;
-      result+=-M_PI_F*it*sin(M_PI_F*it*temp)*output_gr[shift+it]*
-                softmax[shift+it]/temp;
+      result+=-M_PI_F*it*sin(M_PI_F*it*temp)*output_gr[shift+it];
      }
    softmax_gr[shift+i]+=result;
   }
@@ -2980,12 +2824,7 @@ __kernel void FQF_Sample(__global float*quantiles,
    const float threshold=rnd*mass;
    const float cumulative=Temp[i];
    const float previous=(i==0?0.0f:Temp[i-1]);
-   bool        selected=cumulative>=threshold&&(i==0||previous<threshold);
-
-//--- float rounding fallback: force the last element
-   if(i==total-1&&
-      cumulative<threshold)
-      selected=true;
+   bool selected=(threshold==0 ? pi>0 : pi>0 && cumulative>=threshold && previous<threshold);
 
 //--- the parallel prefix scan is float32; the CDF can locally decrease by
 //--- one ulp, so several items may satisfy the crossing test. Keep the
@@ -3391,6 +3230,7 @@ __kernel void FQF_SRMGradient(__global float*quantiles,
      }
 
    const float suffix=Temp[i];
+   BarrierLoc
 
 //--- normalization correction B = sum_q q_i A_i (one local reduction)
    const float normalized_probability=
@@ -3484,6 +3324,7 @@ __kernel void MHSparseAttentionScore(__global float*qkv, ///<[in] Matrix of Quer
          else
             result+=(qkv[shift_q+i]*qkv[shift_k+i]);
         }
+      result=IsNaNOrInf(result,0.0f);
       score[shift_s+k]=result;
 
       if(k==0)
@@ -3497,57 +3338,42 @@ __kernel void MHSparseAttentionScore(__global float*qkv, ///<[in] Matrix of Quer
 
 //---
    int count=units;
-
-//---
-   while(count>active_units&&min_s<max_s)
+   int ties=units;
+   while(count>active_units)
      {
-      count=0;
-      float temp=max_s;
-
+      float next=max_s;
+      int equal=0;
       for(int k=0;k<units;k++)
         {
          float value=score[shift_s+k];
-
-         if(value<min_s)
-            continue;
-         count++;
-
-         if(value<temp&&value>min_s)
-            temp=value;
+         if(value==min_s)
+            equal++;
+         if(value>min_s)
+            next=min(next,value);
         }
-
-      if(count>active_units)
-         min_s=temp;
+      if(count-equal<active_units)
+        {
+         ties=active_units-(count-equal);
+         break;
+        }
+      count-=equal;
+      min_s=next;
      }
-
-//---
-   if(max_s==0.0f)
-      max_s=1.0f;
-
-//---
    for(int k=0;k<units;k++)
      {
       float value=score[shift_s+k];
-
-      if(value<min_s)
+      float weight=0;
+      if(value>min_s || (value==min_s && ties>0))
         {
-         score[shift_s+k]=0.0f;
-         continue;
+         if(value==min_s)
+            ties--;
+         weight=exp((value-max_s)/koef);
         }
-      value=exp(value/max_s/koef);
-      score[shift_s+k]=value;
-      sum+=value;
+      score[shift_s+k]=weight;
+      sum+=weight;
      }
-
-//---
-   for(int k=0;(k<units&&sum>1);k++)
-     {
-      float temp=score[shift_s+k];
-
-      if(temp==0.0f)
-         continue;
-      score[shift_s+k]=temp/sum;
-     }
+   for(int k=0;k<units;k++)
+      score[shift_s+k]/=sum;
   }
 //+------------------------------------------------------------------+
 //| MHSparseAttentionOut - Implements the mh sparse attention out... |
@@ -3798,7 +3624,7 @@ __kernel void UpdateWeightsAdamMultiModels(
                     matrix_v[wi+3]);
          break;
      }
-   float4 g=(float4)(matrix_g[(outputs+1)*model+i])*inp;
+   float4 g=(float4)(matrix_g[outputs*model+i])*inp;
    ClipL2(g,length(g))
    float4 mt=b1*m+(1-b1)*g;
    float4 vt=b2*v+(1-b2)*(g*g);
@@ -4129,28 +3955,24 @@ __kernel void SAC_AlphaLogProbs(__global float*outputs,
                                 const int      activation)
   {
    const int i=get_global_id(0);
-   int       shift=i*count_quants;
-   float     prob=0;
-   float     value=0;
-   float     sum=0;
-   float     rnd=random[i];
-
-//---
+   const int shift=i*count_quants;
+   float rnd=clamp(random[i],0.0f,1.0f);
+   float sum=0;
+   float value=0;
+   float prob=0;
    for(int r=0;r<count_quants;r++)
      {
-      prob=probs[shift+r];
-      sum+=prob;
-
-      if(sum>=rnd||r==(count_quants-1))
-        {
-         value=quantiles[shift+r];
+      float p=probs[shift+r];
+      if(!(p>0))
+         continue;
+      prob=p;
+      value=quantiles[shift+r];
+      sum+=p;
+      if(rnd<sum)
          break;
-        }
      }
-
-//---
    outputs[i]=fActivation(value,activation);
-   log_probs[i]=-alphas[i]*log(prob);
+   log_probs[i]=-alphas[i]*log(clamp(prob,1.0e-3f,1.0f));
   }
 //+------------------------------------------------------------------+
 //| SAC_AlphaGradients - Computes the sac alpha gradients gradient...|
@@ -4159,16 +3981,17 @@ __kernel void SAC_AlphaGradients(__global float*outputs,
                                  __global float *gradient,
                                  __global float *log_probs,
                                  __global float *alphas_grad,
-                                 const int      activation)
+                                 const int      activation,
+                                 const int      critic_size)
   {
    const int i=get_global_id(0);
-   float     out=outputs[i];
-
-//---
-   float grad=-gradient[i]*log_probs[i];
-
-//---
-   alphas_grad[i]=Deactivation(grad,out,activation);
+   float out=outputs[i];
+//--- The entropy term in the critic target already includes alpha.
+   float g=gradient[critic_size==1 ? 0 : i];
+   if(activation==ActFunc_SIGMOID)
+      alphas_grad[i]=-g*log_probs[i]*(1-out);
+   else
+      alphas_grad[i]=(out!=0 ? Deactivation(-g*log_probs[i]/out,out,activation) : 0);
   }
 //+------------------------------------------------------------------+
 //| SAC_OutputGradient - Computes the sac output gradient gradient...|
@@ -4209,13 +4032,29 @@ __kernel void SAC_OutputGradient(__global float*quantiles,__global float*delta_t
 
    if(quant1>-1e37f)
      {
-      quantiles_gr[pos1]=gradient*delta_taus[pos1];
+      float g=gradient*delta_taus[pos1];
+      if(activation==ActFunc_TANH)
+         g*=1-quant1*quant1;
+      else
+         if(activation==ActFunc_SIGMOID)
+            g*=quant1*(1-quant1);
+         else
+            g=Deactivation(g,quant1,activation);
+      quantiles_gr[pos1]=g;
       taus_gr[pos1]=gradient*quant1;
      }
 
    if(quant2<1e37f)
      {
-      quantiles_gr[pos2]=gradient*delta_taus[pos2];
+      float g=gradient*delta_taus[pos2];
+      if(activation==ActFunc_TANH)
+         g*=1-quant2*quant2;
+      else
+         if(activation==ActFunc_SIGMOID)
+            g*=quant2*(1-quant2);
+         else
+            g=Deactivation(g,quant2,activation);
+      quantiles_gr[pos2]=g;
       taus_gr[pos2]=gradient*quant2;
      }
   }
@@ -4372,33 +4211,38 @@ __kernel void EmbeddingHiddenGradient(__global float*inputs_gradient,
                                       __global float *weights,
                                       __global int   *windows,
                                       __global float *std,
-                                      const int      window_out)
+                                      const int      window_out,
+                                      __global const float *outputs,
+                                      const int embeddings)
   {
    const int pos=get_global_id(0);
-   int       emb=-1;
-   int       count=0;
-   do
+   int start=0;
+   for(int emb=0;emb<embeddings;emb++)
      {
-      emb++;
-      count+=windows[emb];
+      int width=windows[emb];
+      if(pos>=start+width)
+        {
+         start+=width;
+         continue;
+        }
+      int base=emb*window_out;
+      int weight=(start+emb)*window_out+pos-start;
+      float sum=0,mean=0,projection=0;
+      for(int j=0;j<window_out;j++)
+        {
+         float g=outputs_gradient[base+j];
+         mean+=g;
+         projection+=g*outputs[base+j];
+        }
+      for(int j=0;j<window_out;j++)
+        {
+         float g=outputs_gradient[base+j]-(mean+outputs[base+j]*projection)/window_out;
+         sum+=g*weights[weight+j*(width+1)];
+        }
+      inputs_gradient[pos]=(std[emb]>0 ? IsNaNOrInf(sum/std[emb],0) : 0);
+      return;
      }
-   while(count<pos);
-   const int shift_out=emb*window_out;
-   const int shift_weights=pos+(count-windows[emb]+emb)*window_out;
-
-//---
-   float value=0;
-
-//---
-   for(int i=0;i<window_out;i++)
-      value+=outputs_gradient[shift_out+i]*weights[shift_weights+i*window_out];
-   float s=std[emb];
-
-   if(s>0)
-      value/=s;
-
-//---
-   inputs_gradient[pos]=value;
+   inputs_gradient[pos]=0;
   }
 //+------------------------------------------------------------------+
 //| EmbeddingUpdateWeightsAdam - Updates the trainable weights of... |
@@ -4414,7 +4258,8 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
                                          const float          l, ///< Learning rates
       const float          b1, ///< First momentum multiplier
       const float          b2, ///< Second momentum multiplier
-      __global float *norm_data,int measure,float correction)
+      __global float *norm_data,int measure,float correction,
+      __global const float *outputs)
   {
    const int i=get_global_id(0);
    int       emb=-1;
@@ -4439,7 +4284,14 @@ __kernel void EmbeddingUpdateWeightsAdam(__global float*weights, ///<[in,out] We
 
 //---
    float weight=weights[i];
-   float g=gradient[shift_out]*inp/std[emb];
+   float mean=0,projection=0;
+   for(int j=emb*window_out;j<(emb+1)*window_out;j++)
+     {
+      mean+=gradient[j];
+      projection+=gradient[j]*outputs[j];
+     }
+   float delta_g=gradient[shift_out]-(mean+outputs[shift_out]*projection)/window_out;
+   float g=(std[emb]>0 ? IsNaNOrInf(delta_g*inp/std[emb],0) : 0);
    ClipL2(g,g)
    float mt=b1*matrix_m[i]+(1-b1)*g;
    float vt=b2*matrix_v[i]+(1-b2)*(g*g);
@@ -4524,104 +4376,102 @@ __kernel void MH2AttentionOut(__global float*q, ///<[in] Matrix of Querys
 //+------------------------------------------------------------------+
 //| MH2AttentionInsideGradients - Computes the mh2 attention...      |
 //+------------------------------------------------------------------+
+inline float AttentionScoreDerivative(__global const float*q,__global const float*k,
+                                      __global const float*v,__global const float*scores,
+                                      __global const float*gradient,__global const float*out,
+                                      __global const float*bias,int row,int head,int key,
+                                      int keys,int kv_heads,int packed,int use_bias)
+  {
+   const int dim=get_global_size(1);
+   const int heads=get_global_size(2);
+   const int index=row*heads+head;
+   const int qi=index*dim;
+   const int ki=((1+packed)*key*kv_heads+head%kv_heads)*dim;
+   const int vi=ki+packed*kv_heads*dim;
+   const float p=scores[index*keys+key];
+   if(p==0)
+      return(0);
+   float sum=0;
+   for(int j=0;j<dim;j++)
+     {
+      float mean=0;
+      if(out)
+         mean=out[qi+j];
+      else
+         for(int t=0;t<keys;t++)
+            mean+=scores[index*keys+t]*v[((2*t+1)*kv_heads+head%kv_heads)*dim+j];
+      sum+=gradient[qi+j]*(v[vi+j]-mean);
+     }
+   float scale=rsqrt((float)dim);
+   if(use_bias==2)
+      sum*=bias[row*keys+key];
+   else if(use_bias==1&&bias[row*keys+key]>0)
+     {
+      float dot_qk=0;
+      for(int j=0;j<dim;j++)
+         dot_qk+=q[qi+j]*k[ki+j];
+      sum/=1.0f+exp(log(bias[row*keys+key])-dot_qk*scale);
+     }
+   return(IsNaNOrInf(p*sum*scale,0));
+  }
+//+------------------------------------------------------------------+
+inline void AttentionQKVBackward(__global const float*q,__global float*q_g,
+                                 __global const float*k,__global float*k_g,
+                                 __global const float*v,__global float*v_g,
+                                 __global const float*scores,__global const float*gradient,
+                                 __global const float*out,__global const float*bias,
+                                 int keys,int kv_heads,int packed,int use_bias)
+  {
+   const int row=get_global_id(0);
+   const int d=get_global_id(1);
+   const int head=get_global_id(2);
+   const int rows=get_global_size(0);
+   const int dim=get_global_size(1);
+   const int heads=get_global_size(2);
+   if(d==0)
+     {
+      int qi=(row*heads+head)*dim;
+      for(int j=0;j<dim;j++)
+         q_g[qi+j]=0;
+      for(int t=0;t<keys;t++)
+        {
+         float ds=AttentionScoreDerivative(q,k,v,scores,gradient,out,bias,row,head,t,keys,kv_heads,packed,use_bias);
+         int ki=((1+packed)*t*kv_heads+head%kv_heads)*dim;
+         for(int j=0;j<dim;j++)
+            q_g[qi+j]+=ds*k[ki+j];
+        }
+     }
+   // Each key belongs to one worker, including grouped query attention.
+   for(int h=head;h<kv_heads;h+=heads)
+      for(int t=row*dim+d;t<keys;t+=rows*dim)
+        {
+         int ki=((1+packed)*t*kv_heads+h)*dim;
+         int vi=ki+packed*kv_heads*dim;
+         for(int j=0;j<dim;j++)
+            k_g[ki+j]=v_g[vi+j]=0;
+         for(int hq=h;hq<heads;hq+=kv_heads)
+            for(int r=0;r<rows;r++)
+              {
+               int qi=(r*heads+hq)*dim;
+               float p=scores[(r*heads+hq)*keys+t];
+               if(p==0)
+                  continue;
+               float ds=AttentionScoreDerivative(q,k,v,scores,gradient,out,bias,r,hq,t,keys,kv_heads,packed,use_bias);
+               for(int j=0;j<dim;j++)
+                 {
+                  k_g[ki+j]+=ds*q[qi+j];
+                  v_g[vi+j]+=p*gradient[qi+j];
+                 }
+              }
+        }
+  }
+//+------------------------------------------------------------------+
 __kernel void MH2AttentionInsideGradients(__global float*q,__global float*q_g,
                                           __global float *kv,__global float*kv_g,
                                           __global float *scores,__global float*gradient,
                                           int            kunits,int heads_kv)
   {
-//--- init
-   const int q_id=get_global_id(0);
-   const int d=get_global_id(1);
-   const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
-   const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=q_id*kunits*heads+h*kunits;
-   const int shift_g=h*dimension+d;
-   float     koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
-     {
-      //---
-      for(int v=q_id;v<kunits;v+=qunits)
-        {
-         float grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int shift_score=hq*kunits+v;
-
-            for(int g=0;g<qunits;g++)
-               grad+=gradient[shift_g+dimension*(hq-h+g*heads)]*
-                       scores[shift_score+g*step_score];
-           }
-         int shift_v=dimension*(2*heads_kv*v+heads_kv+h)+d;
-         kv_g[shift_v]=grad;
-        }
-     }
-
-//--- calculating Query's gradients
-   float grad=0;
-   float out_g=gradient[shift_g+q_id*dimension];
-   int   shift_val=(heads_kv+h_kv)*dimension+d;
-   int   shift_key=h_kv*dimension+d;
-
-//---
-   for(int k=0;k<kunits;k++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_s+k];
-
-      if(sc==0)
-         continue;
-
-      for(int v=0;v<kunits;v++)
-         sc_g+=scores[shift_s+v]*out_g*kv[shift_val+2*v*heads_kv*dimension]*
-                 ((float)(k==v)-sc);
-      grad+=sc_g*kv[shift_key+2*k*heads_kv*dimension];
-     }
-   q_g[shift_q]=grad/koef;
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k=q_id;k<kunits;k+=qunits)
-        {
-         int shift_k=dimension*(2*heads_kv*k+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq++)
-           {
-            int   shift_score=hq*kunits+k;
-            float val=kv[shift_k+heads_kv*dimension];
-
-            for(int scr=0;scr<qunits;scr++)
-              {
-               float sc_g=0;
-               int   shift_sc=scr*kunits*heads;
-               float sc=scores[shift_sc+k];
-
-               if(sc==0)
-                  continue;
-
-               for(int v=0;v<kunits;v++)
-                  sc_g+=scores[shift_sc+v]*gradient[shift_g+scr*dimension]*
-                          val*((float)(k==v)-sc);
-               grad+=sc_g*q[shift_q+scr*dimension];
-              }
-           }
-         kv_g[shift_k]=grad/koef;
-        }
-     }
+   AttentionQKVBackward(q,q_g,kv,kv_g,kv,kv_g,scores,gradient,NULL,NULL,kunits,heads_kv,1,0);
   }
 //+------------------------------------------------------------------+
 //| CGConv_HiddenGradient - Computes the cg conv hidden gradient...  |
@@ -4654,196 +4504,123 @@ __kernel void CGConv_HiddenGradient(__global const float*matrix_g, ///<[in] Tens
 //| XCiTFeedForward - Runs the x ci t feed forward feed-forward...   |
 //+------------------------------------------------------------------+
 __kernel void XCiTFeedForward(__global float*qkv,__global float*score,
-                              __global float *out)
+                              __global float *out,
+                              const int units,const int width)
   {
-   const size_t d=get_local_id(0);
-   const size_t dimension=get_local_size(0);
-   const size_t u=get_local_id(1);
-   const size_t units=get_local_size(1);
-   const size_t h=get_global_id(2);
-   const size_t heads=get_global_size(2);
-
-//---
-   const uint    ls_u=min((uint)units,(uint)LOCAL_ARRAY_SIZE);
-   const uint    ls_d=min((uint)dimension,(uint)LOCAL_ARRAY_SIZE);
-   __local float q[LOCAL_ARRAY_SIZE][LOCAL_ARRAY_SIZE];
-   __local float k[LOCAL_ARRAY_SIZE][LOCAL_ARRAY_SIZE];
-
-//--- normalize Query and Key
-   for(int cur_d=0;cur_d<dimension;cur_d+=ls_d)
+   const int d=get_local_id(0);
+   const int dimension=get_local_size(0);
+   const int h=get_global_id(2);
+   const int stride=get_global_size(2)*dimension;
+   const int col=h*dimension+d;
+   const int row=d*stride+h*dimension;
+   const float scale=rsqrt((float)units);
+   __local float2 norm[1024];
+   float2 squares=0.0f;
+   for(int t=0;t<units;t++)
      {
-      float q_val=0;
-      float k_val=0;
-
-      //---
-      if(d<ls_d&&(cur_d+d)<dimension&&u<ls_u)
-        {
-         for(int count=u;count<units;count+=ls_u)
-           {
-            int shift=count*dimension*heads*3+dimension*h+cur_d+d;
-            q_val+=qkv[shift]*qkv[shift];
-            k_val+=qkv[shift+dimension*heads]*qkv[shift+dimension*heads];
-           }
-         q[u][d]=q_val;
-         k[u][d]=k_val;
-        }
-      BarrierLoc
-
-      //---
-      uint count=ls_u;
-      do
-        {
-         count=(count+1)/2;
-
-         if(d<ls_d)
-           {
-            if(u<ls_u&&u<count&&(u+count)<units)
-              {
-               float q_val=q[u][d]+q[u+count][d];
-               float k_val=k[u][d]+k[u+count][d];
-               q[u+count][d]=0;
-               k[u+count][d]=0;
-               q[u][d]=q_val;
-               k[u][d]=k_val;
-              }
-           }
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      int shift=u*dimension*heads*3+dimension*h+cur_d;
-      qkv[shift]=qkv[shift]/sqrt(q[0][d]);
-      qkv[shift+dimension*heads]=
-         qkv[shift+dimension*heads]/sqrt(k[0][d]);
-      BarrierLoc
+      int offset=3*t*stride+col;
+      float2 pair=(float2)(qkv[offset],qkv[offset+stride]);
+      squares+=pair*pair;
      }
+   norm[d]=sqrt(fmax(squares,(float2)1.0e-12f));
+   BarrierLoc
 
-//--- score
-   int step=dimension*heads*3;
-
-//---
-   for(int cur_r=0;cur_r<dimension;cur_r+=ls_u)
-     {
-      for(int cur_d=0;cur_d<dimension;cur_d+=ls_d)
-        {
-         if(u<ls_d&&d<ls_d)
-            q[u][d]=0;
-         BarrierLoc
-
-         //---
-         if((cur_r+u)<ls_d&&(cur_d+d)<ls_d)
-           {
-            int   shift_q=dimension*h+cur_d+d;
-            int   shift_k=dimension*(heads+h)+cur_r+u;
-            float scr=0;
-
-            for(int i=0;i<units;i++)
-               scr+=qkv[shift_q+i*step]*qkv[shift_k+i*step];
-            scr=exp(scr/sqrt((float)units));
-            score[(cur_r+u)*dimension*heads+dimension*h+cur_d+d]=
-               scr;
-            q[u][d]+=scr;
-           }
-        }
-      BarrierLoc
-
-      //---
-      int count=ls_d;
-      do
-        {
-         count=(count+1)/2;
-
-         if(u<ls_d)
-           {
-            if(d<ls_d&&d<count&&(d+count)<dimension)
-               q[u][d]+=q[u][d+count];
-
-            if(d+count<ls_d)
-               q[u][d+count]=0;
-           }
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      if((cur_r+u)<ls_d)
-         score[(cur_r+u)*dimension*heads+dimension*h+d]/=q[u][0];
-      BarrierLoc
-     }
-
-//---
-   int   shift_out=dimension*(u*heads+h)+d;
-   int   shift_s=dimension*(heads*d+h);
-   int   shift_v=dimension*(heads*(u*3+2)+h);
-   float sum=0;
-
-//---
+//--- Each lane owns a row of the channel attention matrix.
+   float sum=0.0f;
    for(int i=0;i<dimension;i++)
-      sum+=qkv[shift_v+i]*score[shift_s+i];
-   out[shift_out]=sum;
+     {
+      float product=0.0f;
+      for(int t=0;t<units;t++)
+        {
+         int offset=3*t*stride+h*dimension;
+         product+=(qkv[offset+i]/norm[i].x)*(qkv[offset+stride+d]/norm[d].y);
+        }
+      float weight=exp(product*scale);
+      score[row+i]=weight;
+      sum+=weight;
+     }
+   for(int i=0;i<dimension;i++)
+      score[row+i]/=sum;
+   if(col<width)
+      for(int t=0;t<units;t++)
+        {
+         float value=0.0f;
+         for(int i=0;i<dimension;i++)
+            value+=score[row+i]*qkv[(3*t+2)*stride+h*dimension+i];
+         out[t*width+col]=value;
+        }
   }
 //+------------------------------------------------------------------+
 //| XCiTInsideGradients - Computes the x ci t inside gradients...    |
 //+------------------------------------------------------------------+
 __kernel void XCiTInsideGradients(__global float*qkv,__global float*qkv_g,
                                   __global float *scores,
-                                  __global float *gradient)
+                                  __global float *gradient,__global float *score_g,
+                                  const int units,const int width)
   {
-//--- init
-   const int q=get_global_id(0);
-   const int d=get_global_id(1);
+   const int d=get_local_id(0);
+   const int dimension=get_local_size(0);
    const int h=get_global_id(2);
-   const int units=get_global_size(0);
-   const int dimension=get_global_size(1);
-   const int heads=get_global_size(2);
-   const int shift_q=dimension*(heads*3*q+h);
-   const int shift_k=dimension*(heads*(3*q+1)+h);
-   const int shift_v=dimension*(heads*(3*q+2)+h);
-   const int shift_g=dimension*(heads*q+h);
-   int       shift_score=dimension*h;
-   int       step_score=dimension*heads;
+   const int stride=get_global_size(2)*dimension;
+   const int col=h*dimension+d;
+   const int row=d*stride+h*dimension;
+   const float scale=rsqrt((float)units);
+   __local float2 norm[1024];
+   float2 squares=0.0f;
+   for(int t=0;t<units;t++)
+     {
+      int offset=3*t*stride+col;
+      float2 pair=(float2)(qkv[offset],qkv[offset+stride]);
+      squares+=pair*pair;
+     }
+   norm[d]=sqrt(fmax(squares,(float2)1.0e-12f));
+   BarrierLoc
 
-//--- calculating Value's gradients
-   float sum=0;
-
-//---
+   float mean=0.0f;
    for(int i=0;i<dimension;i++)
-      sum+=gradient[shift_g+i]*scores[shift_score+d+i*step_score];
-   qkv_g[shift_v+d]=sum;
-
-//--- calculating Query's gradients
-   float grad=0;
-   float val=qkv[shift_v+d];
-
-//---
-   for(int k=0;k<dimension;k++)
      {
-      float sc_g=0;
-      float sc=scores[shift_score+k];
-
-      for(int v=0;v<dimension;v++)
-         sc_g+=scores[shift_score+v]*val*
-                 gradient[shift_g+v*dimension]*((float)(k==v)-sc);
-      grad+=sc_g*qkv[shift_k+k];
+      float value=0.0f;
+      if(col<width)
+         for(int t=0;t<units;t++)
+            value+=gradient[t*width+col]*qkv[(3*t+2)*stride+h*dimension+i];
+      score_g[row+i]=value;
+      mean+=scores[row+i]*value;
      }
-   qkv_g[shift_q+d]=grad/sqrt((float)units);
+   for(int i=0;i<dimension;i++)
+      score_g[row+i]=scale*scores[row+i]*(score_g[row+i]-mean);
+   BarrierGlob
 
-//--- calculating Key's gradients
-   grad=0;
-   float out_g=gradient[shift_g];
-
-//---
-   for(int scr=0;scr<dimension;scr++)
+//--- Accumulate the projection along each normalized column.
+   float2 projection=0.0f;
+   for(int t=0;t<units;t++)
      {
-      float sc_g=0;
-      int   shift_sc=scr*dimension*heads;
-      float sc=scores[shift_sc+d];
-
-      for(int v=0;v<dimension;v++)
-         sc_g+=scores[shift_sc+v]*out_g*qkv[shift_v+v]*
-                 ((float)(d==v)-sc);
-      grad+=sc_g*qkv[shift_q+scr];
+      int offset=3*t*stride+h*dimension;
+      float2 grad=0.0f;
+      float dv=0.0f;
+      for(int i=0;i<dimension;i++)
+        {
+         int index=i*stride+col;
+         grad.x+=score_g[index]*qkv[offset+stride+i]/norm[i].y;
+         grad.y+=score_g[row+i]*qkv[offset+i]/norm[i].x;
+         if(h*dimension+i<width)
+            dv+=scores[index]*gradient[t*width+h*dimension+i];
+        }
+      qkv_g[offset+d]=grad.x;
+      qkv_g[offset+stride+d]=grad.y;
+      qkv_g[offset+2*stride+d]=dv;
+      projection+=grad*(float2)(qkv[offset+d],qkv[offset+stride+d])/norm[d];
      }
-   qkv_g[shift_k+d]=grad/sqrt((float)units);
+   if(squares.x<=1.0e-12f)
+      projection.x=0.0f;
+   if(squares.y<=1.0e-12f)
+      projection.y=0.0f;
+   for(int t=0;t<units;t++)
+     {
+      int i=3*t*stride+col;
+      qkv_g[i]=(qkv_g[i]-projection.x*qkv[i]/norm[d].x)/norm[d].x;
+      i+=stride;
+      qkv_g[i]=(qkv_g[i]-projection.y*qkv[i]/norm[d].y)/norm[d].y;
+     }
   }
 //+------------------------------------------------------------------+
 //| DOTFeedForward - Runs the dot feed forward feed-forward pass...  |
@@ -4851,94 +4628,65 @@ __kernel void XCiTInsideGradients(__global float*qkv,__global float*qkv_g,
 __kernel void DOTFeedForward(__global float*qkv,__global float*score,
                              __global float *rpb,__global float*out)
   {
-   const size_t d=get_local_id(0);
-   const size_t dimension=get_local_size(0);
-   const size_t u=get_global_id(1);
-   const size_t units=get_global_size(1);
-   const size_t h=get_global_id(2);
-   const size_t heads=get_global_size(2);
-
-//---
-   uint step=3*dimension*heads;
-   uint start=max((int)u-1,0);
-   uint stop=min((int)u+1,(int)units-1);
-   uint shift_q=u*step+h*dimension;
-   uint shift_k=start*step+dimension*(heads+h);
-   uint shift_score=u*3*heads;
-
-//---
-   const uint    ls_d=min((uint)dimension,(uint)LOCAL_ARRAY_SIZE);
+   int d=get_local_id(0);
+   int dimension=get_local_size(0);
+   int u=get_global_id(1);
+   int units=get_global_size(1);
+   int h=get_global_id(2);
+   int heads=get_global_size(2);
+   int width=dimension*heads;
+   int start=max(u-1,0);
+   int count=min(units,u+2)-start;
+   int shift_q=3*u*width+h*dimension;
+   int shift_k=(3*start+1)*width+h*dimension;
+   int shift_score=3*(u*heads+h);
    __local float temp[LOCAL_ARRAY_SIZE][3];
-
-//--- score
-   if(d<ls_d)
+   int size=min(dimension,LOCAL_ARRAY_SIZE);
+   if(d<size)
      {
-      //---
-      for(uint pos=start;pos<=stop;pos++)
-         temp[d][pos-start]=0;
-
-      //---
-      for(uint dim=d;dim<dimension;dim+=ls_d)
+      for(int i=0;i<count;i++)
         {
-         float q=qkv[shift_q+dim];
-
-         for(uint pos=start;pos<=stop;pos++)
-           {
-            uint i=pos-start;
-            temp[d][i]=temp[d][i]+q*qkv[shift_k+i*step+dim];
-           }
+         float sum=0;
+         for(int j=d;j<dimension;j+=size)
+            sum+=qkv[shift_q+j]*qkv[shift_k+3*i*width+j];
+         temp[d][i]=sum;
         }
-      BarrierLoc
-
-      //---
-      int count=ls_d;
-
-      //---
-      do
-        {
-         count=(count+1)/2;
-
-         if(d<count&&(d+count)<dimension)
-            for(uint i=0;i<=(stop-start);i++)
-              {
-               temp[d][i]+=temp[d+count][i];
-               temp[d+count][i]=0;
-              }
-         BarrierLoc
-        }
-      while(count>1);
      }
-
-//---
+   BarrierLoc
+   while(size>1)
+     {
+      int half_size=(size+1)/2;
+      if(d<size-half_size)
+         for(int i=0;i<count;i++)
+            temp[d][i]+=temp[d+half_size][i];
+      BarrierLoc
+      size=half_size;
+     }
    if(d==0)
      {
-      float sum=0;
-
-      //---
-      for(uint i=0;i<=(stop-start);i++)
+      float peak=-FLT_MAX;
+      for(int i=0;i<count;i++)
         {
-         temp[0][i]=exp(temp[0][i]+rpb[shift_score+i]);
+         temp[0][i]+=rpb[shift_score+i];
+         peak=max(peak,temp[0][i]);
+        }
+      float sum=0;
+      for(int i=0;i<count;i++)
+        {
+         temp[0][i]=exp(temp[0][i]-peak);
          sum+=temp[0][i];
         }
-
-      //---
-      for(uint i=0;i<=(stop-start);i++)
+      for(int i=0;i<3;i++)
         {
-         temp[0][i]=temp[0][i]/sum;
+         temp[0][i]=(i<count ? temp[0][i]/sum : 0);
          score[shift_score+i]=temp[0][i];
         }
      }
    BarrierLoc
-
-//---
-   int   shift_out=dimension*(u*heads+h)+d;
-   int   shift_v=dimension*(heads*(u*3+2)+h);
-   float sum=0;
-
-//---
-   for(uint i=0;i<=(stop-start);i++)
-      sum+=qkv[shift_v+i]*temp[0][i];
-   out[shift_out]=sum;
+   float result=0;
+   for(int i=0;i<count;i++)
+      result+=qkv[shift_k+(3*i+1)*width+d]*temp[0][i];
+   out[u*width+h*dimension+d]=result;
   }
 //+------------------------------------------------------------------+
 //| DOTInsideGradients - Computes the dot inside gradients...        |
@@ -4948,105 +4696,46 @@ __kernel void DOTInsideGradients(__global float*qkv,__global float*qkv_g,
                                  __global float *rpb_g,
                                  __global float *gradient)
   {
-//--- init
-   const uint u=get_global_id(0);
-   const uint d=get_global_id(1);
-   const uint h=get_global_id(2);
-   const uint units=get_global_size(0);
-   const uint dimension=get_global_size(1);
-   const uint heads=get_global_size(2);
-
-//---
-   uint       step=3*dimension*heads;
-   uint       start=max((int)u-1,0);
-   uint       stop=min((int)u+1,(int)units-1);
-   const uint shift_q=u*step+dimension*h+d;
-   const uint shift_k=u*step+dimension*(heads+h)+d;
-   const uint shift_v=u*step+dimension*(2*heads+h)+d;
-
-//--- calculating Value's gradients
-   float sum=0;
-
-//---
-   for(uint i=start;i<=stop;i++)
+   int u=get_global_id(0);
+   int d=get_global_id(1);
+   int h=get_global_id(2);
+   int units=get_global_size(0);
+   int dimension=get_global_size(1);
+   int heads=get_global_size(2);
+   int width=dimension*heads;
+   int offset=h*dimension+d;
+   float dq=0,dk=0,dv=0;
+   for(int q=max(u-1,0);q<min(units,u+2);q++)
      {
-      int shift_score=i*3*heads;
-
-      if(u==i)
+      int start=max(q-1,0);
+      int count=min(units,q+2)-start;
+      int shift=3*(q*heads+h);
+      float grad[3]={0,0,0};
+      float mean=0;
+      for(int i=0;i<count;i++)
         {
-         shift_score+=(uint)(u>0);
+         int v=(3*(start+i)+2)*width+h*dimension;
+         for(int j=0;j<dimension;j++)
+            grad[i]+=gradient[q*width+h*dimension+j]*qkv[v+j];
+         mean+=scores[shift+i]*grad[i];
         }
-      else
+      for(int i=0;i<count;i++)
+         grad[i]=scores[shift+i]*(grad[i]-mean);
+      if(q==u)
         {
-         if(u>i)
-            shift_score+=(uint)(start>0)+1;
+         for(int i=0;i<count;i++)
+            dq+=grad[i]*qkv[(3*(start+i)+1)*width+offset];
+         if(d==0)
+            for(int i=0;i<3;i++)
+               rpb_g[shift+i]=grad[i];
         }
-      uint shift_g=dimension*(i*heads+h)+d;
-      sum+=gradient[shift_g]*scores[shift_score];
+      dk+=grad[u-start]*qkv[3*q*width+offset];
+      dv+=scores[shift+u-start]*gradient[q*width+offset];
      }
-   qkv_g[shift_v]=sum;
-
-//--- calculating Query's gradients
-   float grad=0;
-   uint  shift_score=u*heads*3;
-
-//---
-   for(int k=start;k<=stop;k++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_score+k-start];
-
-      for(int v=start;v<=stop;v++)
-         for(int dim=0;dim<dimension;dim++)
-            sc_g+=scores[shift_score+v-start]*
-                    qkv[v*step+dimension*(2*heads+h)+dim]*
-                    gradient[dimension*(u*heads+h)+dim]*
-                    ((float)(k==v)-sc);
-      grad+=sc_g*qkv[k*step+dimension*(heads+h)+d];
-
-      if(d==0)
-         rpb_g[shift_score+k-start]=sc_g;
-     }
-   qkv_g[shift_q]=grad;
-
-//--- calculating Key's gradients
-   grad=0;
-
-//---
-   for(int q=start;q<=stop;q++)
-     {
-      float sc_g=0;
-      shift_score=q*heads*3;
-
-      if(u==q)
-         shift_score+=(uint)(u>0);
-      else
-        {
-         if(u>q)
-            shift_score+=(uint)(start>0)+1;
-        }
-      float sc=scores[shift_score];
-
-      for(int v=start;v<=stop;v++)
-        {
-         shift_score=v*heads*3;
-
-         if(u==v)
-            shift_score+=(uint)(u>0);
-         else
-           {
-            if(u>v)
-               shift_score+=(uint)(start>0)+1;
-           }
-
-         for(int dim=0;dim<dimension;dim++)
-            sc_g+=scores[shift_score]*qkv[shift_v-d+dim]*
-                    gradient[dimension*(v*heads+h)+d]*
-                    ((float)(d==v)-sc);
-        }
-      grad+=sc_g*qkv[q*step+dimension*h+d];
-     }
-   qkv_g[shift_k]=grad;
+   int shift_q=3*u*width+offset;
+   qkv_g[shift_q]=dq;
+   qkv_g[shift_q+width]=dk;
+   qkv_g[shift_q+2*width]=dv;
   }
 //+------------------------------------------------------------------+
 //| RPBUpdateAdam - Updates the trainable weights of the rpb...      |
@@ -5080,130 +4769,29 @@ __kernel void RPBUpdateAdam(__global float*target,__global const float*gradient,
 __kernel void GTEFeedForward(__global float*qkv,__global float*score,
                              __global float *out,int dimension)
   {
-   const size_t cur_q=get_global_id(0);
-   const size_t units_q=get_global_size(0);
-   const size_t cur_k=get_local_id(1);
-   const size_t units_k=get_local_size(1);
-   const size_t h=get_global_id(2);
-   const size_t heads=get_global_size(2);
-
-//---
-   int shift_q=dimension*(cur_q+h*units_q);
-   int shift_k=(cur_k+h*units_k+heads*units_q);
-   int shift_v=dimension*(h*units_k+heads*(units_q+units_k));
-   int shift_score_con=units_k*(cur_q*2*heads+h)+cur_k;
-   int shift_score_notcon=units_k*(cur_q*2*heads+heads+h)+cur_k;
-   int shift_out_con=dimension*(cur_q+h*units_q);
-   int shift_out_notcon=dimension*(cur_q+units_q*(h+heads));
-
-//---
-   const uint    ls_score=min((uint)units_k,(uint)LOCAL_ARRAY_SIZE);
-   __local float local_score[LOCAL_ARRAY_SIZE][2];
-
-//--- score
-   float scr=0;
-
-//---
+   const int q=get_global_id(0);
+   const int k=get_local_id(1);
+   const int units=get_local_size(1);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int width=heads*dimension;
+   const int offset=h*dimension;
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float product=0.0f;
    for(int d=0;d<dimension;d++)
-      scr+=qkv[shift_q+d]*qkv[shift_k+d];
-   scr=exp(min(scr/sqrt((float)dimension),30.0f));
-
-   if(cur_q==cur_k)
+      product+=qkv[3*q*width+offset+d]*qkv[(3*k+1)*width+offset+d];
+   product/=sqrt((float)dimension);
+   for(int branch=0;branch<2;branch++)
      {
-      score[shift_score_con]=scr;
-      score[shift_score_notcon]=scr;
-
-      if(cur_k<ls_score)
+      int row=(2*q+branch)*heads+h;
+      int allowed=(branch==0 ? abs(q-k)<=1 : abs(q-k)!=1);
+      float weight=LocalSoftMax(allowed ? product : MIN_VALUE,1,temp);
+      score[row*units+k]=weight;
+      for(int d=0;d<dimension;d++)
         {
-         local_score[cur_k][0]=scr;
-         local_score[cur_k][1]=scr;
-        }
-     }
-   else
-     {
-      if(abs(cur_q-cur_k)==1)
-        {
-         score[shift_score_con]=scr;
-         score[shift_score_notcon]=0;
-
-         if(cur_k<ls_score)
-           {
-            local_score[cur_k][0]=scr;
-            local_score[cur_k][1]=0;
-           }
-        }
-      else
-        {
-         score[shift_score_con]=0;
-         score[shift_score_notcon]=scr;
-
-         if(cur_k<ls_score)
-           {
-            local_score[cur_k][0]=0;
-            local_score[cur_k][1]=scr;
-           }
-        }
-     }
-   BarrierLoc
-
-//---
-   for(int k=ls_score;k<units_k;k+=ls_score)
-     {
-      if((cur_k+k)<units_k)
-        {
-         local_score[cur_k][0]+=score[shift_score_con+k];
-         local_score[cur_k][1]+=score[shift_score_notcon+k];
-        }
-     }
-   BarrierLoc
-
-//---
-   int count=ls_score;
-   do
-     {
-      count=(count+1)/2;
-
-      if(cur_k<count)
-        {
-         if((cur_k+count)<units_k)
-           {
-            local_score[cur_k][0]+=local_score[cur_k+count][0];
-            local_score[cur_k][1]+=local_score[cur_k+count][1];
-            local_score[cur_k+count][0]=0;
-            local_score[cur_k+count][1]=0;
-           }
-        }
-      BarrierLoc
-     }
-   while(count>1);
-   BarrierLoc
-
-//---
-   score[shift_score_con]/=local_score[0][0];
-   score[shift_score_notcon]/=local_score[0][1];
-   BarrierLoc
-
-//---
-   shift_score_con-=cur_k;
-   shift_score_notcon-=cur_k;
-
-//---
-   for(int d=0;d<dimension;d+=ls_score)
-     {
-      if((cur_k+d)<dimension)
-        {
-         float sum_con=0;
-         float sum_notcon=0;
-
-         for(int v=0;v<units_k;v++)
-           {
-            sum_con+=qkv[shift_v+v*dimension+cur_k+d]*
-                       score[shift_score_con+v];
-            sum_notcon+=qkv[shift_v+v*dimension+cur_k+d]*
-                          score[shift_score_notcon+v];
-           }
-         out[shift_out_con+cur_k+d]=sum_con;
-         out[shift_out_notcon+cur_k+d]=sum_notcon;
+         float value=LocalSum(weight*qkv[(3*k+2)*width+offset+d],1,temp);
+         if(k==0)
+            out[row*dimension+d]=value;
         }
      }
   }
@@ -5212,110 +4800,42 @@ __kernel void GTEFeedForward(__global float*qkv,__global float*score,
 //+------------------------------------------------------------------+
 __kernel void GTEInsideGradients(__global float*qkv,__global float*qkv_g,
                                  __global float *scores,
-                                 __global float *gradient)
+                                 __global float *gradient,__global const float *out)
   {
-//--- init
-   const uint u=get_global_id(0);
-   const uint d=get_global_id(1);
-   const uint h=get_global_id(2);
-   const uint units=get_global_size(0);
-   const uint dimension=get_global_size(1);
-   const uint heads=get_global_size(2);
-
-//--- calculating Value's gradients
+   const int u=get_global_id(0);
+   const int d=get_global_id(1);
+   const int h=get_global_id(2);
+   const int units=get_global_size(0);
+   const int dimension=get_global_size(1);
+   const int heads=get_global_size(2);
+   const int width=heads*dimension;
+   const int offset=h*dimension;
+   float dq=0.0f,dk=0.0f,dv=0.0f;
+   for(int branch=0;branch<2;branch++)
      {
-      int shift_out_con=dimension*h*units+d;
-      int shift_out_notcon=dimension*units*(h+heads)+d;
-      int shift_score_con=units*h+u;
-      int shift_score_notcon=units*(heads+h)+u;
-      int step_score=units*2*heads;
-      int shift_v=dimension*(h*units+2*heads*units+u)+d;
-
-      //---
-      float sum=0;
-
-      //---
-      for(uint i=0;i<=units;i++)
+      int row=(2*u+branch)*heads+h;
+      for(int i=0;i<units;i++)
         {
-         sum+=gradient[shift_out_con+i*dimension]*
-                scores[shift_score_con+i*step_score];
-         sum+=gradient[shift_out_notcon+i*dimension]*
-                scores[shift_score_notcon+i*step_score];
-        }
-      qkv_g[shift_v]=sum;
-     }
-
-//--- calculating Query's gradients
-     {
-      int   shift_q=dimension*(u+h*units)+d;
-      int   shift_out_con=dimension*(h*units+u)+d;
-      int   shift_out_notcon=dimension*(u+units*(h+heads))+d;
-      int   shift_score_con=units*h;
-      int   shift_score_notcon=units*(heads+h);
-      int   shift_v=dimension*(h*units+2*heads*units);
-      float grad=0;
-
-      //---
-      for(int k=0;k<units;k++)
-        {
-         int   shift_k=(k+h*units+heads*units)+d;
-         float sc_g=0;
-         float sc_con=scores[shift_score_con+k];
-         float sc_notcon=scores[shift_score_notcon+k];
-
-         for(int v=0;v<units;v++)
-            for(int dim=0;dim<dimension;dim++)
-              {
-               sc_g+=scores[shift_score_con+v]*
-                       qkv[shift_v+v*dimension+dim]*
-                       gradient[shift_out_con+dim]*((float)(k==v)-sc_con);
-               sc_g+=scores[shift_score_notcon+v]*
-                       qkv[shift_v+v*dimension+dim]*
-                       gradient[shift_out_notcon+dim]*
-                       ((float)(k==v)-sc_notcon);
-              }
-         grad+=sc_g*qkv[shift_k];
-        }
-      qkv_g[shift_q]=grad;
-     }
-
-//--- calculating Key's gradients
-     {
-      int   shift_k=(u+(h+heads)*units)+d;
-      int   shift_out_con=dimension*h*units+d;
-      int   shift_out_notcon=dimension*units*(h+heads)+d;
-      int   shift_score_con=units*h+u;
-      int   shift_score_notcon=units*(heads+h)+u;
-      int   step_score=units*2*heads;
-      int   shift_v=dimension*(h*units+2*heads*units);
-      float grad=0;
-
-      //---
-      for(int q=0;q<units;q++)
-        {
-         int   shift_q=dimension*(q+h*units)+d;
-         float sc_g=0;
-         float sc_con=scores[shift_score_con+u+q*step_score];
-         float sc_notcon=scores[shift_score_notcon+u+q*step_score];
-
-         for(int g=0;g<units;g++)
+         int other=(2*i+branch)*heads+h;
+         float p=scores[row*units+i];
+         float r=scores[other*units+u];
+         float a=0.0f,b=0.0f;
+         for(int j=0;j<dimension;j++)
            {
-            for(int dim=0;dim<dimension;dim++)
-              {
-               sc_g+=scores[shift_score_con+g]*
-                       qkv[shift_v+u*dimension+dim]*
-                       gradient[shift_out_con+g*dimension+dim]*
-                       ((float)(u==g)-sc_con);
-               sc_g+=scores[shift_score_notcon+g]*
-                       qkv[shift_v+u*dimension+dim]*
-                       gradient[shift_out_notcon+g*dimension+dim]*
-                       ((float)(u==g)-sc_notcon);
-              }
+            int x=row*dimension+j;
+            int y=other*dimension+j;
+            a+=gradient[x]*(qkv[(3*i+2)*width+offset+j]-out[x]);
+            b+=gradient[y]*(qkv[(3*u+2)*width+offset+j]-out[y]);
            }
-         grad+=sc_g*qkv[shift_q];
+         dq+=p*a*qkv[(3*i+1)*width+offset+d];
+         dk+=r*b*qkv[3*i*width+offset+d];
+         dv+=r*gradient[other*dimension+d];
         }
-      qkv_g[shift_k]=grad;
      }
+   int index=3*u*width+offset+d;
+   qkv_g[index]=dq/sqrt((float)dimension);
+   qkv_g[index+width]=dk/sqrt((float)dimension);
+   qkv_g[index+2*width]=dv;
   }
 //+------------------------------------------------------------------+
 //| FeedForwardNODEF - Runs the feed forward nodef feed-forward...   |
@@ -5605,67 +5125,19 @@ __kernel void NODEF_UpdateWeightsAdam(__global float*matrix_w, ///<[in,out] Weig
 __kernel void TimeDerivative(__global float*qkv,__global float*dqkv,
                              int dimension)
   {
-   const size_t pos=get_global_id(0);
-   const size_t variable=get_global_id(1);
-   const size_t head=get_global_id(2);
-   const size_t total=get_global_size(0);
-   const size_t variables=get_global_size(1);
-   const size_t heads=get_global_size(2);
-
-//---
-   const int shift=3*heads*variables*dimension;
-   const int shift_query=
-      pos*shift+(3*variable*heads+head)*dimension;
-   const int shift_key=shift_query+heads*dimension;
-
-//---
-//---
-   for(int i=0;i<dimension;i++)
-     {
-      //--- dQ/dt
+   const int pos=get_global_id(0);
+   const int total=get_global_size(0);
+   const int heads=get_global_size(2);
+   const int stride=3*get_global_size(1)*heads*dimension;
+   const int base=pos*stride+(3*get_global_id(1)*heads+get_global_id(2))*dimension;
+   for(int part=0;part<2;part++)
+      for(int d=0;d<dimension;d++)
         {
-         int   count=0;
-         float delta=0;
-         float value=qkv[shift_query+i];
-
-         if(pos>0)
-           {
-            delta=value-qkv[shift_query+i-shift];
-            count++;
-           }
-
-         if(pos<(total-1))
-           {
-            delta+=qkv[shift_query+i+shift]-value;
-            count++;
-           }
-
-         if(count>0)
-            dqkv[shift_query+i]=delta/count;
+         int i=base+part*heads*dimension+d;
+         int left=(pos>0?stride:0);
+         int right=(pos+1<total?stride:0);
+         dqkv[i]=total>1?(qkv[i+right]-qkv[i-left])*(left&&right?0.5f:1.0f):0.0f;
         }
-
-      //--- dK/dt
-        {
-         int   count=0;
-         float delta=0;
-         float value=qkv[shift_key+i];
-
-         if(pos>0)
-           {
-            delta=value-qkv[shift_key+i-shift];
-            count++;
-           }
-
-         if(pos<(total-1))
-           {
-            delta+=qkv[shift_key+i+shift]-value;
-            count++;
-           }
-
-         if(count>0)
-            dqkv[shift_key+i]=delta/count;
-        }
-     }
   }
 //+------------------------------------------------------------------+
 //| HiddenGradientTimeDerivative - Computes the hidden gradient...   |
@@ -5674,69 +5146,25 @@ __kernel void HiddenGradientTimeDerivative(__global float*qkv_g,
                                            __global float *dqkv_g,
                                            int            dimension)
   {
-   const size_t pos=get_global_id(0);
-   const size_t variable=get_global_id(1);
-   const size_t head=get_global_id(2);
-   const size_t total=get_global_size(0);
-   const size_t variables=get_global_size(1);
-   const size_t heads=get_global_size(2);
-
-//---
-   const int shift=3*heads*variables*dimension;
-   const int shift_query=
-      pos*shift+(3*variable*heads+head)*dimension;
-   const int shift_key=shift_query+heads*dimension;
-
-//---
-//---
-   for(int i=0;i<dimension;i++)
-     {
-      //--- dQ/dt
+   const int pos=get_global_id(0);
+   const int total=get_global_size(0);
+   const int heads=get_global_size(2);
+   const int stride=3*get_global_size(1)*heads*dimension;
+   const int base=pos*stride+(3*get_global_id(1)*heads+get_global_id(2))*dimension;
+   for(int part=0;part<2;part++)
+      for(int d=0;d<dimension;d++)
         {
-         int   count=0;
+         int i=base+part*heads*dimension+d;
+         // Transpose of centered differences with one-sided endpoints.
          float grad=0;
-         float current=dqkv_g[shift_query+i];
-
          if(pos>0)
-           {
-            grad+=current-dqkv_g[shift_query+i-shift];
-            count++;
-           }
-
-         if(pos<(total-1))
-           {
-            grad+=dqkv_g[shift_query+i+shift]-current;
-            count++;
-           }
-
-         if(count>0)
-            grad/=count;
-         qkv_g[shift_query+i]+=grad;
+            grad+=dqkv_g[i-stride]*(pos==1?1.0f:0.5f);
+         if(pos+1<total)
+            grad-=dqkv_g[i+stride]*(pos+2==total?1.0f:0.5f);
+         if(total>1&&(pos==0||pos+1==total))
+            grad+=(pos==0?-1.0f:1.0f)*dqkv_g[i];
+         qkv_g[i]+=grad;
         }
-
-      //--- dK/dt
-        {
-         int   count=0;
-         float grad=0;
-         float current=dqkv_g[shift_key+i];
-
-         if(pos>0)
-           {
-            grad+=current-dqkv_g[shift_key+i-shift];
-            count++;
-           }
-
-         if(pos<(total-1))
-           {
-            grad+=dqkv_g[shift_key+i+shift]-current;
-            count++;
-           }
-
-         if(count>0)
-            grad/=count;
-         qkv_g[shift_key+i]+=dqkv_g[shift_key+i]+grad;
-        }
-     }
   }
 //+------------------------------------------------------------------+
 //| FeedForwardContAtt - Runs the feed forward cont att feed-...     |
@@ -5754,10 +5182,8 @@ __kernel void FeedForwardContAtt(__global float*qkv,__global float*dqkv,
    const size_t variables=get_global_size(2);
 
 //---
-   const uint    ls_score=min((uint)keis,(uint)LOCAL_ARRAY_SIZE);
    __local float local_score[LOCAL_ARRAY_SIZE];
 
-//---
 //---
    for(int head=0;head<heads;head++)
      {
@@ -5776,42 +5202,8 @@ __kernel void FeedForwardContAtt(__global float*qkv,__global float*dqkv,
       for(int d=0;d<dimension;d++)
          scr+=qkv[shift_query+d]*dqkv[shift_key+d]+
                 qkv[shift_key+d]*dqkv[shift_query+d];
-      scr=exp(min(scr/sqrt((float)dimension),30.0f));
-      score[shift_score]=scr;
-      BarrierLoc
-
-      //---
-      if(key<ls_score)
-        {
-         local_score[key]=scr;
-
-         for(int k=ls_score+key;k<keis;k+=ls_score)
-            local_score[key]+=score[shift_score+k];
-        }
-      BarrierLoc
-
-      //---
-      int count=ls_score;
-      do
-        {
-         count=(count+1)/2;
-
-         if(key<count)
-           {
-            if((key+count)<keis)
-              {
-               local_score[key]+=local_score[key+count];
-               local_score[key+count]=0;
-              }
-           }
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      score[shift_score]/=local_score[0];
-      BarrierLoc
-
-      //---
+      score[shift_score]=LocalSoftMax(scr*rsqrt((float)dimension),1,local_score);
+      BarrierGlob
       shift_score-=key;
 
       for(int d=key;d<dimension;d+=keis)
@@ -5835,126 +5227,49 @@ __kernel void HiddenGradientContAtt(__global float*qkv,__global float*qkv_g,
                                     __global float *dqkv,
                                     __global float *dqkv_g,
                                     __global float *score,
-                                    __global float *out_g,const int dimension)
+                                    __global float *out_g,const int dimension,
+                                    __global const float *out)
   {
-   const size_t pos=get_global_id(0);
-   const size_t variable=get_global_id(1);
-   const size_t head=get_global_id(2);
-   const size_t total=get_global_size(0);
-   const size_t variables=get_global_size(1);
-   const size_t heads=get_global_size(2);
-
-//--- value gradient
+   const int pos=get_global_id(0);
+   const int total=get_global_size(0);
+   const int heads=get_global_size(2);
+   const int groups=get_global_size(1)*heads;
+   const int group=get_global_id(1)*heads+get_global_id(2);
+   const int stride=3*groups*dimension;
+   const int base=(3*get_global_id(1)*heads+get_global_id(2))*dimension;
+   const int q=base+pos*stride;
+   const int k=q+heads*dimension;
+   const int v=k+heads*dimension;
+   const int row=pos*groups+group;
+   const float scale=rsqrt((float)dimension);
+   for(int d=0;d<dimension;d++)
      {
-      const int shift_value=
-         dimension*(heads*(3*variables*pos+3*variable+2)+head);
-      const int shift_out=dimension*(head+variable*heads);
-      const int shift_score=total*(variable*heads+head);
-      const int step_out=variables*heads*dimension;
-      const int step_score=variables*heads*total;
-
-      //---
-      //---
+      qkv_g[q+d]=qkv_g[k+d]=qkv_g[v+d]=0;
+      dqkv_g[q+d]=dqkv_g[k+d]=0;
+     }
+   for(int j=0;j<total;j++)
+     {
+      const int other=j*groups+group;
+      const int qj=base+j*stride;
+      const int kj=qj+heads*dimension;
+      const int vj=kj+heads*dimension;
+      const float p=score[row*total+j];
+      const float r=score[other*total+pos];
+      float a=0,b=0;
       for(int d=0;d<dimension;d++)
         {
-         float sum=0;
-
-         for(int g=0;g<total;g++)
-            sum+=out_g[shift_out+g*step_out+d]*
-                   score[shift_score+g*step_score];
-         qkv_g[shift_value+d]=sum;
+         a+=(qkv[vj+d]-out[row*dimension+d])*out_g[row*dimension+d];
+         b+=(qkv[v+d]-out[other*dimension+d])*out_g[other*dimension+d];
         }
-     }
-
-//--- query gradient
-     {
-      const int shift_out=
-         dimension*(heads*(pos*variables+variable)+head);
-      const int step=3*variables*heads*dimension;
-      const int shift_query=
-         dimension*(3*heads*variable+head)+pos*step;
-      const int shift_key=dimension*(heads*(3*variable+1)+head);
-      const int shift_value=dimension*(heads*(3*variable+2)+head);
-      const int shift_score=
-         total*(heads*(pos*variables+variable)+head);
-
-      //--- score gradient
-      //---
-      for(int k=0;k<total;k++)
+      a*=scale*p;
+      b*=scale*r;
+      for(int d=0;d<dimension;d++)
         {
-         float score_grad=0;
-         float scr=score[shift_score+k];
-
-         for(int v=0;v<total;v++)
-           {
-            float grad=0;
-
-            for(int d=0;d<dimension;d++)
-               grad+=qkv[shift_value+v*step+d]*out_g[shift_out+d];
-            score_grad+=score[shift_score+v]*grad*((float)(pos==v)-scr);
-           }
-         score_grad/=sqrt((float)dimension);
-
-         //--- query gradient
-         for(int d=0;d<dimension;d++)
-           {
-            if(k==0)
-              {
-               dqkv_g[shift_query+d]=score_grad*qkv[shift_key+k*step+d];
-               qkv_g[shift_query+d]=score_grad*dqkv[shift_key+k*step+d];
-              }
-            else
-              {
-               dqkv_g[shift_query+d]+=score_grad*qkv[shift_key+k*step+d];
-               qkv_g[shift_query+d]+=score_grad*dqkv[shift_key+k*step+d];
-              }
-           }
-        }
-     }
-
-//--- key gradient
-     {
-      const int shift_key=
-         dimension*(heads*(3*variables*pos+3*variable+1)+head);
-      const int shift_out=dimension*(head+variable*heads);
-      const int step_out=variables*heads*dimension;
-      const int step=3*variables*heads*dimension;
-      const int shift_query=dimension*(3*heads*variable+head);
-      const int shift_value=
-         dimension*(heads*(3*variable+2)+head)+pos*step;
-      const int shift_score=total*(heads*variable+head);
-      const int step_score=variables*heads*total;
-
-      //--- score gradient
-      //---
-      for(int q=0;q<total;q++)
-        {
-         float score_grad=0;
-         float scr=score[shift_score+q*step_score];
-
-         for(int g=0;g<total;g++)
-           {
-            float grad=0;
-
-            for(int d=0;d<dimension;d++)
-               grad+=qkv[shift_value+d]*out_g[shift_out+d+g*step_out]/sqrt((float)dimension);
-            score_grad+=score[shift_score+q*step_score+g]*grad*((float)(q==pos)-scr);
-           }
-
-         //--- key gradient
-         for(int d=0;d<dimension;d++)
-           {
-            if(q==0)
-              {
-               dqkv_g[shift_key+d]=qkv[shift_query+q*step+d]*score_grad;
-               qkv_g[shift_key+d]=score_grad*dqkv[shift_query+q*step+d];
-              }
-            else
-              {
-               qkv_g[shift_key+d]+=score_grad*dqkv[shift_query+q*step+d];
-               dqkv_g[shift_key+d]+=score_grad*qkv[shift_query+q*step+d];
-              }
-           }
+         qkv_g[q+d]+=a*dqkv[kj+d];
+         dqkv_g[q+d]+=a*qkv[kj+d];
+         qkv_g[k+d]+=b*dqkv[qj+d];
+         dqkv_g[k+d]+=b*qkv[qj+d];
+         qkv_g[v+d]+=r*out_g[other*dimension+d];
         }
      }
   }
@@ -5975,7 +5290,7 @@ __kernel void RevInFeedForward(__global float*inputs,__global float*options,
 
 //---
    float res=0;
-   res=sqrt(variance)*(inputs[n]-options[shift+4])/fmax(k,0.001f)+mean;
+   res=sqrt(variance)*(inputs[n]-options[shift+4])/copysign(fmax(fabs(k),0.001f),k)+mean;
 
    if(isnan(res))
       res=0;
@@ -6003,8 +5318,7 @@ __kernel void RevInHiddenGraddient(__global float*inputs,__global float*inputs_g
 //---
    float res=sqrt(variance)*output_gr[n];
 
-   if(fabs(k)>1)
-      res/=k;
+   res/=copysign(fmax(fabs(k),0.001f),k);
 
    if(isnan(res))
       res=0;
@@ -6040,7 +5354,7 @@ __kernel void DeActivation(__global const float*inputs,__global float*inputs_gr,
    float res=IsNaNOrInf(output_gr[n],0);
 
 //---
-   inputs_gr[n]=Deactivation(res,inp,activation);
+   inputs_gr[n]=Deactivation(res,inp,activation==ActFunc_GELU?GELU_PREACTIVATION:activation);
   }
 //+------------------------------------------------------------------+
 //| PatchCreate - Implements the patch create kernel on the GPU.     |
@@ -6333,85 +5647,64 @@ __kernel void FFT(__global float*inputs_re,
                   const int      reverse
                  )
   {
-   size_t variable=get_global_id(0);
+   if(output_window<=0 || input_window<=0)
+      return;
+   const size_t n=output_window;
+   const size_t in_base=input_window*get_global_id(0);
+   const size_t out_base=n*get_global_id(0);
+   const float phase=(reverse ? -2.0f : 2.0f)*M_PI_F;
+   const float scale=(reverse ? 1.0f/n : 1.0f);
 
-//---
-   const ulong N=output_window;
-   const ulong N2=N/2;
-   const ulong inp_shift=input_window*variable;
-   const ulong out_shift=output_window*variable;
-
-//---
-   uint target=0;
-
-//---
-   for(uint position=0;position<N;position++)
+//--- Non-radix-two windows use the same sign and normalization.
+   if((n&(n-1))!=0)
      {
-      if(target>position)
+      for(size_t k=0;k<n;k++)
         {
-         outputs_re[out_shift+position]=(target<input_window?inputs_re[inp_shift+target]:0);
-         outputs_im[out_shift+position]=((target<input_window&&input_complex)?inputs_im[inp_shift+target]:0);
-         outputs_re[out_shift+target]=inputs_re[inp_shift+position];
-         outputs_im[out_shift+target]=(input_complex?inputs_im[inp_shift+position]:0);
+         float2 sum=0;
+         for(size_t j=0;j<n && j<input_window;j++)
+           {
+            float angle=phase*((j*k)%n)/n;
+            float re=inputs_re[in_base+j];
+            float im=(input_complex ? inputs_im[in_base+j] : 0);
+            float c=cos(angle),s=sin(angle);
+            sum+=(float2)(re*c-im*s,re*s+im*c);
+           }
+         outputs_re[out_base+k]=sum.x*scale;
+         outputs_im[out_base+k]=sum.y*scale;
         }
-      else
+      return;
+     }
+
+//--- Read each bit-reversed index once and zero-pad each series separately.
+   size_t target=0;
+   for(size_t i=0;i<n;i++)
+     {
+      outputs_re[out_base+i]=(target<input_window ? inputs_re[in_base+target]*scale : 0);
+      outputs_im[out_base+i]=(target<input_window && input_complex ? inputs_im[in_base+target]*scale : 0);
+      size_t mask=n>>1;
+      while(target&mask)
         {
-         outputs_re[out_shift+position]=inputs_re[inp_shift+position];
-         outputs_im[out_shift+position]=(input_complex?inputs_im[inp_shift+position]:0);
+         target^=mask;
+         mask>>=1;
         }
-      unsigned int mask=N;
-      while(target&(mask>>=1))
-         target&=~mask;
       target|=mask;
      }
-   float real=0;
-   float imag=0;
-
-//---
-   for(int len=2;len<=(int)N;len<<=1)
-     {
-      float w_real=(float)cos(2*M_PI_F/len);
-      float w_imag=(float)sin(2*M_PI_F/len);
-
-      for(int i=0;i<(int)N;i+=len)
+   for(size_t len=2;len<=n;len*=2)
+      for(size_t j=0;j<len/2;j++)
         {
-         float cur_w_real=1;
-         float cur_w_imag=0;
-
-         for(int j=0;j<len/2;j++)
+         float angle=phase*j/len;
+         float c=cos(angle),s=sin(angle);
+         for(size_t i=out_base+j;i<out_base+n;i+=len)
            {
-            real=cur_w_real*outputs_re[out_shift+i+j+len/2]-cur_w_imag*outputs_im[out_shift+i+j+len/2];
-            imag=cur_w_imag*outputs_re[out_shift+i+j+len/2]+cur_w_real*outputs_im[out_shift+i+j+len/2];
-            outputs_re[out_shift+i+j+len/2]=outputs_re[out_shift+i+j]-real;
-            outputs_im[out_shift+i+j+len/2]=outputs_im[out_shift+i+j]-imag;
-            outputs_re[out_shift+i+j]+=real;
-            outputs_im[out_shift+i+j]+=imag;
-            real=cur_w_real*w_real-cur_w_imag*w_imag;
-            cur_w_imag=cur_w_imag*w_real+cur_w_real*w_imag;
-            cur_w_real=real;
+            size_t k=i+len/2;
+            float re=outputs_re[k]*c-outputs_im[k]*s;
+            float im=outputs_im[k]*c+outputs_re[k]*s;
+            outputs_re[k]=outputs_re[i]-re;
+            outputs_im[k]=outputs_im[i]-im;
+            outputs_re[i]+=re;
+            outputs_im[i]+=im;
            }
         }
-     }
-
-//---
-   if(reverse)
-     {
-      outputs_re[0]/=N;
-      outputs_im[0]/=N;
-      outputs_re[N2]/=N;
-      outputs_im[N2]/=N;
-
-      //---
-      for(int i=1;i<N2;i++)
-        {
-         real=outputs_re[i]/N;
-         imag=outputs_im[i]/N;
-         outputs_re[i]=outputs_re[N-i]/N;
-         outputs_im[i]=outputs_im[N-i]/N;
-         outputs_re[N-i]=real;
-         outputs_im[N-i]=imag;
-        }
-     }
   }
 //+------------------------------------------------------------------+
 //| ComplexLayer - Implements the complex layer kernel on the GPU.   |
@@ -6557,6 +5850,13 @@ inline float2 ComplexTanh(float2 a)
    return(ComplexDiv(sinh_a,cosh_a));
   }
 //+------------------------------------------------------------------+
+//| Adjoint of complex multiplication for real-valued objectives.   |
+//+------------------------------------------------------------------+
+inline float2 ComplexAdjoint(float2 g,float2 z)
+  {
+   return ComplexMul(g,(float2)(z.x,-z.y));
+  }
+//+------------------------------------------------------------------+
 //| FeedForwardComplexConv - Runs the feed forward complex conv...   |
 //+------------------------------------------------------------------+
 __kernel void FeedForwardComplexConv(__global const float2*__attribute__((aligned(8)))matrix_w, ///<[in] Weights matrix (m+1)*n, where m - input
@@ -6645,7 +5945,7 @@ __kernel void CalcHiddenGradientComplexConv(__global const float2*__attribute__(
         {
          const int shift_g=var*outputs+k*window_out+h;
          const int shift_w=(var*window_out+h)*(window_in+1)+i-k*step;
-         sum+=ComplexMul(matrix_g[shift_out+shift_g],matrix_w[shift_w]);
+         sum+=ComplexAdjoint(matrix_g[shift_out+shift_g],matrix_w[shift_w]);
         }
    sum=IsNaNOrInf2(sum,(float2)0);
 
@@ -6653,10 +5953,10 @@ __kernel void CalcHiddenGradientComplexConv(__global const float2*__attribute__(
    switch(activation)
      {
       case 0:
-         sum=ComplexMul(sum,(float2)1.0f-ComplexMul(out,out));
+         sum=ComplexAdjoint(sum,(float2)(1,0)-ComplexMul(out,out));
          break;
       case 1:
-         sum=ComplexMul(sum,ComplexMul(out,(float2)1.0f-out));
+         sum=ComplexAdjoint(sum,ComplexMul(out,(float2)(1,0)-out));
          break;
       case 2:
 
@@ -6702,7 +6002,7 @@ __kernel void UpdateWeightsComplexConvMomentum(__global float2*__attribute__((al
      {
       if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
-      grad+=ComplexMul(matrix_g[t*window_out+shift_out],
+      grad+=ComplexAdjoint(matrix_g[t*window_out+shift_out],
                        (shift==window_in?(float2)(1,0):matrix_i[inputs*var+shift+t*step]));
      }
    ClipL2(grad,length(grad))
@@ -6752,7 +6052,7 @@ __kernel void UpdateWeightsComplexConvAdam(__global float2*__attribute__((aligne
      {
       if(shift!=window_in&&(shift+t*step)>=inputs)
          break;
-      grad+=IsNaNOrInf2(ComplexMul(matrix_g[t*window_out+shift_out],
+      grad+=IsNaNOrInf2(ComplexAdjoint(matrix_g[t*window_out+shift_out],
                                    (shift==window_in?(float2)(1,0):matrix_i[shift+t*step+shift_var_in])),(float2)0);
      }
    ClipL2(grad,length(grad))
@@ -6795,19 +6095,34 @@ __kernel void ComplexSoftMax_FeedForward(__global float2*__attribute__((aligned(
 //+------------------------------------------------------------------+
 __kernel void ComplexSoftMax_HiddenGradient(__global float2*__attribute__((aligned(8)))outputs,
                                             __global float2 *__attribute__((aligned(8)))output_gr,
-                                            __global float2 *__attribute__((aligned(8)))input_gr)
+                                            __global float2 *__attribute__((aligned(8)))input_gr,
+                                            __global const float2 *inputs)
   {
-   size_t i=get_global_id(0);
-   size_t outputs_total=get_global_size(0);
-   size_t h=get_global_id(1);
-   uint   shift=h*outputs_total;
-   float2 output=outputs[shift+i];
-   float2 result=0;
-
-//---
-   for(int j=0;j<outputs_total;j++)
-      result+=ComplexMul(ComplexMul(outputs[shift+j],output_gr[shift+j]),((i==j?(float2)(1,0):(float2)0)-output));
-   input_gr[shift+i]=result;
+   const size_t n=get_global_size(0);
+   const size_t base=n*get_global_id(1);
+   const size_t i=base+get_global_id(0);
+   size_t peak=base;
+   float scale=0;
+   float2 mean=0;
+   for(size_t j=base;j<base+n;j++)
+     {
+      float value=ComplexAbs(inputs[j]);
+      if(value>scale)
+        {
+         scale=value;
+         peak=j;
+        }
+      mean+=ComplexAdjoint(output_gr[j],outputs[j]);
+     }
+   float2 grad=ComplexAdjoint(output_gr[i]-mean,outputs[i]);
+   if(i==peak && scale>0)
+     {
+      float correction=0;
+      for(size_t j=base;j<base+n;j++)
+         correction+=dot(inputs[j]/scale,ComplexAdjoint(output_gr[j]-mean,outputs[j]));
+      grad-=inputs[i]/scale*correction;
+     }
+   input_gr[i]=(scale>0 ? grad/scale : (float2)0);
   }
 //+------------------------------------------------------------------+
 //| ComplexSoftMax_OutputGradient - Computes the complex soft max... |
@@ -6832,49 +6147,38 @@ __kernel void ComplexMHAttentionScore(__global float2*__attribute__((aligned(8))
                                       int             mask ///< 1 - calc only previous units, 0 - calc all
                                      )
   {
-   int q=get_global_id(0);
-   int h=get_global_id(1);
-   int units=get_global_size(0);
-   int heads=get_global_size(1);
-
-//---
-   int shift_q=dimension*(h+3*q*heads);
-   int shift_s=units*(h+q*heads);
-
-//---
-   float2 koef=(float2)(sqrt((float)dimension),0);
-
-   if(koef.x<1)
-      koef.x=1;
-   float2 sum=0;
-
-//---
-   for(int k=0;k<units;k++)
+   const size_t q=get_global_id(0);
+   const size_t h=get_global_id(1);
+   const size_t units=get_global_size(0);
+   const size_t heads=get_global_size(1);
+   const size_t base=(q*heads+h)*units;
+   const size_t qi=(3*q*heads+h)*dimension;
+   float peak=MIN_VALUE;
+   for(size_t k=0;k<units;k++)
      {
-      if(mask>0&&k>q)
+      if(mask>0 && k>q)
         {
-         score[shift_s+k]=(float2)0;
+         score[base+k]=(float2)0;
          continue;
         }
-      float2 result=(float2)0;
-      int    shift_k=dimension*(h+heads*(3*k+1));
-
-      for(int i=0;i<dimension;i++)
-         result+=ComplexMul(qkv[shift_q+i],qkv[shift_k+i]);
-      result=ComplexExp(ComplexDiv(result,koef));
-
-      if(isnan(result.x)||isnan(result.y)||isinf(result.x)||isinf(result.y))
-         result=(float2)0;
-      score[shift_s+k]=result;
-      sum+=result;
+      float2 z=0;
+      size_t ki=((3*k+1)*heads+h)*dimension;
+      for(int d=0;d<dimension;d++)
+         z+=ComplexMul(qkv[qi+d],qkv[ki+d]);
+      z*=rsqrt((float)dimension);
+      score[base+k]=z;
+      peak=fmax(peak,z.x);
      }
-
-   if(ComplexAbs(sum)>0)
+   float2 sum=0;
+   for(size_t k=0;k<units && (mask<=0 || k<=q);k++)
      {
-      //---
-      for(int k=0;k<units;k++)
-         score[shift_s+k]=ComplexDiv(score[shift_s+k],sum);
+      float2 z=score[base+k];
+      float2 p=exp(z.x-peak)*(float2)(cos(z.y),sin(z.y));
+      score[base+k]=p;
+      sum+=p;
      }
+   for(size_t k=0;k<units;k++)
+      score[base+k]=ComplexDiv(score[base+k],sum);
   }
 //+------------------------------------------------------------------+
 //| ComplexMHAttentionOut - Implements the complex mh attention...   |
@@ -6914,81 +6218,38 @@ __kernel void ComplexMHAttentionOut(__global float2*__attribute__((aligned(8)))s
 __kernel void ComplexMHAttentionGradients(__global float2*__attribute__((aligned(8)))qkv,
                                           __global float2 *__attribute__((aligned(8)))qkv_g,
                                           __global float2 *__attribute__((aligned(8)))scores,
-                                          __global float2 *__attribute__((aligned(8)))gradient
-                                         )
+                                          __global float2 *__attribute__((aligned(8)))gradient,
+                                         __global const float2 *weighted)
   {
-   size_t u=get_global_id(0);
-   size_t h=get_global_id(1);
-   size_t d=get_global_id(2);
-   size_t units=get_global_size(0);
-   size_t heads=get_global_size(1);
-   size_t dimension=get_global_size(2);
-
-//---
-   float2 koef=(float2)(sqrt((float)dimension),0);
-
-   if(koef.x<1)
-      koef.x=1;
-
-//--- init
-   const int shift_q=dimension*(heads*3*u+h);
-   const int shift_k=dimension*(heads*(3*u+1)+h);
-   const int shift_v=dimension*(heads*(3*u+2)+h);
-   const int shift_g=dimension*(heads*u+h);
-   int       shift_score=h*units;
-   int       step_score=units*heads;
-
-//--- calculating Value's gradients
-   float2 sum=(float2)0;
-
-//---
-   for(int i=0;i<units;i++)
-      sum+=ComplexMul(gradient[(h+i*heads)*dimension+d],scores[shift_score+u+i*step_score]);
-   qkv_g[shift_v+d]=sum;
-
-//--- calculating Query's gradients
-   shift_score=h*units+u*step_score;
-   float2 grad=0;
-   float2 grad_out=gradient[shift_g+d];
-
-//---
-   for(int k=0;k<units;k++)
+   const size_t u=get_global_id(0);
+   const size_t h=get_global_id(1);
+   const size_t d=get_global_id(2);
+   const size_t units=get_global_size(0);
+   const size_t heads=get_global_size(1);
+   const size_t dim=get_global_size(2);
+   const size_t stride=heads*dim;
+   const size_t base=(3*u*heads+h)*dim;
+   const size_t row=(u*heads+h)*dim;
+   float2 dq=0,dk=0,dv=0;
+   for(size_t j=0;j<units;j++)
      {
-      float2 sc_g=(float2)0;
-      float2 sc=scores[shift_score+k];
-
-      for(int v=0;v<units;v++)
-         sc_g+=ComplexMul(
-                    ComplexMul(scores[shift_score+v],
-                               ComplexMul(qkv[dimension*(heads*(3*v+2)+h)],
-                                          grad_out)),
-                          ((float2)(k==v,0)-sc)
-                 );
-      grad+=ComplexMul(ComplexDiv(sc_g,koef),qkv[dimension*(heads*(3*k+1)+h)+d]);
+      size_t col=(j*heads+h)*dim;
+      size_t other=(3*j*heads+h)*dim;
+      float2 p=scores[(u*heads+h)*units+j];
+      float2 r=scores[(j*heads+h)*units+u];
+      float2 gp=0,gr=0;
+      for(size_t l=0;l<dim;l++)
+        {
+         gp+=ComplexAdjoint(gradient[row+l],qkv[other+2*stride+l]-weighted[row+l]);
+         gr+=ComplexAdjoint(gradient[col+l],qkv[base+2*stride+l]-weighted[col+l]);
+        }
+      dq+=ComplexAdjoint(ComplexAdjoint(gp,p),qkv[other+stride+d]);
+      dk+=ComplexAdjoint(ComplexAdjoint(gr,r),qkv[other+d]);
+      dv+=ComplexAdjoint(gradient[col+d],r);
      }
-   qkv_g[shift_q+d]=grad;
-
-//--- calculating Key's gradients
-   grad=0;
-
-//---
-   for(int q=0;q<units;q++)
-     {
-      shift_score=h*units+q*step_score;
-      float2 sc_g=(float2)0;
-      float2 sc=scores[shift_score+u];
-      float2 grad_out=gradient[dimension*(heads*q+h)+d];
-
-      for(int v=0;v<units;v++)
-         sc_g+=ComplexMul(
-                    ComplexMul(scores[shift_score+v],
-                               ComplexMul(qkv[dimension*(heads*(3*v+2)+h)],
-                                          grad_out)),
-                          ((float2)(u==v,0)-sc)
-                 );
-      grad+=ComplexMul(ComplexDiv(sc_g,koef),qkv[dimension*(heads*3*q+h)+d]);
-     }
-   qkv_g[shift_k+d]=grad;
+   qkv_g[base+d]=dq*rsqrt((float)dim);
+   qkv_g[base+stride+d]=dk*rsqrt((float)dim);
+   qkv_g[base+2*stride+d]=dv;
   }
 //+------------------------------------------------------------------+
 //| ComplexNormalize - Implements the complex normalize kernel on... |
@@ -7012,7 +6273,7 @@ __kernel void ComplexNormalize(__global float2*__attribute__((aligned(8)))inputs
 
 //---
    for(int i=0;i<dimension;i++)
-      mean=IsNaNOrInf2(inputs[shift+i],(float2)0);
+      mean+=IsNaNOrInf2(inputs[shift+i],(float2)0);
    means[n]=mean=ComplexDiv(mean,dim);
    float variance=0;
 
@@ -7038,27 +6299,28 @@ __kernel void ComplexNormalize(__global float2*__attribute__((aligned(8)))inputs
 __kernel void ComplexNormalizeGradient(__global float2*__attribute__((aligned(8)))inputs_gr,
                                        __global float2 *__attribute__((aligned(8)))outputs_gr,
                                        __global float  *vars,
-                                       int             dimension)
+                                       int             dimension,
+                                       __global const float2 *outputs)
   {
    if(dimension<=0)
       return;
-
-//---
-   size_t    n=get_global_id(0);
-   const int shift=n*dimension;
-
-//---
-   float  v=vars[n];
-   float2 variance=(float2)((v>0?v:1.0f),0);
-
-//---
+   const size_t n=get_global_id(0);
+   const size_t shift=n*dimension;
+   float2 mean=0;
+   float projection=0;
    for(int i=0;i<dimension;i++)
      {
-      float2 val=ComplexDiv(outputs_gr[shift+i],variance);
-
-      if(isnan(val.x)||isinf(val.x)||isnan(val.y)||isinf(val.y))
-         val=(float2)0;
-      inputs_gr[shift+i]=val;
+      float2 g=IsNaNOrInf2(outputs_gr[shift+i],(float2)0);
+      mean+=g;
+      projection+=dot(g,outputs[shift+i]);
+     }
+   mean/=dimension;
+   projection/=dimension;
+   float std=vars[n];
+   for(int i=0;i<dimension;i++)
+     {
+      float2 g=outputs_gr[shift+i]-mean-outputs[shift+i]*projection;
+      inputs_gr[shift+i]=(std>0 ? IsNaNOrInf2(g/std,(float2)0) : (float2)0);
      }
   }
 //+------------------------------------------------------------------+
@@ -7299,7 +6561,8 @@ __kernel void InsideGradientS3(__global float*inputs,
       grad+=temp*inputs[shift_in+i];
       inputs_gr[shift_in+i]=temp+outputs_gr[shift_in+i]*w2;
      }
-   probability_gr[segment]=grad/prob;
+   //--- Keep the rank surrogate aligned with its probability.
+   probability_gr[pos]=(prob>0.0f ? IsNaNOrInf(grad/prob,0.0f) : 0.0f);
   }
 //+------------------------------------------------------------------+
 //| WeightGradientS3 - Computes the weight gradient s3 gradient...   |
@@ -7370,79 +6633,29 @@ __kernel void MH2PyrAttentionOut(__global float*q,
                                  const int      window
                                 )
   {
-//--- init
-   const int  q_id=get_global_id(0);
-   const int  k=get_local_id(1);
-   const int  h=get_global_id(2);
-   const int  qunits=get_global_size(0);
-   const int  kunits=get_global_size(1);
-   const int  heads=get_global_size(2);
-   const int  h_kv=h%heads_kv;
-   const int  shift_q=dimension*(q_id*heads+h);
-   const int  shift_k=dimension*(2*heads_kv*k+h_kv);
-   const int  shift_v=dimension*(2*heads_kv*k+heads_kv+h_kv);
-   const int  shift_s=kunits*(q_id*heads+h)+k;
-   const uint ls=min((uint)get_local_size(1),(uint)LOCAL_ARRAY_SIZE);
-   const int  delta_win=(window+1)/2;
-   float      koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
+   const int row=get_global_id(0);
+   const int key=get_local_id(1);
+   const int h=get_global_id(2);
+   const int keys=get_local_size(1);
+   const int qi=(row*get_global_size(2)+h)*dimension;
+   const int ki=(2*key*heads_kv+h%heads_kv)*dimension;
+   const int index=qi/dimension*keys+key;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float sum=0;
-
-   for(int d=0;d<dimension;d++)
-      sum=q[shift_q+d]*kv[shift_k+d];
-   float sc=LocalSoftMax(IsNaNOrInf(sum/koef,MIN_VALUE),1,temp);
-   score[shift_s]=sc;
-   BarrierLoc
-
-//--- out
+   float logit=MIN_VALUE;
+   if(abs(key-row)<=(window+1)/2)
+     {
+      float sum=0;
+      for(int d=0;d<dimension;d++)
+         sum+=q[qi+d]*kv[ki+d];
+      logit=IsNaNOrInf(sum*rsqrt((float)dimension),MIN_VALUE);
+     }
+   float p=LocalSoftMax(logit,1,temp);
+   score[index]=p;
    for(int d=0;d<dimension;d++)
      {
-      uint count=0;
-
-      if(k<ls)
-         do
-           {
-            if((count*ls)<(kunits-k))
-              {
-               sum=0;
-
-               if(abs(count*ls+k-q_id)<=delta_win)
-                 {
-                  int sh_v=2*dimension*heads_kv*count*ls;
-                  sum=kv[shift_v+d+sh_v]*(count==0?sc:score[shift_s+count*ls]);
-
-                  if(isnan(sum))
-                     sum=0;
-                 }
-               temp[k]=(count>0?temp[k]:0)+sum;
-              }
-            count++;
-           }
-         while((count*ls+k)<kunits);
-      BarrierLoc
-
-      //---
-      count=min(ls,(uint)kunits);
-      do
-        {
-         count=(count+1)/2;
-
-         if(k<ls)
-            temp[k]+=(k<count&&(k+count)<kunits?temp[k+count]:0);
-
-         if(k+count<ls)
-            temp[k+count]=0;
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      if(k==0)
-         out[shift_q+d]=temp[0];
+      float value=LocalSum(p*kv[ki+heads_kv*dimension+d],1,temp);
+      if(key==0)
+         out[qi+d]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -7532,7 +6745,7 @@ __kernel void PLR(__global const float*inputs,
 //---
    isttp[shift_in]=(int)bttp;
    outputs[shift_in]=0;
-   BarrierLoc
+   BarrierGlob
 
 //--- calc position
    int pos=-1;
@@ -7564,7 +6777,7 @@ __kernel void PLR(__global const float*inputs,
       float sum_y=0;
       float sum_xy=0;
       float sum_xx=0;
-      int   dist=i-prev_ttp;
+      int   dist=i-prev_ttp+(i+1==lenth);
 
       //---
       for(int p=0;p<dist;p++)
@@ -7615,61 +6828,53 @@ __kernel void PLR(__global const float*inputs,
 //+------------------------------------------------------------------+
 //| PLRGradient - Computes the plr gradient gradient contributions...|
 //+------------------------------------------------------------------+
+inline int PLRSegment(__global const float *data,int base,int step,int total,int index,int *start,int *size)
+  {
+   int first=0;
+   for(int j=0;j<total/3;j++)
+     {
+      int offset=base+3*j*step;
+      float fraction=IsNaNOrInf(data[offset+2*step],0);
+      int length=(int)round(clamp(fraction,0.0f,1.0f)*total);
+      if(length<=0)
+         break;
+      if(index<first+length)
+        {
+         *start=first;
+         *size=min(length,total-first);
+         return(offset);
+        }
+      first+=length;
+     }
+   return(-1);
+  }
+//+------------------------------------------------------------------+
 __kernel void PLRGradient(__global float*inputs_gr,
                           __global const float *outputs,
                           __global const float *outputs_gr,
                           const int            transpose
                          )
   {
-   const size_t i=get_global_id(0);
-   const size_t lenth=get_global_size(0);
-   const size_t v=get_global_id(1);
-   const size_t variables=get_global_size(1);
-
-//--- constants
-   const int shift_in=((bool)transpose?(i*variables+v):(v*lenth+i));
-   const int step_in=((bool)transpose?variables:1);
-   const int shift_out=((bool)transpose?v:(v*lenth));
-   const int step_out=3*step_in;
-
-//--- calc position
-   int pos=-1;
-   int prev_in=0;
-   int dist=0;
-   do
+   const int i=get_global_id(0);
+   const int total=get_global_size(0);
+   const int v=get_global_id(1);
+   const int variables=get_global_size(1);
+   const int step=transpose?variables:1;
+   const int base=transpose?v:v*total;
+   float grad=0;
+   for(int a=0;a<1;a++)
      {
-      pos++;
-      prev_in+=dist;
-      dist=(int)fmax(outputs[shift_out+pos*step_out+2*step_in]*lenth,1);
+      int first=0,n=0;
+      int offset=PLRSegment(outputs,base+a*total*variables,step,total,i,&first,&n);
+      if(offset<0)
+         continue;
+      float center=(n-1)*0.5f;
+      float intercept=outputs_gr[offset+step];
+      grad+=intercept/n;
+      if(n>1)
+         grad+=(outputs_gr[offset]-center*intercept)*(i-first-center)*12.0f/(n*((float)n*n-1.0f));
      }
-   while(!(prev_in<=i&&(prev_in+dist)>i));
-//--- calc constants
-   float sum_x=0;
-   float sum_xx=0;
-
-//---
-   for(int p=0;p<dist;p++)
-     {
-      float x=(float)(p);
-      sum_x+=x;
-      sum_xx+=x*x;
-     }
-
-//--- get output gradient
-   float grad_slope=outputs_gr[shift_out+pos*step_out];
-   float grad_intercept=outputs_gr[shift_out+pos*step_out+step_in];
-
-//--- calc gradient
-   grad_slope-=sum_x/dist*grad_intercept;
-   grad_slope/=fmax(dist*sum_xx-sum_x*sum_x,1);
-   float grad=grad_intercept/dist;
-   grad+=(dist*(i-prev_in)-sum_x)*grad_slope;
-
-   if(isnan(grad)||isinf(grad))
-      grad=0;
-
-//--- save result
-   inputs_gr[shift_in]=grad;
+   inputs_gr[base+i*step]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| UpdateWeightsAdamMini - Updates the trainable weights of the...  |
@@ -7753,6 +6958,7 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
                                         const float          b1, ///< First momentum multiplier
                                         const float          b2, ///< Second momentum multiplier
                                         int                  step, ///< Step size
+                                        const int            total,
                                         __global float *norm_data,int measure)
   {
 //--- window in
@@ -7772,7 +6978,6 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
    const size_t variables=get_global_size(2);
 
 //--- constants
-   const int total=(inputs-window_in+step-1)/step;
    const int shift_var_in=v*inputs;
    const int shift_var_out=v*total*window_out;
    const int shift_w=(f+v*window_out)*(window_in+1)+i;
@@ -7787,7 +6992,7 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
 //---
    for(int t=0;t<total;t++)
      {
-      if(i!=window_in&&(i+t*window_in)>=inputs)
+      if(i!=window_in&&(i+t*step)>=inputs)
          break;
       float gt=matrix_g[t*window_out+f+shift_var_out]*
                  (i==window_in?1:matrix_i[i+t*step+shift_var_in]);
@@ -7808,7 +7013,7 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
         {
          if(h==f_h)
            {
-            if(count==(i/ls))
+            if(i<window_in&&count==(i/ls))
               {
                int shift=i%ls;
                temp[shift]=((count==0&&h==0)?0:temp[shift])+((isnan(grad)||isinf(grad))?0:grad*grad)/(window_in*window_out_h);
@@ -7819,24 +7024,19 @@ __kernel void UpdateWeightsConvAdamMini(__global float*matrix_w, ///<[in,out] We
         }
       while((count*ls)<window_in);
      }
-   count=(ls+1)/2;
-   do
+   for(int active=ls;active>1;active=(active+1)/2)
      {
-      if(i<count&&(i+count)<ls&&f_h==0)
-        {
-         temp[i]+=temp[i+count];
-         temp[i+count]=0;
-        }
-      count=(count+1)/2;
+      int half_size=(active+1)/2;
+      if(f_h==0&&i<active-half_size)
+         temp[i]+=temp[i+half_size];
       BarrierLoc
      }
-   while(count>1);
 //--- calc v
    if(i==0&&f_h==0)
      {
       if(isnan(temp[0])||isinf(temp[0]))
          temp[0]=1;
-      int   head=f/window_out_h;
+      int   head=(v*window_out+f)/window_out_h;
       float v=matrix_v[head];
 
       if(isnan(v)||isinf(v))
@@ -7866,38 +7066,16 @@ __kernel void CutTrendAndOther(__global const float*inputs,
                                __global float       *other
                               )
   {
-   const size_t i=get_global_id(0);
-   const size_t lenth=get_global_size(0);
-   const size_t v=get_global_id(1);
-   const size_t variables=get_global_size(1);
-
-//--- constants
-   const int shift_in=i*variables+v;
-   const int step_in=variables;
-   const int shift_plr=v;
-   const int step_plr=3*step_in;
-
-//--- calc position
-   int pos=-1;
-   int prev_in=0;
-   int dist=0;
-   do
-     {
-      pos++;
-      prev_in+=dist;
-      dist=(int)fmax(plr[shift_plr+pos*step_plr+2*step_in]*lenth,1);
-     }
-   while(!(prev_in<=i&&(prev_in+dist)>i));
-//--- calc trend
-   float sloat=plr[shift_plr+pos*step_plr];
-   float intercept=plr[shift_plr+pos*step_plr+step_in];
-   pos=i-prev_in;
-   float trend_i=sloat*pos+intercept;
-   float other_i=inputs[shift_in]-trend_i;
-
-//--- save result
-   trend[shift_in]=trend_i;
-   other[shift_in]=other_i;
+   const int i=get_global_id(0);
+   const int total=get_global_size(0);
+   const int v=get_global_id(1);
+   const int step=get_global_size(1);
+   const int index=i*step+v;
+   int first=0,n=0;
+   int offset=PLRSegment(plr,v,step,total,i,&first,&n);
+   float value=offset<0?0:plr[offset]*(i-first)+plr[offset+step];
+   trend[index]=value;
+   other[index]=inputs[index]-value;
   }
 //+------------------------------------------------------------------+
 //| CutTrendAndOtherGradient - Computes the cut trend and other...   |
@@ -7909,41 +7087,33 @@ __kernel void CutTrendAndOtherGradient(__global float*inputs_gr,
                                        __global const float *other_gr
                                       )
   {
-   const size_t i=get_global_id(0);
-   const size_t lenth=get_global_size(0);
-   const size_t v=get_global_id(1);
-   const size_t variables=get_global_size(1);
-
-//--- constants
-   const int shift_in=i*variables+v;
-   const int step_in=variables;
-   const int shift_plr=v;
-   const int step_plr=3*step_in;
-
-//--- calc position
-   int pos=-1;
-   int prev_in=0;
-   int dist=0;
-   do
+   const int i=get_global_id(0);
+   const int total=get_global_size(0);
+   const int v=get_global_id(1);
+   const int step=get_global_size(1);
+   const int index=i*step+v;
+   inputs_gr[index]=other_gr[index];
+   // Each coefficient has exactly one writer.
+   float sum=0;
+   if(i%3<2&&i/3<total/3)
      {
-      pos++;
-      prev_in+=dist;
-      dist=(int)fmax(plr[shift_plr+pos*step_plr+2*step_in]*lenth,1);
+      int first=0;
+      for(int j=0;j<=i/3;j++)
+        {
+         float fraction=IsNaNOrInf(plr[(3*j+2)*step+v],0);
+         int n=(int)round(clamp(fraction,0.0f,1.0f)*total);
+         if(n<=0)
+            break;
+         if(j==i/3)
+            for(int t=0;t<n&&first+t<total;t++)
+              {
+               int k=(first+t)*step+v;
+               sum+=(trend_gr[k]-other_gr[k])*(i%3==0?t:1);
+              }
+         first+=n;
+        }
      }
-   while(!(prev_in<=i&&(prev_in+dist)>i));
-//--- get gradient
-   float other_i_gr=other_gr[shift_in];
-   float trend_i_gr=trend_gr[shift_in]-other_i_gr;
-
-//--- calc plr gradient
-   pos=i-prev_in;
-   float sloat_gr=trend_i_gr*pos;
-   float intercept_gr=trend_i_gr;
-
-//--- save result
-   plr_gr[shift_plr+pos*step_plr]+=sloat_gr;
-   plr_gr[shift_plr+pos*step_plr+step_in]+=intercept_gr;
-   inputs_gr[shift_in]=other_i_gr;
+   plr_gr[index]=IsNaNOrInf(sum,0);
   }
 //+------------------------------------------------------------------+
 //| CutOneFromAnother - Implements the cut one from another kernel...|
@@ -7992,7 +7162,7 @@ __kernel void UniTrajPrepare(__global const float*history,
 //---
    const int shift_in=i*variables+v;
    const int shift_out=3*shift_in;
-   const int shift_f_out=3*(h_total*variables+v);
+   const int shift_f_out=3*h_total*variables;
 
 //--- history
    if(i<h_total)
@@ -8033,53 +7203,22 @@ __kernel void UniTrajPrepareGrad(__global float*history_gr,
                                  const int            f_total
                                 )
   {
-   const size_t i=get_global_id(0);
-   const size_t v=get_global_id(1);
-   const size_t variables=get_global_size(1);
-
-//---
-   const int shift_in=i*variables+v;
-   const int shift_out=3*shift_in;
-   const int shift_f_out=3*(h_total*variables+v);
-
-//--- history
-   if(i<h_total)
+   const int i=get_global_id(0);
+   const int variables=get_global_size(1);
+   const int index=i*variables+get_global_id(1);
+   for(int part=0;part<2;part++)
      {
-      float mask=output[shift_out+2];
-      float grad=0;
-
-      if(mask>0)
-        {
-         grad=output_gr[shift_out]*mask;
-         grad-=(i<(h_total-1)&&mask!=0?(output_gr[shift_out+1])*mask:0);
-         grad+=(i>0?output[shift_out+1-3*variables]*output[shift_out+2-3*variables]:0);
-
-         if(isnan(grad)||isinf(grad))
-            grad=0;
-
-         //---
-        }
-      history_gr[shift_in]=grad;
-     }
-
-//--- future
-   if(i<f_total)
-     {
-      float mask=output[shift_f_out+shift_out+2];
-      float grad=0;
-
-      if(mask>0)
-        {
-         grad=output_gr[shift_f_out+shift_out]*mask;
-         grad-=(i<(h_total-1)&&mask!=0?(output_gr[shift_f_out+shift_out+1])*mask:0);
-         grad+=(i>0?output[shift_f_out+shift_out+1-3*variables]*output[shift_f_out+shift_out+2-3*variables]:0);
-
-         if(isnan(grad)||isinf(grad))
-            grad=0;
-
-         //---
-        }
-      future_gr[shift_in]=grad;
+      int total=part?f_total:h_total;
+      if(i>=total)
+         continue;
+      int j=3*(index+(part?h_total*variables:0));
+      float grad=output[j+2]*(output_gr[j]-(i+1<total?output_gr[j+1]:0));
+      if(i>0)
+         grad+=output_gr[j-3*variables+1]*output[j-3*variables+2];
+      if(part)
+         future_gr[index]=IsNaNOrInf(grad,0);
+      else
+         history_gr[index]=IsNaNOrInf(grad,0);
      }
   }
 //+------------------------------------------------------------------+
@@ -8113,9 +7252,9 @@ __kernel void UniTrajBTS(__global const float*concat_inp,
    else
      {
       const int step=-(variables*3);
-      const int start=(total-1)*variables+v*3+2;
+      const int start=3*((total-1)*variables+v)+2;
       float     last=0;
-      d_bakw[(total-1)+v]=0;
+      d_bakw[(total-1)*variables+v]=0;
 
       //---
       for(int p=1;p<total;p++)
@@ -8149,7 +7288,7 @@ __kernel void HiVTPrepare(__global const float*data,
 
 //---
    const int shift_data=t*total_v;
-   const int shift_out=shift_data*total_v;
+   const int shift_out=(shift_data+v)*total_v;
 
 //---
    float        value=data[shift_data+v+total_v]-data[shift_data+v];
@@ -8278,58 +7417,23 @@ __kernel void OrthoganalLoss(__global const float*data,
                              const int      add
                             )
   {
-   const size_t r=get_global_id(0);
-   const size_t c=get_local_id(1);
-   const size_t cols=get_local_size(1);
+   const int row=get_global_id(0);
+   const int col=get_local_id(1);
+   const int size=get_local_size(1);
+   const int index=row*size+col;
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float value=IsNaNOrInf(data[index],0.0f);
+   float result=0.0f;
 
-//---
-   __local float Temp[LOCAL_ARRAY_SIZE];
-   uint          ls=min((uint)cols,(uint)LOCAL_ARRAY_SIZE);
-
-//---
-   const int shift1=r*cols+c;
-   const int shift2=c*cols+r;
-   float     value1=IsNaNOrInf(data[shift1],0);
-   float     value2=(shift1==shift2?value1:IsNaNOrInf(data[shift2],0));
-   float     v2=IsNaNOrInf(value1*value2,0);
-
-//---
-   for(int i=0;i<cols;i+=ls)
+//--- Negative gradient of the squared Frobenius norm of A*A^T-I.
+   for(int i=0;i<size;i++)
      {
-      //---
-      if(i<=c&&(i+ls)>c)
-         Temp[c-i]=(i==0?0:Temp[c-i])+v2;
-      BarrierLoc
+      float other=IsNaNOrInf(data[i*size+col],0.0f);
+      float product=LocalSum(value*other,1,temp);
+      result+=((float)(i==row)-product)*other;
      }
-
-//---
-   uint count=min(ls,(uint)cols);
-   do
-     {
-      count=(count+1)/2;
-
-      if(c<ls)
-         Temp[c]+=(c<count&&(c+count)<cols?Temp[c+count]:0);
-
-      if(c+count<ls)
-         Temp[c+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//---
-   const float sum=Temp[0];
-   float       diff=(float)(r==c)-sum;
-   float       loss=-(diff*diff);
-   float       g=(2*(sum-(float)(r==c)))*loss;
-   g=2*value2*g;
-
-   if(isinf(g)||isnan(g))
-      g=0;
-
-   if(add==1)
-      grad[shift1]+=g;
-   else
-      grad[shift1]=g;
+   result=IsNaNOrInf(4.0f*result,0.0f);
+   grad[index]=(add==1 ? grad[index]+result : result);
   }
 //+------------------------------------------------------------------+
 //| CalcDistance - Calculates calc distance on the GPU.              |
@@ -8481,49 +7585,32 @@ __kernel void MHMaskAttentionOut(__global const float*q, ///<[in] Matrix of Quer
                                  __global float       *out, ///<[out] Matrix of attention
                                  const int            dimension, ///< Dimension of Key
                                  const int            heads_kv,
-                                 const float          mask_level
-                                )
+                                 const float          mask_level,
+                                 const int use_mask)
   {
-//--- init
-   const int  q_id=get_global_id(0);
-   const int  k=get_local_id(1);
-   const int  h=get_global_id(2);
-   const int  qunits=get_global_size(0);
-   const int  kunits=get_local_size(1);
-   const int  heads=get_global_size(2);
-   const int  h_kv=h%heads_kv;
-   const int  shift_q=dimension*(q_id*heads+h);
-   const int  shift_k=dimension*(2*heads_kv*k+h_kv);
-   const int  shift_v=dimension*(2*heads_kv*k+heads_kv+h_kv);
-   const int  shift_s=kunits*(q_id*heads+h)+k;
-   const bool b_mask=(mask[shift_s]<mask_level);
-   const uint ls=min((uint)get_local_size(1),(uint)LOCAL_ARRAY_SIZE);
-   float      koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
+   const int row=get_global_id(0);
+   const int key=get_local_id(1);
+   const int h=get_global_id(2);
+   const int keys=get_local_size(1);
+   const int qi=(row*get_global_size(2)+h)*dimension;
+   const int ki=(2*key*heads_kv+h%heads_kv)*dimension;
+   const int index=qi/dimension*keys+key;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float sum=0;
-
-   if(b_mask)
-      sum=MIN_VALUE;
-   else
+   float logit=MIN_VALUE;
+   if(!use_mask||mask[index]>=mask_level)
+     {
+      float sum=0;
       for(int d=0;d<dimension;d++)
-         sum+=q[shift_q+d]*kv[shift_k+d];
-   float sc=LocalSoftMax(IsNaNOrInf(sum/koef,MIN_VALUE),1,temp);
-   score[shift_s]=sc;
-   BarrierLoc
-
-//--- out
+         sum+=q[qi+d]*kv[ki+d];
+      logit=IsNaNOrInf(sum*rsqrt((float)dimension),MIN_VALUE);
+     }
+   float p=LocalSoftMax(logit,1,temp);
+   score[index]=p;
    for(int d=0;d<dimension;d++)
      {
-      BarrierLoc
-      sum=LocalSum(IsNaNOrInf(kv[shift_v+d]*sc,0),1,temp);
-
-      if(k==0)
-         out[shift_q+d]=temp[0];
+      float value=LocalSum(p*kv[ki+heads_kv*dimension+d],1,temp);
+      if(key==0)
+         out[qi+d]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -8533,111 +7620,18 @@ __kernel void MHMaskAttentionInsideGradients(__global const float*q,__global flo
                                              __global const float *kv,__global float*kv_g,
                                              __global const float *mask,__global float*mask_g,
                                              __global const float *scores,__global const float*gradient,
-                                             const int            kunits,const int heads_kv,const float mask_level)
+                                             const int            kunits,const int heads_kv,const float mask_level,
+                                             __global const float*out,const int use_mask)
   {
-//--- init
-   const int q_id=get_global_id(0);
-   const int d=get_global_id(1);
-   const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
-   const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(q_id*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-   float     koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
+   AttentionQKVBackward(q,q_g,kv,kv_g,kv,kv_g,scores,gradient,out,NULL,kunits,heads_kv,1,0);
+   if(use_mask)
      {
-      //---
-      for(int v=q_id;v<kunits;v+=qunits)
+      const int start=(get_global_id(0)*get_global_size(2)+get_global_id(2))*kunits;
+      for(int t=get_global_id(1);t<kunits;t+=get_global_size(1))
         {
-         float grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int shift_score=hq*kunits+v;
-
-            for(int g=0;g<qunits;g++)
-               grad+=gradient[shift_g+dimension*(hq-h+g*heads)]*
-                       scores[shift_score+g*step_score];
-           }
-         int shift_v=dimension*(2*heads_kv*v+heads_kv+h)+d;
-         kv_g[shift_v]=grad;
+         float m=mask[start+t];
+         mask_g[start+t]=m>=mask_level?1-m:0;
         }
-     }
-
-//--- calculating Query's gradients
-   float grad=0;
-   float out_g=gradient[shift_g+q_id*dimension];
-   int   shift_val=(heads_kv+h_kv)*dimension+d;
-   int   shift_key=h_kv*dimension+d;
-
-//---
-   for(int k=0;k<kunits;k++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_s+k];
-
-      if(sc==0)
-         continue;
-
-      for(int v=0;v<kunits;v++)
-         sc_g+=scores[shift_s+v]*out_g*kv[shift_val+2*v*heads_kv*dimension]*
-                 ((float)(k==v)-sc);
-      grad+=sc_g*kv[shift_key+2*k*heads_kv*dimension];
-     }
-   q_g[shift_q]=grad/koef;
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k=q_id;k<kunits;k+=qunits)
-        {
-         int shift_k=dimension*(2*heads_kv*k+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq++)
-           {
-            int   shift_score=hq*kunits+k;
-            float val=kv[shift_k+heads_kv*dimension];
-
-            for(int scr=0;scr<qunits;scr++)
-              {
-               float sc_g=0;
-               int   shift_sc=scr*kunits*heads;
-               float sc=scores[shift_sc+k];
-
-               if(sc==0)
-                  continue;
-
-               for(int v=0;v<kunits;v++)
-                  sc_g+=scores[shift_sc+v]*gradient[shift_g+scr*dimension]*
-                          val*((float)(k==v)-sc);
-               grad+=sc_g*q[shift_q+scr*dimension];
-              }
-           }
-         kv_g[shift_k]=grad/koef;
-        }
-     }
-
-//--- mask's gradient
-   for(int k=q_id;k<kunits;k+=qunits)
-     {
-      float m=mask[shift_s+k];
-
-      if(m<mask_level)
-         mask_g[shift_s+k]=0;
-      else
-         mask_g[shift_s+k]=1-m;
      }
   }
 //+------------------------------------------------------------------+
@@ -8666,7 +7660,7 @@ __kernel void CalcPositionBias(__global const float*data1,
    for(int i=0;i<dimension;i++)
      {
       float delta=data1[shift1+i]-data2[shift2+i];
-      res=delta*delta;
+      res+=delta*delta;
      }
    res=sqrt(res);
    res=exp(-res);
@@ -8691,128 +7685,39 @@ __kernel void MHPosBiasAttentionOut(__global const float*q, ///<[in] Matrix of Q
                                     const int            use_pos_bias
                                    )
   {
-//--- init
-   const int  q_id=get_global_id(0);
-   const int  k_id=get_global_id(1);
-   const int  h=get_global_id(2);
-   const int  qunits=get_global_size(0);
-   const int  kunits=get_global_size(1);
-   const int  heads=get_global_size(2);
-   const int  h_kv=h%heads_kv;
-   const int  shift_q=dimension*(q_id*heads+h);
-   const int  shift_kv=dimension*(heads_kv*k_id+h_kv);
-   const int  shift_s=kunits*(q_id*heads+h)+k_id;
-   const int  shift_pb=q_id*kunits+k_id;
-   const uint ls=min((uint)get_local_size(1),(uint)LOCAL_ARRAY_SIZE);
-   float      koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
+   const int row=get_global_id(0);
+   const int key=get_local_id(1);
+   const int h=get_global_id(2);
+   const int keys=get_local_size(1);
+   const int qi=(row*get_global_size(2)+h)*dimension;
+   const int ki=(key*heads_kv+h%heads_kv)*dimension;
+   const int index=qi/dimension*keys+key;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- sum of exp
-   uint count=0;
-
-   if(k_id<ls)
+   float logit=MIN_VALUE;
+   if(key<=row)
      {
-      temp[k_id]=0;
-
-      //---
-      do
+      float sum=0;
+      for(int d=0;d<dimension;d++)
+         sum+=q[qi+d]*k[ki+d];
+      logit=IsNaNOrInf(sum*rsqrt((float)dimension),MIN_VALUE);
+      // Preserve the additive mass exp(logit)+bias without overflowing.
+      if(use_pos_bias)
         {
-         if(q_id>=(count*ls+k_id))
-            if((count*ls)<(kunits-k_id))
-              {
-               float sum=0;
-               int   sh_k=dimension*heads_kv*count*ls;
-
-               for(int d=0;d<dimension;d++)
-                  sum=q[shift_q+d]*k[shift_kv+d+sh_k];
-               sum=exp(sum/koef);
-
-               if(isnan(sum))
-                  sum=0;
-               temp[k_id]=temp[k_id]+sum+(use_pos_bias>0?pos_bias[shift_pb+count*ls]:0);
-              }
-         count++;
+         float b=pos_bias[row*keys+key];
+         if(b>0)
+           {
+            float lb=log(b);
+            logit=fmax(logit,lb)+log1p(exp(-fabs(logit-lb)));
+           }
         }
-      while((count*ls+k_id)<kunits);
      }
-   BarrierLoc
-   count=min(ls,(uint)kunits);
-
-//---
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(k_id<ls)
-         temp[k_id]+=(k_id<count&&(k_id+count)<kunits?temp[k_id+count]:0);
-
-      if(k_id+count<ls)
-         temp[k_id+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//--- score
-   float sum=temp[0];
-   float sc=0;
-
-   if(q_id>=(count*ls+k_id))
-      if(sum!=0)
-        {
-         //---
-         for(int d=0;d<dimension;d++)
-            sc=q[shift_q+d]*k[shift_kv+d];
-         sc=(exp(sc/koef)+(use_pos_bias>0?pos_bias[shift_pb]:0))/sum;
-
-         if(isnan(sc))
-            sc=0;
-        }
-   score[shift_s]=sc;
-   BarrierLoc
-
-//--- out
-//---
+   float p=LocalSoftMax(logit,1,temp);
+   score[index]=p;
    for(int d=0;d<dimension;d++)
      {
-      uint count=0;
-
-      if(k_id<ls)
-         do
-           {
-            if((count*ls)<(kunits-k_id))
-              {
-               int   sh_v=2*dimension*heads_kv*count*ls;
-               float sum=
-                  v[shift_kv+d+sh_v]*(count==0?sc:score[shift_s+count*ls]);
-
-               if(isnan(sum))
-                  sum=0;
-               temp[k_id]=(count>0?temp[k_id]:0)+sum;
-              }
-            count++;
-           }
-         while((count*ls+k_id)<kunits);
-      BarrierLoc
-
-      //---
-      count=min(ls,(uint)kunits);
-      do
-        {
-         count=(count+1)/2;
-
-         if(k_id<ls)
-            temp[k_id]+=(k_id<count&&(k_id+count)<kunits?temp[k_id+count]:0);
-
-         if(k_id+count<ls)
-            temp[k_id+count]=0;
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      out[shift_q+d]=temp[0];
+      float value=LocalSum(p*v[ki+d],1,temp);
+      if(key==0)
+         out[qi+d]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -8822,101 +7727,10 @@ __kernel void MHPosBiasAttentionInsideGradients(__global const float*q,__global 
                                                 __global const float *k,__global float*k_g,
                                                 __global const float *v,__global float*v_g,
                                                 __global const float *scores,__global const float*gradient,
-                                                const int            kunits,const int heads_kv)
+                                                const int            kunits,const int heads_kv,
+                                                __global const float*out,__global const float*bias,const int use_bias)
   {
-//--- init
-   const int q_id=get_global_id(0);
-   const int d=get_global_id(1);
-   const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
-   const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(q_id*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-   float     koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
-     {
-      //---
-      for(int v_id=q_id;v_id<kunits;v_id+=qunits)
-        {
-         float grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int shift_score=hq*kunits+v_id;
-
-            for(int g=0;g<qunits;g++)
-               grad+=gradient[shift_g+dimension*(hq-h+g*heads)]*
-                       scores[shift_score+g*step_score];
-           }
-         int shift_v=dimension*(heads_kv*v_id+h)+d;
-         v_g[shift_v]=grad;
-        }
-     }
-
-//--- calculating Query's gradients
-   float grad=0;
-   float out_g=gradient[shift_g+q_id*dimension];
-   int   shift_val=h_kv*dimension+d;
-   int   shift_key=h_kv*dimension+d;
-
-//---
-   for(int k_id=0;k_id<kunits;k_id++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_s+k_id];
-
-      if(sc==0)
-         continue;
-
-      for(int v_id=0;v_id<kunits;v_id++)
-         sc_g+=scores[shift_s+v_id]*out_g*v[shift_val+v_id*heads_kv*dimension]*
-                 ((float)(k_id==v_id)-sc);
-      grad+=sc_g*k[shift_key+k_id*heads_kv*dimension];
-     }
-   q_g[shift_q]=grad/koef;
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k_id=q_id;k_id<kunits;k_id+=qunits)
-        {
-         int shift_k=dimension*(heads_kv*k_id+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int   shift_score=hq*kunits+k_id;
-            float val=v[shift_k];
-
-            for(int scr=0;scr<qunits;scr++)
-              {
-               float sc_g=0;
-               int   shift_sc=scr*kunits*heads;
-               float sc=scores[shift_sc+k_id];
-
-               if(sc==0)
-                  continue;
-
-               for(int v_id=0;v_id<kunits;v_id++)
-                  sc_g+=scores[shift_sc+v_id]*gradient[shift_g+scr*dimension]*
-                          val*((float)(k_id==v_id)-sc);
-               grad+=sc_g*q[shift_g+scr*heads*dimension];
-              }
-           }
-         k_g[shift_k]=grad/koef;
-        }
-     }
+   AttentionQKVBackward(q,q_g,k,k_g,v,v_g,scores,gradient,out,bias,kunits,heads_kv,0,use_bias);
   }
 //+------------------------------------------------------------------+
 //| DiversityLoss - Implements the diversity loss kernel on the GPU. |
@@ -8930,7 +7744,7 @@ __kernel void DiversityLoss(__global const float*data,
   {
    const size_t main=get_global_id(0);
    const size_t loc=get_local_id(1);
-   const size_t total=get_local_size(0);
+   const size_t total=get_global_size(0);
    const size_t total_loc=get_local_size(1);
 
 //---
@@ -8954,11 +7768,12 @@ __kernel void DiversityLoss(__global const float*data,
 
 //---
    float loss=exp(LocalSum(delts,1,Temp));
-   float gr=0;
+   BarrierLoc
 
 //---
    for(int d=0;d<dimension;d++)
      {
+      float gr=0;
       const float value_main=IsNaNOrInf(data[main*dimension+d],0);
 
       for(int i=loc;i<total;i+=total_loc)
@@ -8977,6 +7792,7 @@ __kernel void DiversityLoss(__global const float*data,
          else
             grad[main*dimension+d]=Deactivation(gr,value_main,activation);
         }
+      BarrierLoc
      }
   }
 //+------------------------------------------------------------------+
@@ -8994,135 +7810,25 @@ __kernel void MHRelativeAttentionOut(__global const float*q, ///<[in] Matrix of 
                                      const int            dimension ///< Dimension of Key
                                     )
   {
-//--- init
-   const int  q_id=get_global_id(0);
-   const int  k_id=get_local_id(1);
-   const int  h=get_global_id(2);
-   const int  qunits=get_global_size(0);
-   const int  kunits=get_local_size(1);
-   const int  heads=get_global_size(2);
-   const int  shift_q=dimension*(q_id*heads+h);
-   const int  shift_kv=dimension*(heads*k_id+h);
-   const int  shift_gc=dimension*h;
-   const int  shift_s=kunits*(q_id*heads+h)+k_id;
-   const int  shift_pb=q_id*kunits+k_id;
-   const uint ls=min((uint)get_local_size(1),(uint)LOCAL_ARRAY_SIZE);
-   float      koef=sqrt((float)dimension);
-
-//---
+   const int row=get_global_id(0);
+   const int key=get_local_id(1);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int keys=get_local_size(1);
+   const int qi=(row*heads+h)*dimension;
+   const int ki=(key*heads+h)*dimension;
+   const int window=keys;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float sc=0;
-
-//---
+   float sum=0;
+   for(int d=0;d<dimension;d++)
+      sum+=(q[qi+d]+gc[qi+d])*k[ki+d]+(q[qi+d]+gp[qi+d]+k[ki+d])*bk[ki+d];
+   float p=LocalSoftMax(key<window?sum*rsqrt((float)dimension):MIN_VALUE,1,temp);
+   score[(row*heads+h)*keys+key]=p;
    for(int d=0;d<dimension;d++)
      {
-      float val_q=q[shift_q+d];
-      float val_k=k[shift_kv+d];
-      float val_bk=bk[shift_kv+d];
-      sc+=val_q*val_k+val_q*val_bk+val_k*val_bk+gc[shift_q+d]*val_k+gp[shift_q+d]*val_bk;
-     }
-   sc=sc/koef;
-
-//--- max value
-//---
-   for(int cur_k=0;cur_k<kunits;cur_k+=ls)
-     {
-      if(k_id>=cur_k&&k_id<(cur_k+ls))
-        {
-         int shift_local=k_id%ls;
-         temp[shift_local]=(cur_k==0?sc:fmax(temp[shift_local],sc));
-        }
-      BarrierLoc
-     }
-   uint count=min(ls,(uint)kunits);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(k_id<ls)
-         temp[k_id]=(k_id<count&&(k_id+count)<kunits?fmax(temp[k_id+count],temp[k_id]):temp[k_id]);
-      BarrierLoc
-     }
-   while(count>1);
-   sc=IsNaNOrInf(exp(fmax(sc-temp[0],-120)),0);
-   BarrierLoc
-
-//--- sum of exp
-//---
-   for(int cur_k=0;cur_k<kunits;cur_k+=ls)
-     {
-      if(k_id>=cur_k&&k_id<(cur_k+ls))
-        {
-         int shift_local=k_id%ls;
-         temp[shift_local]=(cur_k==0?0:temp[shift_local])+sc;
-        }
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(uint)kunits);
-   do
-     {
-      count=(count+1)/2;
-
-      if(k_id<ls)
-         temp[k_id]+=(k_id<count&&(k_id+count)<kunits?temp[k_id+count]:0);
-
-      if(k_id+count<ls)
-         temp[k_id+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//--- score
-   float sum=IsNaNOrInf(temp[0],1);
-
-   if(fabs(sum)<=1.2e-7f)
-      sum=1;
-   sc/=sum;
-   score[shift_s]=sc;
-   BarrierLoc
-
-//--- out
-//---
-   for(int d=0;d<dimension;d++)
-     {
-      float val_v=v[shift_kv+d];
-      float val_bv=bv[shift_kv+d];
-      float val=IsNaNOrInf(sc*(val_v+val_bv),0);
-
-      //--- sum of value
-      for(int cur_v=0;cur_v<kunits;cur_v+=ls)
-        {
-         if(k_id>=cur_v&&k_id<(cur_v+ls))
-           {
-            int shift_local=k_id%ls;
-            temp[shift_local]=(cur_v==0?0:temp[shift_local])+val;
-           }
-         BarrierLoc
-        }
-
-      //---
-      count=min(ls,(uint)kunits);
-      do
-        {
-         count=(count+1)/2;
-
-         if(k_id<count&&(k_id+count)<kunits)
-            temp[k_id]+=temp[k_id+count];
-
-         if(k_id+count<ls)
-            temp[k_id+count]=0;
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      if(k_id==0)
-         out[shift_q+d]=IsNaNOrInf(temp[0],0);
-      BarrierLoc
+      float value=LocalSum(p*(v[ki+d]+bv[ki+d]),1,temp);
+      if(key==0)
+         out[qi+d]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -9137,99 +7843,50 @@ __kernel void MHRelativeAttentionInsideGradients(__global const float*q,__global
                                                  __global const float *gp,__global float*gp_g,
                                                  __global const float *scores,
                                                  __global const float *gradient,
-                                                 const int            kunits
-                                                )
+                                                 const int            kunits,
+                                                 __global const float*out)
   {
-//--- init
-   const int q_id=get_global_id(0);
+   const int row=get_global_id(0);
    const int d=get_global_id(1);
    const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
    const int heads=get_global_size(2);
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(q_id*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-   float     koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-//---
-   for(int v_id=q_id;v_id<kunits;v_id+=qunits)
+   const int rows=get_global_size(0);
+   const int dim=get_global_size(1);
+   const int qi=(row*heads+h)*dim;
+   const float scale=rsqrt((float)dim);
+   float dc=0,dp=0;
+   for(int t=0;t<kunits;t++)
      {
-      float grad=0;
-      int   shift_score=h*kunits+v_id;
-
-      for(int g=0;g<qunits;g++)
-         grad+=gradient[shift_g+dimension*(g*heads)]*
-                 scores[shift_score+g*step_score];
-      int shift_v=dimension*(heads*v_id+h)+d;
-      grad=IsNaNOrInf(grad,0);
-      v_g[shift_v]=grad;
-      bv_g[shift_v]=grad;
+      int ki=(t*heads+h)*dim;
+      float ds=0;
+      for(int j=0;j<dim;j++)
+         ds+=gradient[qi+j]*(v[ki+j]+bv[ki+j]-out[qi+j]);
+      ds*=scores[(row*heads+h)*kunits+t]*scale;
+      dc+=ds*k[ki+d];
+      dp+=ds*bk[ki+d];
      }
-
-//--- calculating Query's gradients
-   float grad_gc=0;
-   float grad_gp=0;
-   float out_g=gradient[shift_g+q_id*dimension];
-   int   shift_val=h*dimension+d;
-   int   shift_key=h*dimension+d;
-
-//---
-   for(int k_id=0;k_id<kunits;k_id++)
+   q_g[qi+d]=dc+dp;
+   gc_g[qi+d]=dc;
+   gp_g[qi+d]=dp;
+   for(int t=row;t<kunits;t+=rows)
      {
-      float sc_g=0;
-      float sc=scores[shift_s+k_id];
-
-      if(sc==0)
-         continue;
-
-      for(int v_id=0;v_id<kunits;v_id++)
-         sc_g+=scores[shift_s+v_id]*out_g*
-                 (v[shift_val+v_id*heads*dimension]+bv[shift_val+v_id*heads*dimension])*
-                 ((float)(k_id==v_id)-sc);
-      grad_gc+=IsNaNOrInf(sc_g*k[shift_key+k_id*heads*dimension],0);
-      grad_gp+=IsNaNOrInf(sc_g*bk[shift_key+k_id*heads*dimension],0);
-     }
-
-//---
-   q_g[shift_q]=(grad_gc+grad_gp)/koef;
-   gc_g[shift_q]=grad_gc/koef;
-   gp_g[shift_q]=grad_gp/koef;
-
-//--- calculating Key's gradients
-//---
-   for(int k_id=q_id;k_id<kunits;k_id+=qunits)
-     {
-      int   shift_k=dimension*(heads*k_id+h)+d;
-      float grad=0;
-      float grad_bk=0;
-      int   shift_score=h*kunits+k_id;
-      float val=(v[shift_k]+bv[shift_k]);
-
-      for(int scr=0;scr<qunits;scr++)
+      int ki=(t*heads+h)*dim;
+      float dk=0,db=0,dv=0;
+      for(int r=0;r<rows;r++)
         {
-         float sc_g=0;
-         int   shift_sc=scr*kunits*heads;
-         float sc=scores[shift_sc+k_id];
-
-         if(sc==0)
-            continue;
-
-         for(int v_id=0;v_id<kunits;v_id++)
-            sc_g+=scores[shift_sc+v_id]*gradient[shift_g+scr*dimension]*
-                    val*((float)(k_id==v_id)-sc);
-         float _q=q[shift_g+scr*heads*dimension];
-         grad+=sc_g*(_q+bk[shift_k]+gc[shift_g+scr*heads*dimension]);
-         grad_bk+=sc_g*(_q+k[shift_k]+gp[shift_g+scr*heads*dimension]);
+         int i=(r*heads+h)*dim;
+         float p=scores[(r*heads+h)*kunits+t];
+         float ds=0;
+         for(int j=0;j<dim;j++)
+            ds+=gradient[i+j]*(v[ki+j]+bv[ki+j]-out[i+j]);
+         ds*=p*scale;
+         dk+=ds*(q[i+d]+bk[ki+d]+gc[i+d]);
+         db+=ds*(q[i+d]+k[ki+d]+gp[i+d]);
+         dv+=p*gradient[i+d];
         }
-      k_g[shift_k]=grad/koef;
-      bk_g[shift_k]=grad_bk/koef;
+      k_g[ki+d]=dk;
+      bk_g[ki+d]=db;
+      v_g[ki+d]=bv_g[ki+d]=dv;
      }
   }
 //+------------------------------------------------------------------+
@@ -9268,30 +7925,19 @@ __kernel void FeatureSmoothing(__global const float*feature,
                                const int      smoothing
                               )
   {
-   const size_t pos=get_global_id(0);
-   const size_t d=get_global_id(1);
-   const size_t total=get_global_size(0);
-   const size_t dimension=get_global_size(1);
-
-//---
-   const int shift_input=pos*dimension+d;
-   const int shift_output=dimension*pos*smoothing+d;
-
-//---
-   float value=IsNaNOrInf(feature[shift_input],0);
-   outputs[shift_output]=value;
-
-//---
-   for(int s=1;s<=smoothing;s++)
+   const int pos=get_global_id(0);
+   const int d=get_global_id(1);
+   const int total=get_global_size(0);
+   const int dim=get_global_size(1);
+   float sum=0;
+   for(int s=0;s<=smoothing;s++)
      {
-      if(((int)pos-s)>=0)
-         value+=IsNaNOrInf(feature[shift_input-s*dimension],0);
-
-      if(((int)pos+s)<total)
-         value+=IsNaNOrInf(feature[shift_input+s*dimension],0);
-      float factor=IsNaNOrInf(1.0f/(min((int)total,(int)(pos+s))-max((int)(pos-s),0)+1),0);
-      float out=IsNaNOrInf(value*factor,0);
-      outputs[shift_output+s*dimension]=out;
+      if(pos>=s)
+         sum+=IsNaNOrInf(feature[(pos-s)*dim+d],0);
+      if(s>0&&pos+s<total)
+         sum+=IsNaNOrInf(feature[(pos+s)*dim+d],0);
+      int count=min(total,pos+s+1)-max(0,pos-s);
+      outputs[(pos*(smoothing+1)+s)*dim+d]=IsNaNOrInf(sum/count,0);
      }
   }
 //+------------------------------------------------------------------+
@@ -9302,39 +7948,18 @@ __kernel void FeatureSmoothingGradient(__global float*feature_gr,
                                        const int            smoothing
                                       )
   {
-   const size_t pos=get_global_id(0);
-   const size_t d=get_global_id(1);
-   const size_t total=get_global_size(0);
-   const size_t dimension=get_global_size(1);
-
-//---
-   const int shift_input=pos*dimension+d;
-   const int shift_output=dimension*pos*smoothing+d;
-   const int step_output=dimension*smoothing;
-
-//---
-   float grad=IsNaNOrInf(outputs_gr[shift_output],0);
-
-//---
-   for(int s=1;s<=smoothing;s++)
-     {
-      int   shift=shift_output+s*dimension;
-      float factor=1.0f/(min((int)total,(int)(pos+s))-max((int)(pos-s),0)+1);
-
-      //---
-      float value=IsNaNOrInf(outputs_gr[shift]*factor,0);
-
-      //---
-      if(((int)pos-s)>=0)
-         grad+=IsNaNOrInf(outputs_gr[shift-s*step_output]*factor,0);
-
-      //---
-      if(((int)pos+s)<total)
-         grad+=IsNaNOrInf(outputs_gr[shift+s*step_output]*factor,0);
-     }
-
-//---
-   feature_gr[shift_input]=IsNaNOrInf(grad,0);
+   const int pos=get_global_id(0);
+   const int d=get_global_id(1);
+   const int total=get_global_size(0);
+   const int dim=get_global_size(1);
+   float grad=0;
+   for(int s=0;s<=smoothing;s++)
+      for(int j=max(0,pos-s);j<min(total,pos+s+1);j++)
+        {
+         int count=min(total,j+s+1)-max(0,j-s);
+         grad+=IsNaNOrInf(outputs_gr[(j*(smoothing+1)+s)*dim+d]/count,0);
+        }
+   feature_gr[pos*dim+d]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| BatchFeedForwardAddNoise - Runs the batch feed forward add...    |
@@ -9344,7 +7969,7 @@ __kernel void BatchFeedForwardAddNoise(__global const float*inputs,__global floa
                                        const int            batch,const int optimization,
                                        const int            activation,const float alpha)
   {
-   if(batch<=1)
+   if(batch<1)
       return;
 
    int n=get_global_id(0);
@@ -9374,7 +7999,7 @@ __kernel void BatchFeedForwardAddNoise(__global const float*inputs,__global floa
 //---
    options[shift]=mean;
    options[shift+1]=variance;
-   options[shift+2]=nx;
+   options[shift+2]=noisex;
    output[n]=fActivation(gamma*noisex+betta,activation);
   }
 //+------------------------------------------------------------------+
@@ -9384,62 +8009,18 @@ __kernel void HyperProjection(__global const float*inputs,
                               __global float *outputs
                              )
   {
-   const size_t pos=get_global_id(0);
-   const size_t d=get_local_id(1);
-   const size_t total=get_global_size(0);
-   const size_t dimension=get_local_size(1);
-
-//---
+   const int pos=get_global_id(0);
+   const int d=get_global_id(1);
+   const int dim=get_global_size(1);
+   const int i=pos*dim+d;
+   const int j=pos*(dim+1);
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((int)dimension,(int)LOCAL_ARRAY_SIZE);
-
-//---
-   const int shift_in=pos*dimension+d;
-   const int shift_out=pos*(dimension+1)+d+1;
-
-//---
-   float v=IsNaNOrInf(inputs[shift_in],0);
-
-//---
-   float v2=IsNaNOrInf(v*v,0);
-
-//---
-   if(d<ls)
-      temp[d]=v2;
-   BarrierLoc
-
-//---
-   for(int i=ls;i<(int)dimension;i+=ls)
-     {
-      if(d>=i&&d<(i+ls))
-         temp[d%ls]+=v2;
-      BarrierLoc
-     }
-
-//---
-   int count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//---
-   outputs[shift_out]=v;
-
+   float x=IsNaNOrInf(inputs[i],0);
+   float time=(float)pos/get_global_size(0);
+   float square=LocalSum(x*x,1,temp)-time*time;
+   outputs[j+1+d]=x;
    if(d==0)
-     {
-      v=IsNaNOrInf(((float)pos)/((float)total),0);
-      outputs[shift_out-1]=sqrt(fmax(temp[0]-v*v,1.2e-07f));
-     }
+      outputs[j]=sqrt(fmax(square,1.2e-7f));
   }
 //+------------------------------------------------------------------+
 //| HyperProjectionGrad - Computes the hyper projection grad...      |
@@ -9449,25 +8030,19 @@ __kernel void HyperProjectionGrad(__global const float*inputs,
                                   __global const float *outputs_gr
                                  )
   {
-   const size_t pos=get_global_id(0);
-   const size_t d=get_global_id(1);
-   const size_t total=get_global_size(0);
-   const size_t dimension=get_global_size(1);
-
-//---
-   const int shift_in=pos*dimension+d;
-   const int shift_start_out=pos*(dimension+1);
-   const int shift_out=shift_start_out+d+1;
-
-//---
-   float v=IsNaNOrInf(inputs[shift_in],0);
-   float grad=IsNaNOrInf(outputs_gr[shift_out],0);
-
-//---
-   v=IsNaNOrInf(v*outputs_gr[shift_start_out],0);
-
-//---
-   inputs_gr[shift_in]=v+grad;
+   const int pos=get_global_id(0);
+   const int d=get_global_id(1);
+   const int dim=get_global_size(1);
+   const int i=pos*dim+d;
+   const int j=pos*(dim+1);
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float x=IsNaNOrInf(inputs[i],0);
+   float time=(float)pos/get_global_size(0);
+   float square=LocalSum(x*x,1,temp)-time*time;
+   float grad=outputs_gr[j+1+d];
+   if(square>1.2e-7f)
+      grad+=outputs_gr[j]*x*rsqrt(square);
+   inputs_gr[i]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| LogMap - Implements the log map kernel on the GPU.               |
@@ -9481,152 +8056,33 @@ __kernel void LogMap(__global const float*features,
                      __global float       *norma
                     )
   {
-//--- identify
-   const size_t f=get_global_id(0);
-   const size_t cent=get_global_id(1);
-   const size_t d=get_local_id(2);
-   const size_t total_f=get_global_size(0);
-   const size_t total_cent=get_global_size(1);
-   const size_t dimension=get_local_size(2);
-
-//--- create local array
+   const int row=get_global_id(0);
+   const int col=get_global_id(1);
+   const int rows=get_global_size(0);
+   const int cols=get_global_size(1);
+   const int d=get_local_id(2);
+   const int dim=get_local_size(2);
+   const float sign_d=d==0?-1.0f:1.0f;
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((int)dimension,(int)LOCAL_ARRAY_SIZE);
-
-//--- calc shifts
-   const int shift_f=f*dimension+d;
-   const int shift_out=(f*total_cent+cent)*dimension+d;
-   const int shift_cent=cent*dimension+d;
-   const int shift_temporal=f*total_cent+cent;
-
-//--- load inputs
-   float feature=IsNaNOrInf(features[shift_f],0);
-   float centroid=IsNaNOrInf(centroids[shift_cent],0);
-   float curv=IsNaNOrInf(curvatures[cent],1.2e-7f);
-
-//--- dot(features, centroids)
-   float fc=IsNaNOrInf(feature*centroid,0);
-
-//---
-   if(d<ls)
-      temp[d]=(d>0?fc:-fc);
-   BarrierLoc
-
-//---
-   for(int i=ls;i<(int)dimension;i+=ls)
-     {
-      if(d>=i&&d<(i+ls))
-         temp[d%ls]+=fc;
-      BarrierLoc
-     }
-
-//---
-   int count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-   float prod=IsNaNOrInf(temp[0],0);
-   product[shift_temporal]=prod;
-
-//--- project
-   float u=IsNaNOrInf(feature+prod*centroid*curv,0);
-
-//--- norm(u)
-   float u2=IsNaNOrInf(u*u,0);
-
-//---
-   if(d<ls)
-      temp[d]=(d>0?u2:-u2);
-   BarrierLoc
-
-//---
-   for(int i=ls;i<(int)dimension;i+=ls)
-     {
-      if(d>=i&&d<(i+ls))
-         temp[d%ls]+=u2;
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-   float normu=IsNaNOrInf(temp[0],0);
-
-   if(normu<=0)
-      normu=1.0e-7f;
-   normu=sqrt(normu);
-   norma[shift_temporal]=normu;
-
-//--- distance features to centroid
-   float theta=IsNaNOrInf(-prod*curv,0);
-   theta=fmax(theta,1.0f+1.2e-07f);
-   float acosh_theta=acosh(theta);
-   float dist=IsNaNOrInf(sqrt(clamp((acosh_theta*acosh_theta)/curv,0.0f,50.0f)),0);
-   distance[shift_temporal]=dist;
-   float proj_u=IsNaNOrInf(dist*u/normu,0);
-
-//---
-   if(d<ls)
-      temp[d]=(d>0?proj_u*centroid:0);
-   BarrierLoc
-
-//---
-   for(int i=ls;i<(int)dimension;i+=ls)
-     {
-      if(d>=i&&d<(i+ls))
-         temp[d%ls]+=proj_u*centroid;
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//---
+   const int pair=row*cols+col;
+   float x=IsNaNOrInf(features[row*dim+d],0);
+   float c=IsNaNOrInf(centroids[col*dim+d],0);
+   float k=IsNaNOrInf(curvatures[col],0);
+   float p=LocalSum(sign_d*x*c,2,temp);
+   float u=x+p*c*k;
+   float norm=sqrt(fmax(LocalSum(sign_d*u*u,2,temp),1.0e-7f));
+   float angle=acosh(fmax(-p*k,1.0f+FLT_EPSILON));
+   float dist=k>0?sqrt(clamp(angle*angle/k,0.0f,50.0f)):0;
+   float y=dist*u/norm;
+   float sum=LocalSum(d>0?y*c:0,2,temp);
    if(d==0)
      {
-      proj_u=IsNaNOrInf(temp[0]/centroid,0);
-      proj_u=fmax(u,1.2e-7f);
+      product[pair]=p;
+      norma[pair]=norm;
+      distance[pair]=dist;
+      y=fabs(c)>FLT_EPSILON?sum/c:0;
      }
-
-//---
-   outputs[shift_out]=proj_u;
+   outputs[pair*dim+d]=IsNaNOrInf(y,0);
   }
 //+------------------------------------------------------------------+
 //| LogMapGrad - Computes the log map grad gradient contributions... |
@@ -9640,243 +8096,70 @@ __kernel void LogMapGrad(__global const float*features,__global float*features_g
                          __global const float *norma
                         )
   {
-//--- identify
-   const size_t f=get_global_id(0);
-   const size_t cent=get_global_id(1);
-   const size_t d=get_local_id(2);
-   const size_t total_f=get_global_size(0);
-   const size_t total_cent=get_global_size(1);
-   const size_t dimension=get_local_size(2);
-
-//--- create local array
+   const int row=get_global_id(0);
+   const int col=get_global_id(1);
+   const int rows=get_global_size(0);
+   const int cols=get_global_size(1);
+   const int d=get_local_id(2);
+   const int dim=get_local_size(2);
+   const float sign_d=d==0?-1.0f:1.0f;
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((int)dimension,(int)LOCAL_ARRAY_SIZE);
-
-//--- calc shifts
-   const int shift_f=f*dimension+d;
-   const int shift_out=(f*total_cent+cent)*dimension+d;
-   const int shift_cent=cent*dimension+d;
-   const int shift_temporal=f*total_cent+cent;
-
-//--- load inputs
-   float feature=features[shift_f];
-
-   if(isinf(feature)||isnan(feature))
-      feature=0;
-   float centroid=centroids[shift_cent];
-
-   if(isinf(centroid)||isnan(centroid))
-      centroid=0;
-   float centroid0=(d>0?centroids[shift_cent-d]:centroid);
-
-   if(isinf(centroid0)||isnan(centroid0)||centroid0==0)
-      centroid0=1.2e-7f;
-   float curv=curvatures[cent];
-
-   if(isinf(curv)||isnan(curv))
-      curv=1.2e-7f;
-   float prod=product[shift_temporal];
-   float dist=distance[shift_temporal];
-   float normu=norma[shift_temporal];
-   float u=feature+prod*centroid*curv;
-
-   if(isinf(u)||isnan(u))
-      u=0;
-
-//---
-   float grad=outputs_gr[shift_out];
-
-   if(isinf(grad)||isnan(grad))
-      grad=0;
-   float grad0=(d>0?outputs_gr[shift_out-d]:grad);
-
-   if(isinf(grad0)||isnan(grad0))
-      grad0=0;
-
-//---
-   float feature_gr=0;
-   float centroid_gr=0;
-   float curv_gr=0;
-   float prod_gr=0;
-   float normu_gr=0;
-   float dist_gr=0;
-
-//---
-   float proj_u_gr=(d>0?grad+grad0/centroid0*centroid:0);
-
-   if(d==0)
-      centroid_gr+=outputs[shift_out]/centroid*grad;
-   else
-      centroid_gr+=grad0/centroid0*outputs[shift_out];
-
-   if(isnan(centroid_gr)||isinf(centroid_gr))
-      centroid_gr=0;
-
-//---
-   dist_gr=u/normu*proj_u_gr;
-   float u_gr=dist/normu*proj_u_gr;
-   normu_gr=dist*u/(normu*normu)*proj_u_gr;
-
-//---
-   if(d<ls)
-      temp[d]=dist_gr;
-   BarrierLoc
-
-//---
-   for(int id=ls;id<(int)dimension;id+=ls)
+   // One group owns a feature row or a centroid. No cross-group writes.
+   if(row!=0&&col!=0)
+      return;
+   for(int pass=0;pass<2;pass++)
      {
-      if(d>=id&&d<(id+ls))
-         temp[d%ls]+=dist_gr;
-      BarrierLoc
+      if((pass==0&&col!=0)||(pass==1&&row!=0))
+         continue;
+      float grad=0,dk=0;
+      for(int j=0;j<(pass==0?cols:rows);j++)
+        {
+         int f=pass==0?row:j;
+         int h=pass==0?j:col;
+         int pair=f*cols+h;
+         int base=pair*dim;
+         float x=IsNaNOrInf(features[f*dim+d],0);
+         float c=IsNaNOrInf(centroids[h*dim+d],0);
+         float c0=centroids[h*dim];
+         float k=curvatures[h];
+         if(!(k>0)||!isfinite(k))
+            continue;
+         float p=product[pair],dist=distance[pair],norm=norma[pair];
+         float u=x+p*c*k;
+         float g0=fabs(c0)>FLT_EPSILON?outputs_gr[base]/c0:0;
+         float gy=d>0?outputs_gr[base+d]+g0*c:0;
+         float dc=g0*(d>0?outputs[base+d]:-outputs[base]);
+         float dot_gu=LocalSum(gy*u,2,temp);
+         float du=gy*dist/norm;
+         if(norm>sqrt(1.0e-7f))
+            du-=sign_d*u*dist*dot_gu/(norm*norm*norm);
+         float dot_uc=LocalSum(du*c,2,temp);
+         float dp=k*dot_uc;
+         float grad_k=p*dot_uc;
+         float theta=-p*k;
+         if(dist<sqrt(50.0f))
+           {
+            float gd=dot_gu/norm;
+            grad_k-=0.5f*gd*dist/k;
+            if(theta>1.0f+FLT_EPSILON)
+              {
+               float dt=gd*rsqrt(k*(theta*theta-1.0f));
+               dp-=dt*k;
+               grad_k-=dt*p;
+              }
+           }
+         grad+=pass==0?du+dp*sign_d*c:dc+du*p*k+dp*sign_d*x;
+         dk+=grad_k;
+        }
+      if(pass==0)
+         features_gr[row*dim+d]=IsNaNOrInf(grad,0);
+      else
+        {
+         centroids_gr[col*dim+d]=IsNaNOrInf(grad,0);
+         if(d==0)
+            curvatures_gr[col]=IsNaNOrInf(dk,0);
+        }
      }
-
-//---
-   int count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-   if(isinf(temp[0])||isnan(temp[0]))
-      temp[0]=0;
-   dist_gr=temp[0];
-
-//---
-   if(d==0)
-     {
-      float theta=-prod*curv;
-      float theta_gr=1.0f/sqrt(curv*(theta*theta-1))*dist_gr;
-
-      if(isinf(theta_gr)||isnan(theta_gr))
-         theta_gr=0;
-      float acosh_theta=acosh(theta);
-      curv_gr+=-(acosh_theta*acosh_theta)/(2*sqrt(curv*curv*curv))*dist_gr;
-
-      if(isinf(curv_gr)||isnan(curv_gr))
-         curv_gr=0;
-      temp[0]=-curv*theta_gr;
-
-      if(isinf(temp[0])||isnan(temp[0]))
-         temp[0]=0;
-      curv_gr+=-prod*theta_gr;
-
-      if(isinf(curv_gr)||isnan(curv_gr))
-         curv_gr=0;
-     }
-   BarrierLoc
-
-//---
-   prod_gr+=temp[0];
-   BarrierLoc
-
-//---
-   if(d<ls)
-      temp[d]=normu_gr;
-   BarrierLoc
-
-//---
-   for(int id=ls;id<(int)dimension;id+=ls)
-     {
-      if(d>=id&&d<(id+ls))
-         temp[d%ls]+=normu_gr;
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-   normu_gr=temp[0];
-
-   if(isinf(normu_gr)||isnan(normu_gr))
-      normu_gr=1.2e-7f;
-   u_gr+=u/normu*normu_gr;
-
-   if(isnan(u_gr)||isinf(u_gr))
-      u_gr=0;
-
-//---
-   feature_gr+=u_gr;
-   centroid_gr+=prod*curv*u_gr;
-   BarrierLoc
-
-//--- dot (u_gr * centroid)
-   if(d<ls)
-      temp[d]=u_gr*centroid;
-   BarrierLoc
-
-//---
-   for(int id=ls;id<(int)dimension;id+=ls)
-     {
-      if(d>=id&&d<(id+ls))
-         temp[d%ls]+=u_gr*centroid;
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(int)dimension);
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(d<count)
-         temp[d]+=((d+count)<dimension?temp[d+count]:0);
-
-      if(d+count<dimension)
-         temp[d+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-   if(d==0)
-     {
-      if(isinf(temp[0])||isnan(temp[0]))
-         temp[0]=0;
-      prod_gr+=temp[0]*curv;
-
-      if(isinf(prod_gr)||isnan(prod_gr))
-         prod_gr=0;
-      curv_gr+=temp[0]*prod;
-
-      if(isinf(curv_gr)||isnan(curv_gr))
-         curv_gr=0;
-      temp[0]=prod_gr;
-     }
-   BarrierLoc
-
-//---
-   prod_gr=temp[0];
-   feature_gr+=prod_gr*centroid*(d>0?1:-1);
-   centroid_gr+=prod_gr*feature*(d>0?1:-1);
-
-//--- result
-   features_gr[shift_f]+=feature_gr;
-   centroids_gr[shift_cent]+=centroid_gr;
-
-   if(f==0&&d==0)
-      curvatures_gr[cent]+=curv;
   }
 //+------------------------------------------------------------------+
 //| CalcEpsilonWeights - Calculates calc epsilon weights on the GPU. |
@@ -9888,50 +8171,19 @@ __kernel void CalcEpsilonWeights(__global const float*matrix_w,
                                  const float          rho
                                 )
   {
-   const size_t inp=get_local_id(0);
-   const size_t inputs=get_local_size(0)-1;
-   const size_t out=get_global_id(1);
-
-//---
+   const int inp=get_local_id(0);
+   const int inputs=get_local_size(0)-1;
+   const int out=get_global_id(1);
+   const int shift_w=out*(inputs+1)+inp;
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((int)inputs,(int)LOCAL_ARRAY_SIZE);
+   float w=IsNaNOrInf(matrix_w[shift_w],0.0f);
+   float x=(inp==inputs ? 1.0f : IsNaNOrInf(matrix_i[inp],0.0f));
+   float grad=x*IsNaNOrInf(matrix_g[out],0.0f);
+   float scaled=IsNaNOrInf(w*grad,0.0f);
+   float norm=sqrt(LocalSum(IsNaNOrInf(scaled*scaled,0.0f),0,temp));
 
-//---
-   const int   shift_w=out*(inputs+1)+inp;
-   const float w=IsNaNOrInf(matrix_w[shift_w],0);
-   float       grad=fabs(w)*IsNaNOrInf(matrix_g[out],0)*(inputs==inp?1.0f:IsNaNOrInf(matrix_i[inp],0));
-
-//---
-   const int local_shift=inp%ls;
-
-//---
-   for(int i=0;i<=inputs;i+=ls)
-     {
-      if(i<=inp&&inp<(i+ls))
-         temp[local_shift]=(i==0?0:temp[local_shift])+IsNaNOrInf(grad*grad,0);
-      BarrierLoc
-     }
-
-//---
-   int count=ls;
-   do
-     {
-      count=(count+1)/2;
-
-      if(inp<count)
-         temp[inp]+=((inp+count)<inputs?IsNaNOrInf(temp[inp+count],0):0);
-
-      if(inp+count<inputs)
-         temp[inp+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//---
-   float norm=sqrt(IsNaNOrInf(temp[0],0));
-   float epsw=IsNaNOrInf(w*w*grad*rho/(norm+1.2e-7f),w);
-
-//---
-   matrix_epsw[shift_w]=epsw;
+//--- The next forward pass consumes full weights. Gradients point downhill.
+   matrix_epsw[shift_w]=IsNaNOrInf(w-rho*w*scaled/(norm+1.2e-7f),w);
   }
 //+------------------------------------------------------------------+
 //| CalcEpsilonWeightsConv - Calculates calc epsilon weights conv... |
@@ -9942,73 +8194,33 @@ __kernel void CalcEpsilonWeightsConv(__global const float*matrix_w,
                                      __global float       *matrix_epsw,
                                      const int            inputs,
                                      const float          rho,
-                                     const int            step
+                                     const int            step,
+                                     const int            total
                                     )
   {
-//---
-   const size_t inp=get_local_id(0);
-   const size_t window_in=get_local_size(0)-1;
-   const size_t out=get_global_id(1);
-   const size_t window_out=get_global_size(1);
-   const size_t v=get_global_id(2);
-   const size_t variables=get_global_size(2);
-
-//---
+   const int inp=get_local_id(0);
+   const int window_in=get_local_size(0)-1;
+   const int out=get_global_id(1);
+   const int window_out=get_global_size(1);
+   const int v=get_global_id(2);
+   const int shift_w=(v*window_out+out)*(window_in+1)+inp;
    __local float temp[LOCAL_ARRAY_SIZE];
-   const int     ls=min((int)(window_in+1),(int)LOCAL_ARRAY_SIZE);
-
-//---
-   const int   shift_w=(out+v*window_out)*(window_in+1)+inp;
-   const int   total=(inputs-window_in+step-1)/step;
-   const int   shift_out=v*total*window_out+out;
-   const int   shift_in=v*inputs+inp;
-   const float w=IsNaNOrInf(matrix_w[shift_w],0);
-
-//---
-   float grad=0;
-
-//---
+   float w=IsNaNOrInf(matrix_w[shift_w],0.0f);
+   float grad=0.0f;
    for(int t=0;t<total;t++)
      {
-      if(inp!=window_in&&(inp+t*step)>=inputs)
+      int index=t*step+inp;
+      if(inp!=window_in && index>=inputs)
          break;
-      float g=IsNaNOrInf(matrix_g[t*window_out+shift_out],0);
-      float i=IsNaNOrInf(inp==window_in?1.0f:matrix_i[t*step+shift_in],0);
-      grad+=IsNaNOrInf(g*i,0);
+      float x=(inp==window_in ? 1.0f : matrix_i[v*inputs+index]);
+      float g=matrix_g[(v*total+t)*window_out+out];
+      grad+=IsNaNOrInf(g*x,0.0f);
      }
-   grad*=fabs(w);
+   float scaled=IsNaNOrInf(w*grad,0.0f);
+   float norm=sqrt(LocalSum(IsNaNOrInf(scaled*scaled,0.0f),0,temp));
 
-//---
-   const int local_shift=inp%ls;
-
-//---
-   for(int i=0;i<=inputs;i+=ls)
-     {
-      if(i<=inp&&inp<(i+ls))
-         temp[local_shift]=(i==0?0:temp[local_shift])+IsNaNOrInf(grad*grad,0);
-      BarrierLoc
-     }
-
-//---
-   int count=ls;
-   do
-     {
-      count=(count+1)/2;
-
-      if(inp<count&&(inp+count)<inputs)
-        {
-         temp[inp]+=IsNaNOrInf(temp[inp+count],0);
-         temp[inp+count]=0;
-        }
-      BarrierLoc
-     }
-   while(count>1);
-//---
-   float norm=sqrt(IsNaNOrInf(temp[0],0));
-   float epsw=IsNaNOrInf(w*w*grad*rho/(norm+1.2e-7f),w);
-
-//---
-   matrix_epsw[shift_w]=epsw;
+//--- The next forward pass consumes full weights. Gradients point downhill.
+   matrix_epsw[shift_w]=IsNaNOrInf(w-rho*w*scaled/(norm+1.2e-7f),w);
   }
 //+------------------------------------------------------------------+
 //| PLRMultiAgents - Implements the plr multi agents kernel on the...|
@@ -10100,7 +8312,7 @@ __kernel void PLRMultiAgents(__global const float*inputs,
 //---
    isttp[shift_in+shift_ag]=(int)bttp;
    outputs[shift_in+shift_ag]=0;
-   BarrierLoc
+   BarrierGlob
 
 //--- calc position
    int pos=-1;
@@ -10132,7 +8344,7 @@ __kernel void PLRMultiAgents(__global const float*inputs,
       float sum_y=0;
       float sum_xy=0;
       float sum_xx=0;
-      int   dist=i-prev_ttp;
+      int   dist=i-prev_ttp+(i+1==lenth);
 
       //---
       for(int p=0;p<dist;p++)
@@ -10190,60 +8402,26 @@ __kernel void PLRMultiAgentsGradient(__global float*inputs_gr,
                                      const int            agents
                                     )
   {
-   const size_t i=get_global_id(0);
-   const size_t lenth=get_global_size(0);
-   const size_t v=get_global_id(1);
-   const size_t variables=get_global_size(1);
-
-//--- constants
-   const int shift_in=((bool)transpose?(i*variables+v):(v*lenth+i));
-   const int step_in=((bool)transpose?variables:1);
-   const int shift_out=((bool)transpose?v:(v*lenth));
-   const int step_out=3*step_in;
-   const int shift_ag=lenth*variables;
-
-//--- sum gradient
+   const int i=get_global_id(0);
+   const int total=get_global_size(0);
+   const int v=get_global_id(1);
+   const int variables=get_global_size(1);
+   const int step=transpose?variables:1;
+   const int base=transpose?v:v*total;
    float grad=0;
-
-//---
    for(int a=0;a<agents;a++)
      {
-      //--- calc position
-      int pos=-1;
-      int prev_in=0;
-      int dist=0;
-      do
-        {
-         pos++;
-         prev_in+=dist;
-         dist=(int)fmax(outputs[shift_out+pos*step_out+2*step_in+a*shift_ag]*lenth,1);
-        }
-      while(!(prev_in<=i&&(prev_in+dist)>i));
-      //--- calc constants
-      float sum_x=0;
-      float sum_xx=0;
-
-      for(int p=0;p<dist;p++)
-        {
-         float x=(float)(p);
-         sum_x+=x;
-         sum_xx+=x*x;
-        }
-
-      //--- get output gradient
-      float grad_slope=IsNaNOrInf(outputs_gr[shift_out+pos*step_out+a*shift_ag],0);
-      float grad_intercept=IsNaNOrInf(outputs_gr[shift_out+pos*step_out+step_in+a*shift_ag],0);
-
-      //--- calc gradient
-      grad_slope-=IsNaNOrInf(sum_x/dist*grad_intercept,0);
-      grad_slope/=fmax(IsNaNOrInf(dist*sum_xx-sum_x*sum_x,0),1);
-      grad+=IsNaNOrInf(grad_intercept/dist,0);
-      grad+=IsNaNOrInf((dist*(i-prev_in)-sum_x)*grad_slope,0);
+      int first=0,n=0;
+      int offset=PLRSegment(outputs,base+a*total*variables,step,total,i,&first,&n);
+      if(offset<0)
+         continue;
+      float center=(n-1)*0.5f;
+      float intercept=outputs_gr[offset+step];
+      grad+=intercept/n;
+      if(n>1)
+         grad+=(outputs_gr[offset]-center*intercept)*(i-first-center)*12.0f/(n*((float)n*n-1.0f));
      }
-   grad=IsNaNOrInf(grad/agents,0);
-
-//--- save result
-   inputs_gr[shift_in]=grad;
+   inputs_gr[base+i*step]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| FeedForwardMHConv - Runs the feed forward mh conv feed-forward...|
@@ -10258,74 +8436,23 @@ __kernel void FeedForwardMHConv(__global float*matrix_w,
                                 const int      activation
                                )
   {
-   const size_t i=get_global_id(0);
-   const size_t h=get_global_id(1);
-   const size_t v=get_global_id(2);
-   const size_t total=get_global_size(0);
-   const size_t heads=get_global_size(1);
+   const int t=get_global_id(0);
+   const int head=get_global_id(1);
+   const int v=get_global_id(2);
+   const int units=get_global_size(0);
+   const int heads=get_global_size(1);
+   const int width=(window_in+heads-1)/heads;
+   const int filters=(window_out+heads-1)/heads;
+   const int start=t*step+head*width;
+   const int count=min(width,min(inputs-start,window_in-head*width));
 
-//---
-   const int window_in_h=(window_in+heads-1)/heads;
-   const int window_out_h=(window_out+heads-1)/heads;
-   const int shift_out=window_out*i+window_out_h*h;
-   const int shift_in=step*i+window_in_h*h;
-
-//---
-   const int shift_var_in=v*inputs;
-   const int shift_var_out=v*window_out*total;
-   const int shift_var_w=v*window_out*(window_in_h+1);
-   const int shift_w_h=h*window_out_h*(window_in_h+1);
-
-//---
-   float  sum=0;
-   float4 inp;
-   float4 weight;
-   int    stop=(window_in_h<=(inputs-shift_in)?window_in_h:(inputs-shift_in));
-   stop=min(stop,(int)(window_in-h*window_in_h));
-
-//---
-//---
-   for(int out=0;(out<window_out_h&&(window_out_h*h+out)<window_out);out++)
+   for(int o=head*filters;o<min(window_out,(head+1)*filters);o++)
      {
-      int shift=(window_in_h+1)*out+shift_w_h;
-
-      for(int k=0;k<=stop;k+=4)
-        {
-         switch(stop-k)
-           {
-            case 0:
-               inp=(float4)(1,0,0,0);
-               weight=(float4)(matrix_w[shift_var_w+shift+window_in_h],0,0,0);
-               break;
-            case 1:
-               inp=(float4)(matrix_i[shift_var_in+shift_in+k],1,0,0);
-               weight=(float4)(matrix_w[shift_var_w+shift+k],matrix_w[shift_var_w+shift+window_in_h],0,0);
-               break;
-            case 2:
-               inp=(float4)(matrix_i[shift_var_in+shift_in+k],
-                            matrix_i[shift_var_in+shift_in+k+1],1,0);
-               weight=(float4)(matrix_w[shift_var_w+shift+k],matrix_w[shift_var_w+shift+k+1],
-                               matrix_w[shift_var_w+shift+window_in_h],0);
-               break;
-            case 3:
-               inp=(float4)(matrix_i[shift_var_in+shift_in+k],matrix_i[shift_var_in+shift_in+k+1],
-                            matrix_i[shift_var_in+shift_in+k+2],1);
-               weight=(float4)(matrix_w[shift_var_w+shift+k],matrix_w[shift_var_w+shift+k+1],
-                               matrix_w[shift_var_w+shift+k+2],matrix_w[shift_var_w+shift+shift_w_h]);
-               break;
-            default:
-               inp=(float4)(matrix_i[shift_var_in+shift_in+k],matrix_i[shift_var_in+shift_in+k+1],
-                            matrix_i[shift_var_in+shift_in+k+2],matrix_i[shift_var_in+shift_in+k+3]);
-               weight=(float4)(matrix_w[shift_var_w+shift+k],matrix_w[shift_var_w+shift+k+1],
-                               matrix_w[shift_var_w+shift+k+2],matrix_w[shift_var_w+shift+k+3]);
-               break;
-           }
-         sum+=IsNaNOrInf(dot(inp,weight),0);
-        }
-      sum=IsNaNOrInf(sum,0);
-
-      //---
-      matrix_o[shift_var_out+out+shift_out]=fActivation(sum,activation);;
+      int base=(v*window_out+o)*(width+1);
+      float sum=matrix_w[base+width];
+      for(int k=0;k<count;k++)
+         sum+=IsNaNOrInf(matrix_i[v*inputs+start+k]*matrix_w[base+k],0);
+      matrix_o[(v*units+t)*window_out+o]=fActivation(IsNaNOrInf(sum,0),activation);
      }
   }
 //+------------------------------------------------------------------+
@@ -10348,49 +8475,28 @@ __kernel void CalcHiddenGradientMHConv(__global float*matrix_w,
                                        const int      heads
                                       )
   {
-   const size_t i=get_global_id(0);
-   const size_t inputs=get_global_size(0);
-   const size_t v=get_global_id(1);
+   const int i=get_global_id(0);
+   const int v=get_global_id(1);
+   const int inputs=get_global_size(0);
+   const int width=(window_in+heads-1)/heads;
+   const int filters=(window_out+heads-1)/heads;
+   const int first=max(0,(i-window_in+step)/step);
+   const int stop=min(outputs/window_out,i/step+1);
+   float sum=0;
 
-//---
-   const int shift_var_in=v*inputs;
-   const int shift_var_out=v*outputs;
-   const int shift_var_w=v*window_out*(window_in+1);
-   const int window_in_h=(window_in+heads-1)/heads;
-   const int window_out_h=(window_out+heads-1)/heads;
-
-//---
-   float     sum=0;
-   float     out=matrix_o[shift_var_in+i];
-   const int w_start=i%step;
-   const int start=max((int)((i-window_in+step)/step),0);
-   int       stop=(w_start+step-1)/step;
-   stop=min((int)((i+step-1)/step+1),stop)+start;
-
-   if(stop>(outputs/window_out))
-      stop=outputs/window_out;
-
-//---
-   for(int k=start;k<stop;k++)
+   for(int t=first;t<stop;t++)
      {
-      int head=(k%window_out)/window_out_h;
-
-      for(int h=0;h<window_out_h;h++)
+      int pos=i-t*step;
+      int head=pos/width;
+      for(int o=head*filters;o<min(window_out,(head+1)*filters);o++)
         {
-         if((head*window_out_h+h)>=window_out)
-            break;
-         int shift_g=k*window_out+head*window_out_h+h;
-         int shift_w=(stop-k-1)*step+(i%step)/window_in_h+
-                       head*(window_in_h+1)+h*(window_in_h+1);
-
-         if(shift_g>=outputs||shift_w>=(window_in_h+1)*window_out)
-            break;
-         sum+=IsNaNOrInf(matrix_g[shift_out+shift_g+shift_var_out]*matrix_w[shift_w+shift_var_w],0);
+         int weight=(v*window_out+o)*(width+1)+pos%width;
+         int grad=shift_out+v*outputs+t*window_out+o;
+         sum+=IsNaNOrInf(matrix_g[grad]*matrix_w[weight],0);
         }
      }
-
-//---
-   matrix_ig[shift_var_in+i]=Deactivation(sum,out,activation);
+   int index=v*inputs+i;
+   matrix_ig[index]=Deactivation(sum,matrix_o[index],activation);
   }
 //+------------------------------------------------------------------+
 ///\ingroup neuron_conv_opt Convolution Neuron Adam optimization Updating
@@ -10484,142 +8590,25 @@ __kernel void MultiScaleRelativeAttentionOut(__global const float*q, ///<[in] Ma
       const int            dimension ///< Dimension of Key
                                             )
   {
-//--- init
-   const uint q_id=get_global_id(0);
-   const uint k_id=get_local_id(1);
-   const uint h=get_global_id(2);
-   const uint qunits=get_global_size(0);
-   const uint kunits=get_local_size(1);
-   const uint heads=get_global_size(2);
-   const int  shift_q=dimension*(q_id*heads+h);
-   const int  shift_kv=dimension*(heads*k_id+h);
-   const int  shift_gc=dimension*h;
-   const int  shift_s=kunits*(q_id*heads+h)+k_id;
-   const int  shift_pb=q_id*kunits+k_id;
-   const uint ls=min((uint)get_local_size(1),(uint)LOCAL_ARRAY_SIZE);
-   const uint window=max((uint)((kunits+h)/(h+1)),min((uint)3,kunits));
-   float      koef=sqrt((float)dimension);
-
-//---
+   const int row=get_global_id(0);
+   const int key=get_local_id(1);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int keys=get_local_size(1);
+   const int qi=(row*heads+h)*dimension;
+   const int ki=(key*heads+h)*dimension;
+   const int window=max((keys+h)/(h+1),min(3,keys));
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float sc=0;
-
-   if(k_id<window)
-     {
-      //---
-      for(int d=0;d<dimension;d++)
-        {
-         float val_q=q[shift_q+d];
-         float val_k=k[shift_kv+d];
-         float val_bk=bk[shift_kv+d];
-         sc+=val_q*val_k+val_q*val_bk+val_k*val_bk+gc[shift_q+d]*val_k+gp[shift_q+d]*val_bk;
-        }
-      sc=sc/koef;
-     }
-
-//--- max value
-//---
-   for(int cur_k=0;cur_k<kunits;cur_k+=ls)
-     {
-      if(k_id<window)
-         if(k_id>=cur_k&&k_id<(cur_k+ls))
-           {
-            int shift_local=k_id%ls;
-            temp[shift_local]=(cur_k==0?sc:fmax(temp[shift_local],sc));
-           }
-      BarrierLoc
-     }
-   uint count=min(ls,kunits);
-
-//---
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(k_id<(window+1)/2)
-         if(k_id<ls)
-            temp[k_id]=(k_id<count&&(k_id+count)<kunits?fmax(temp[k_id+count],temp[k_id]):temp[k_id]);
-      BarrierLoc
-     }
-   while(count>1);
-   if(k_id<window)
-      sc=IsNaNOrInf(exp(fmax(sc-temp[0],-120)),0);
-   BarrierLoc
-
-//--- sum of exp
-//---
-   for(int cur_k=0;cur_k<kunits;cur_k+=ls)
-     {
-      if(k_id>=cur_k&&k_id<(cur_k+ls))
-        {
-         int shift_local=k_id%ls;
-         temp[shift_local]=(cur_k==0?0:temp[shift_local])+sc;
-        }
-      BarrierLoc
-     }
-
-//---
-   count=min(ls,(uint)kunits);
-   do
-     {
-      count=(count+1)/2;
-
-      if(k_id<count&&k_id<(window+1)/2)
-         temp[k_id]+=((k_id+count)<kunits?temp[k_id+count]:0);
-
-      if(k_id+count<ls)
-         temp[k_id+count]=0;
-      BarrierLoc
-     }
-   while(count>1);
-//--- score
-   float sum=IsNaNOrInf(temp[0],1);
-
-   if(sum<=1.2e-7f)
-      sum=1;
-   sc/=sum;
-   score[shift_s]=sc;
-   BarrierLoc
-
-//--- out
-   int shift_local=k_id%ls;
-
-//---
+   float sum=0;
+   for(int d=0;d<dimension;d++)
+      sum+=(q[qi+d]+gc[qi+d])*k[ki+d]+(q[qi+d]+gp[qi+d]+k[ki+d])*bk[ki+d];
+   float p=LocalSoftMax(key<window?sum*rsqrt((float)dimension):MIN_VALUE,1,temp);
+   score[(row*heads+h)*keys+key]=p;
    for(int d=0;d<dimension;d++)
      {
-      float val_v=v[shift_kv+d];
-      float val_bv=bv[shift_kv+d];
-      float val=IsNaNOrInf(sc*(val_v+val_bv),0);
-
-      //--- sum of value
-      for(int cur_v=0;cur_v<kunits;cur_v+=ls)
-        {
-         if(k_id>=cur_v&&k_id<(cur_v+ls))
-            temp[shift_local]=(cur_v==0?0:temp[shift_local])+val;
-         BarrierLoc
-        }
-
-      //---
-      count=min(ls,(uint)kunits);
-      do
-        {
-         count=(count+1)/2;
-
-         if(k_id<count&&(k_id+count)<kunits)
-            temp[k_id]+=temp[k_id+count];
-
-         if(k_id+count<ls)
-            temp[k_id+count]=0;
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      if(k_id==0)
-         out[shift_q+d]=IsNaNOrInf(temp[0],0);
-      BarrierLoc
+      float value=LocalSum(p*(v[ki+d]+bv[ki+d]),1,temp);
+      if(key==0)
+         out[qi+d]=value;
      }
   }
 //+------------------------------------------------------------------+
@@ -10655,7 +8644,7 @@ __kernel void SSM2D_FeedForward(__global const float*ah,
          new_h+=b_var[n]*px_var[n*d_total+d];
       hidden[(h*n_total+n)*d_total+d]=IsNaNOrInf(new_h,0);
      }
-   BarrierLoc
+   BarrierGlob
 
 //--- output
    uint  shift_c=n;
@@ -10701,70 +8690,64 @@ __kernel void SSM2D_CalcHiddenGradient(__global const float*ah,
                                        __global const float *grad_y // Gradient of loss with respect to y
                                       )
   {
-//---
-   const size_t n=get_global_id(0);
-   const size_t d=get_local_id(1);
-   const size_t n_total=get_global_size(0);
-   const size_t d_total=get_local_size(1);
-
-//--- initialize indices for data access
-   uint  shift_c=n;
-   uint  shift_h1=d;
-   uint  shift_h2=shift_h1+n_total*d_total;
-   float grad_hidden1=0;
-   float grad_hidden2=0;
-
-//--- backpropagation: compute hidden gradients from y
-   for(int i=0;i<n_total;i++)
+   const int n=get_global_id(0);
+   const int d=get_local_id(1);
+   const int units=get_global_size(0);
+   const int width=get_local_size(1);
+   const int index=n*width+d;
+   const int plane=units*width;
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float time=0.0f,variable=0.0f;
+   for(int i=0;i<units;i++)
      {
-      float grad=grad_y[i*d_total+d];
-      float c_t=c_time[shift_c];
-      float c_v=c_var[shift_c];
-      float delta_t=delta_time[shift_c];
-      float delta_v=delta_var[shift_c];
-      float h1=hidden[shift_h1];
-      float h2=hidden[shift_h2];
-
-      //--- -- Accumulate gradients for hidden states
-      grad_hidden1+=IsNaNOrInf(grad*c_t*delta_t,0);
-      grad_hidden2+=IsNaNOrInf(grad*c_v*delta_v,0);
-
-      //--- compute gradients for c_time, c_var, delta_time, delta_var
-      grad_c_time[shift_c]+=grad*delta_t*h1;
-      grad_c_var[shift_c]+=grad*delta_v*h2;
-      grad_delta_time[shift_c]+=grad*c_t*h1;
-      grad_delta_var[shift_c]+=grad*c_v*h2;
-
-      //--- update indices for the next element
-      shift_c+=n_total;
-      shift_h1+=d_total;
-      shift_h2+=d_total;
+      int pos=n*units+i;
+      float g=grad_y[i*width+d];
+      time+=IsNaNOrInf(g*c_time[pos]*delta_time[pos],0.0f);
+      variable+=IsNaNOrInf(g*c_var[pos]*delta_var[pos],0.0f);
+      float a=LocalSum(g*hidden[index],1,temp);
+      float b=LocalSum(g*hidden[plane+index],1,temp);
+      if(d==0)
+        {
+         grad_c_time[pos]=a*delta_time[pos];
+         grad_c_var[pos]=b*delta_var[pos];
+         grad_delta_time[pos]=a*c_time[pos];
+         grad_delta_var[pos]=b*c_var[pos];
+        }
      }
-
-//--- backpropagate through hidden -> ah, b_time, px_time
-   for(int h=0;h<2;h++)
-     {
-      float grad_h=(h==0)?grad_hidden1:grad_hidden2;
-
-      //--- store gradients in ah (considering its influence on two elements)
-      grad_ah[(2*n+h)*d_total+d]=grad_h;
-      grad_ah[(2*(n_total+n)+h)*d_total+d]=grad_h;
-     }
-
-//--- backpropagate through px_time and px_var (influenced by b_time and b_var)
-   grad_px_time[n*d_total+d]=grad_hidden1*b_time[n];
-   grad_px_var[n*d_total+d]=grad_hidden2*b_var[n];
-
+   int shift=2*n*width+d;
+   grad_ah[shift]=time;
+   grad_ah[shift+width]=variable;
+   grad_ah[shift+2*plane]=time;
+   grad_ah[shift+2*plane+width]=variable;
+   grad_px_time[index]=time*b_time[n];
+   grad_px_var[index]=variable*b_var[n];
+   float bt=LocalSum(time*px_time[index],1,temp);
+   float bv=LocalSum(variable*px_var[index],1,temp);
    if(d==0)
      {
-      grad_b_time[n]=0;
-      grad_b_var[n]=0;
+      grad_b_time[n]=bt;
+      grad_b_var[n]=bv;
      }
+  }
+//+------------------------------------------------------------------+
+//| Compose affine maps in chronological order within one group.    |
+//+------------------------------------------------------------------+
+inline void AffinePrefix(__local float2 *pairs,float2 value)
+  {
+   const size_t t=get_local_id(0);
+   pairs[t]=value;
    BarrierLoc
-
-//--- sum gradients over all d for b_time and b_var
-   grad_b_time[n]+=grad_hidden1*px_time[n*d_total+d];
-   grad_b_var[n]+=grad_hidden2*px_var[n*d_total+d];
+   for(size_t stride=1;stride<get_local_size(0);stride*=2)
+     {
+      if(t>=stride)
+        {
+         float2 prev=pairs[t-stride];
+         value=(float2)(value.x*prev.x,value.y+value.x*prev.y);
+        }
+      BarrierLoc
+      pairs[t]=value;
+      BarrierLoc
+     }
   }
 //+------------------------------------------------------------------+
 //| PScan - Implements the p scan kernel on the GPU.                 |
@@ -10774,42 +8757,13 @@ __kernel void PScan(__global const float*A,
                     __global const float *H,
                     __global float       *X_out)
   {
-   const size_t idx=get_local_id(0);
-   const size_t dim=get_global_id(1);
-   const size_t L=get_local_size(0);
-   const size_t D=get_global_size(1);
-   const int    num_steps=(int)log2((float)L);
+   const size_t t=get_local_id(0);
+   const size_t i=t*get_global_size(1)+get_global_id(1);
+   __local float2 pairs[1024];
 
-//---
-   __local float local_A[1024];
-   __local float local_X[1024];
-   __local float local_H[1024];
-
-//--- load data to local memory
-   int offset=dim+idx*D;
-   local_A[idx]=A[offset];
-   local_X[idx]=X[offset];
-   local_H[idx]=H[offset];
-   BarrierLoc
-
-//--- scan
-//---
-   for(int step=0;step<num_steps;step++)
-     {
-      int halfT=L>>(step+1);
-
-      if(idx<halfT)
-        {
-         int base=idx*2;
-         local_X[base+1]+=local_A[base+1]*local_X[base];
-         local_X[base+1]*=local_H[base+1];
-         local_A[base+1]*=local_A[base];
-        }
-      BarrierLoc
-     }
-
-//--- save result
-   X_out[offset]=local_X[idx];
+//--- y[t] = H[t] * (X[t] + A[t] * y[t-1]), with zero initial state.
+   AffinePrefix(pairs,(float2)(A[i]*H[i],X[i]*H[i]));
+   X_out[i]=pairs[t].y;
   }
 //+------------------------------------------------------------------+
 //| PScan_CalcHiddenGradient - Computes the p scan calc hidden...    |
@@ -10822,53 +8776,24 @@ __kernel void PScan_CalcHiddenGradient(__global const float*A,
                                        __global float       *grad_H,
                                        __global const float *grad_X_out)
   {
-   const size_t idx=get_local_id(0);
-   const size_t dim=get_global_id(1);
-   const size_t L=get_local_size(0);
-   const size_t D=get_global_size(1);
-   const int    num_steps=(int)log2((float)L);
+   const size_t t=get_local_id(0);
+   const size_t last=get_local_size(0)-1;
+   const size_t stride=get_global_size(1);
+   const size_t i=t*stride+get_global_id(1);
+   const size_t j=(last-t)*stride+get_global_id(1);
+   __local float2 pairs[1024];
 
-//---
-   __local float local_A[1024];
-   __local float local_X[1024];
-   __local float local_H[1024];
-   __local float local_grad_X[1024];
-   __local float local_grad_A[1024];
-   __local float local_grad_H[1024];
-
-//--- load data to local memory
-   int offset=idx*D+dim;
-   local_A[idx]=A[offset];
-   local_X[idx]=X[offset];
-   local_H[idx]=H[offset];
-   local_grad_X[idx]=grad_X_out[offset];
-   local_grad_A[idx]=0.0f;
-   local_grad_H[idx]=0.0f;
+   AffinePrefix(pairs,(float2)(A[i]*H[i],X[i]*H[i]));
+   float prev=(t==0 ? 0.0f : pairs[t-1].y);
    BarrierLoc
 
-//--- reverse Scan (Backward)
-//---
-   for(int step=num_steps-1;step>=0;step--)
-     {
-      int halfT=L>>(step+1);
-
-      if(idx<halfT)
-        {
-         int base=idx*2;
-
-         //--- compute gradients
-         float grad_next=local_grad_X[base+1]*local_H[base+1];
-         local_grad_H[base+1]=local_grad_X[base+1]*local_X[base];
-         local_grad_A[base+1]=local_grad_X[base+1]*local_X[base];
-         local_grad_X[base]+=local_A[base+1]*grad_next;
-        }
-      BarrierLoc
-     }
-
-//--- save gradients
-   grad_A[offset]=local_grad_A[idx];
-   grad_X[offset]=local_grad_X[idx];
-   grad_H[offset]=local_grad_H[idx];
+//--- Reverse scan of the adjoints, including subsequent states.
+   float factor=(t==0 ? 0.0f : A[j+stride]*H[j+stride]);
+   AffinePrefix(pairs,(float2)(factor,grad_X_out[j]));
+   float g=pairs[last-t].y;
+   grad_X[i]=g*H[i];
+   grad_A[i]=g*H[i]*prev;
+   grad_H[i]=g*(X[i]+A[i]*prev);
   }
 //+------------------------------------------------------------------+
 //| DiagMatMult - Implements the diag mat mult kernel on the GPU.    |
@@ -10887,7 +8812,7 @@ __kernel void DiagMatMult(__global const float*diag,
 //---
    __local float local_diag[1];
 
-   if(cols==0)
+   if(col==0)
       local_diag[0]=diag[row+var*rows];
    BarrierLoc
 
@@ -10914,62 +8839,16 @@ __kernel void DiagMatMultGrad(__global const float*diag,
    size_t var=get_global_id(2);
    size_t rows=get_global_size(0);
    size_t cols=get_local_size(1);
-   size_t vars=get_global_size(2);
 
 //---
    __local float local_diag[LOCAL_ARRAY_SIZE];
 
-   if(cols==0)
-      local_diag[0]=diag[row+var*rows];
-   BarrierLoc
-
-//---
-   int shift=(row+var*rows)*cols+col;
-
-//---
-   float grad=grad_result[shift];
-   float inp=matr[shift];
-
-//---
-   grad_matr[shift]=IsNaNOrInf(local_diag[0]*grad,0);
-   BarrierLoc
-
-//---
-   int loc=col%LOCAL_ARRAY_SIZE;
-
-//---
-   for(int c=0;c<cols;c+=LOCAL_ARRAY_SIZE)
-     {
-      if(c<=col&&(c+LOCAL_ARRAY_SIZE)>col)
-        {
-         if(c==0)
-            local_diag[loc]=IsNaNOrInf(grad*inp,0);
-         else
-            local_diag[loc]+=IsNaNOrInf(grad*inp,0);
-        }
-      BarrierLoc
-     }
-
-//---
-   int count=min(LOCAL_ARRAY_SIZE,(int)cols);
-   int ls=count;
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if((col+count)<ls)
-        {
-         local_diag[col]+=local_diag[col+count];
-         local_diag[col+count]=0;
-        }
-      BarrierLoc
-     }
-   while(count>1);
-//---
+   const size_t shift=(row+var*rows)*cols+col;
+   const float grad=grad_result[shift];
+   grad_matr[shift]=IsNaNOrInf(diag[row+var*rows]*grad,0.0f);
+   const float sum=LocalSum(grad*matr[shift],1,local_diag);
    if(col==0)
-      grad_diag[row+var*rows]=IsNaNOrInf(local_diag[0],0);
+      grad_diag[row+var*rows]=sum;
   }
 //+------------------------------------------------------------------+
 //| TopKgates - Implements the top kgates kernel on the GPU.         |
@@ -10995,7 +8874,7 @@ __kernel void TopKgates(__global const float*inputs,
 
    if(noise!=0)
      {
-      noise*=fActivation(inputs[shift_std],3);
+      noise*=fActivation(inputs[shift_std],ActFunc_SoftPlus);
       logit+=IsNaNOrInf(noise,0);
      }
 
@@ -11014,9 +8893,9 @@ __kernel void TopKgates(__global const float*inputs,
          temp[idx%ls]=logit;
       BarrierLoc
 
-      for(int i1=0;(i1<min((int)ls,(int)(window-i))&&bigger<=k);i1++)
+      for(int i1=0;(i1<min((int)ls,(int)(window-i))&&bigger<k);i1++)
         {
-         if(temp[i1]>logit)
+         if(temp[i1]>logit || (temp[i1]==logit && i+i1<idx))
             bigger++;
 
          if(temp[i1]>max_logit)
@@ -11026,7 +8905,7 @@ __kernel void TopKgates(__global const float*inputs,
      }
 
 //---
-   if(bigger<=k)
+   if(bigger<k)
       gates[shift_gate]=logit-max_logit;
    else
       gates[shift_gate]=MIN_VALUE;
@@ -11051,21 +8930,27 @@ __kernel void TopKgatesGrad(__global const float*inputs,
    const int shift_gate=var*window+idx;
 
 //---
-   float grad=IsNaNOrInf(grad_gates[shift_gate],0);
-   grad_inputs[shift_logit]=grad;
-
-//---
-   float noise=IsNaNOrInf(noises[shift_gate],0);
-
-   if(noise==0)
+   float grad=(gates[shift_gate]>MIN_VALUE ? IsNaNOrInf(grad_gates[shift_gate],0) : 0);
+//--- Differentiate subtraction of the first maximum.
+   if(gates[shift_gate]==0)
      {
-      grad_inputs[shift_std]=0;
-      return;
+      float sum=0;
+      for(size_t j=0;j<window;j++)
+        {
+         size_t pos=var*window+j;
+         if(j<idx && gates[pos]==0)
+           {
+            sum=0;
+            break;
+           }
+         if(gates[pos]>MIN_VALUE)
+            sum+=IsNaNOrInf(grad_gates[pos],0);
+        }
+      grad-=sum;
      }
-
-//---
-   grad*=noise;
-   grad_inputs[shift_std]=Deactivation(grad,fActivation(inputs[shift_std],3),3);
+   grad_inputs[shift_logit]=grad;
+   float noise=IsNaNOrInf(noises[shift_gate],0);
+   grad_inputs[shift_std]=IsNaNOrInf(grad*noise*fActivation(inputs[shift_std],ActFunc_SIGMOID),0);
   }
 //+------------------------------------------------------------------+
 //| MaskByDistance - Applies the mask by distance operation to the...|
@@ -11147,52 +9032,26 @@ __kernel void MaskAttention(__global const float*q, ///<[in] Matrix of Querys
                             const int            heads_kv
                            )
   {
-//--- init
-   const int   q_id=get_global_id(0);
-   const int   k=get_local_id(1);
-   const int   h=get_global_id(2);
-   const int   qunits=get_global_size(0);
-   const int   kunits=get_local_size(1);
-   const int   heads=get_global_size(2);
-   const int   h_kv=h%heads_kv;
-   const int   shift_q=dimension*(q_id*heads+h);
-   const int   shift_k=dimension*(2*heads_kv*k+h_kv);
-   const int   shift_v=dimension*(2*heads_kv*k+heads_kv+h_kv);
-   const int   shift_s=kunits*(q_id*heads+h)+k;
-   const float mask=IsNaNOrInf(masks[q_id*kunits+k],0);
-   const uint  ls=min((uint)kunits,(uint)LOCAL_ARRAY_SIZE);
-   float       koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
+   const int row=get_global_id(0);
+   const int t=get_local_id(1);
+   const int keys=get_local_size(1);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int qi=(row*heads+h)*dimension;
+   const int ki=(2*t*heads_kv+h%heads_kv)*dimension;
+   const int index=(row*heads+h)*keys+t;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float score=0;
-
-   if(mask!=0)
+   float m=IsNaNOrInf(masks[row*keys+t],0);
+   float sum=0;
+   for(int j=0;j<dimension;j++)
+      sum+=IsNaNOrInf(q[qi+j]*kv[ki+j],0);
+   float p=LocalSoftMax(m!=0?sum*rsqrt((float)dimension)*m:MIN_VALUE,1,temp);
+   scores[index]=p;
+   for(int j=0;j<dimension;j++)
      {
-      for(int d=0;d<dimension;d++)
-         score+=IsNaNOrInf(q[shift_q+d]*kv[shift_k+d],0);
-      score=IsNaNOrInf(exp(score/koef*mask),0);
-     }
-
-//--- sum of exp
-   float sum=LocalSum(score,1,temp);
-
-//--- score
-   if(sum>0)
-      score/=sum;
-   scores[shift_s]=score;
-
-//--- out
-   for(int d=0;d<dimension;d++)
-     {
-      float val=LocalSum(kv[shift_v+d]*score,1,temp);
-
-      if(k==0)
-         out[shift_q+d]=val;
-      BarrierLoc
+      float val=LocalSum(kv[ki+heads_kv*dimension+j]*p,1,temp);
+      if(t==0)
+         out[qi+j]=val;
      }
   }
 //+------------------------------------------------------------------+
@@ -11202,102 +9061,10 @@ __kernel void MaskAttentionGradients(__global const float*q,__global float*q_g,
                                      __global const float *kv,__global float*kv_g,
                                      __global const float *scores,
                                      __global const float *gradient,
-                                     const int            kunits,const int heads_kv
-                                    )
+                                     const int            kunits,const int heads_kv,
+                                     __global const float*out,__global const float*masks)
   {
-//--- init
-   const int q_id=get_global_id(0);
-   const int d=get_global_id(1);
-   const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
-   const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(q_id*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-   float     koef=sqrt((float)dimension);
-
-   if(koef<1)
-      koef=1;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
-     {
-      //---
-      for(int v=q_id;v<kunits;v+=qunits)
-        {
-         float grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int shift_score=hq*kunits+v;
-
-            for(int g=0;g<qunits;g++)
-               grad+=gradient[shift_g+dimension*(hq-h+g*heads)]*
-                       scores[shift_score+g*step_score];
-           }
-         int shift_v=dimension*(2*heads_kv*v+heads_kv+h)+d;
-         kv_g[shift_v]=grad;
-        }
-     }
-
-//--- calculating Query's gradients
-   float grad=0;
-   float out_g=IsNaNOrInf(gradient[shift_g+q_id*dimension],0);
-   int   shift_val=(heads_kv+h_kv)*dimension+d;
-   int   shift_key=h_kv*dimension+d;
-
-//---
-   for(int k=0;(k<kunits&&out_g!=0);k++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_s+k];
-
-      if(sc==0)
-         continue;
-
-      for(int v=0;v<kunits;v++)
-         sc_g+=scores[shift_s+v]*out_g*kv[shift_val+2*v*heads_kv*dimension]*
-                 ((float)(k==v)-sc);
-      grad+=sc_g*kv[shift_key+2*k*heads_kv*dimension];
-     }
-   q_g[shift_q]=grad/koef;
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k=q_id;k<kunits;k+=qunits)
-        {
-         int shift_k=dimension*(2*heads_kv*k+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq++)
-           {
-            int   shift_score=hq*kunits+k;
-            float val=kv[shift_k+heads_kv*dimension];
-
-            for(int scr=0;scr<qunits;scr++)
-              {
-               float sc_g=0;
-               int   shift_sc=scr*kunits*heads;
-               float sc=scores[shift_sc+k];
-
-               if(sc==0)
-                  continue;
-
-               for(int v=0;v<kunits;v++)
-                  sc_g+=scores[shift_sc+v]*gradient[shift_g+scr*dimension]*
-                          val*((float)(k==v)-sc);
-               grad+=sc_g*q[dimension*(h+scr*heads)+d];
-              }
-           }
-         kv_g[shift_k]=grad/koef;
-        }
-     }
+   AttentionQKVBackward(q,q_g,kv,kv_g,kv,kv_g,scores,gradient,out,masks,kunits,heads_kv,1,2);
   }
 //+------------------------------------------------------------------+
 //| FeedForwardMultWinConv - Runs the feed forward mult win conv...  |
@@ -11413,7 +9180,7 @@ __kernel void CalcHiddenGradientMultWinConv(__global const float*matrix_w,
    float sum=0;
 
 //---
-   for(int w=0;w<window_out;w++)
+   for(int w=0;w<window_out && shift_out+w<(v+1)*outputs;w++)
      {
       float grad=IsNaNOrInf(matrix_og[shift_out+w],0.0f);
 
@@ -11498,7 +9265,7 @@ __kernel void UpdateWeightsMultWinConvAdam(__global float*matrix_w,
 
 //---
    float grad=0;
-   int   total=(inputs+step_in-1)/step_in;
+   int   total=(outputs+step_out-1)/step_out;
 
 //---
    for(int t=0;t<total;t++)
@@ -11559,100 +9326,29 @@ __kernel void MaskAttentionComplex(__global const float2*__attribute__((aligned(
                                    const int             heads_kv
                                   )
   {
-//--- init
-   const int q_id=get_global_id(0);
-   const int k=get_local_id(1);
+   const int row=get_global_id(0);
+   const int t=get_local_id(1);
+   const int keys=get_local_size(1);
    const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int kunits=get_local_size(1);
    const int heads=get_global_size(2);
-
-//---
-   const int      h_kv=h%heads_kv;
-   const int      shift_q=dimension*(q_id*heads+h);
-   const int      shift_k=dimension*(2*heads_kv*k+h_kv);
-   const int      shift_v=dimension*(2*heads_kv*k+heads_kv+h_kv);
-   const int      shift_s=kunits*(q_id*heads+h)+k;
-   const float    mask=IsNaNOrInf(masks[shift_s],0);
-   const uint     ls=min((uint)kunits,(uint)LOCAL_ARRAY_SIZE);
-   float2         koef=(float2)(fmax((float)sqrt((float)dimension),(float)1),0);
-   __local float2 temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float  score=0;
-   float2 score2=(float2)0;
-
-   if(ComplexAbs(mask)>=0.01f)
+   const int qi=(row*heads+h)*dimension;
+   const int ki=(2*t*heads_kv+h%heads_kv)*dimension;
+   const int index=(row*heads+h)*keys+t;
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float m=IsNaNOrInf(masks[index],0);
+   float sum=0;
+   // The modulus of exp(z) depends on the real component only.
+   for(int j=0;j<dimension;j++)
+      sum+=IsNaNOrInf(ComplexMul(q[qi+j],kv[ki+j]).x,0);
+   float p=LocalSoftMax(m>=0.01f?sum*rsqrt((float)dimension)+log(m):MIN_VALUE,1,temp);
+   scores[index]=p;
+   for(int j=0;j<dimension;j++)
      {
-      for(int d=0;d<dimension;d++)
-         score2+=IsNaNOrInf2(ComplexMul(q[shift_q+d],kv[shift_k+d]),(float2)0);
-      score=IsNaNOrInf(ComplexAbs(ComplexExp(ComplexDiv(score,koef)))*mask,0);
-     }
-
-//--- sum of exp
-//---
-   for(int i=0;i<kunits;i+=ls)
-     {
-      if(k>=i&&k<(i+ls))
-         temp[k%ls].x=(i==0?0:temp[k%ls].x)+score;
-      BarrierLoc
-     }
-
-//---
-   uint count=ls;
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(k<ls)
-         temp[k].x+=(k<count&&(k+count)<kunits?temp[k+count].x:0);
-
-      if(k+count<ls)
-         temp[k+count].x=0;
-      BarrierLoc
-     }
-   while(count>1);
-//--- score
-   if(temp[0].x>0)
-      score=score/temp[0].x;
-   scores[shift_s]=score;
-
-//--- out
-//---
-   for(int d=0;d<dimension;d++)
-     {
-      float2 val=(score>0?ComplexMul(kv[shift_v+d],(float2)(score,0)):(float2)0);
-
-      //---
-      for(int i=0;i<kunits;i+=ls)
-        {
-         if(k>=i&&k<(i+ls))
-            temp[k%ls]=(i==0?(float2)0:temp[k%ls])+val;
-         BarrierLoc
-        }
-
-      //---
-      uint count=ls;
-
-      //---
-      do
-        {
-         count=(count+1)/2;
-
-         if(k<ls)
-            temp[k]+=(k<count&&(k+count)<kunits?temp[k+count]:(float2)0);
-
-         if((k+count)<ls)
-            temp[k+count]=(float2)0;
-         BarrierLoc
-        }
-      while(count>1);
-      //---
-      if(k==0)
-         out[shift_q+d]=temp[0];
-      BarrierLoc
+      float2 v=kv[ki+heads_kv*dimension+j]*p;
+      float re=LocalSum(v.x,1,temp);
+      float im=LocalSum(v.y,1,temp);
+      if(t==0)
+         out[qi+j]=(float2)(re,im);
      }
   }
 //+------------------------------------------------------------------+
@@ -11663,109 +9359,52 @@ __kernel void MaskAttentionGradientsComplex(__global const float2*__attribute__(
                                             __global const float  *scores,
                                             __global const float  *mask,__global float*mask_g,
                                             __global const float2 *__attribute__((aligned(8)))gradient,
-                                            const int             kunits,const int heads_kv
-                                           )
+                                            const int             kunits,const int heads_kv,
+                                            __global const float2*out)
   {
-//--- init
-   const int q_id=get_global_id(0);
+   const int row=get_global_id(0);
    const int d=get_global_id(1);
    const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
+   const int rows=get_global_size(0);
+   const int dim=get_global_size(1);
    const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(q_id*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-   float2    koef=(float2)(fmax(sqrt((float)dimension),(float)1),0);
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
+   const int qi=(row*heads+h)*dim;
+   const float scale=rsqrt((float)dim);
+   const float2 conjugate=(float2)(1,-1);
+   float2 dq=0;
+   for(int t=0;t<kunits;t++)
      {
-      //---
-      for(int v=q_id;v<kunits;v+=qunits)
+      int ki=(2*t*heads_kv+h%heads_kv)*dim;
+      int idx=(row*heads+h)*kunits+t;
+      float ds=0;
+      for(int j=0;j<dim;j++)
+         ds+=dot(gradient[qi+j],kv[ki+heads_kv*dim+j]-out[qi+j]);
+      ds*=scores[idx];
+      if(d==0)
+         mask_g[idx]=mask[idx]>=0.01f?ds/mask[idx]:0;
+      dq+=ds*kv[ki+d];
+     }
+   q_g[qi+d]=dq*scale*conjugate;
+   for(int b=h;b<heads_kv;b+=heads)
+      for(int t=row;t<kunits;t+=rows)
         {
-         float2 grad=(float2)0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
-           {
-            int shift_score=hq*kunits+v;
-
-            for(int g=0;g<qunits;g++)
+         int ki=(2*t*heads_kv+b)*dim;
+         int vi=ki+heads_kv*dim;
+         float2 dk=0,dv=0;
+         for(int r=0;r<rows;r++)
+            for(int a=b;a<heads;a+=heads_kv)
               {
-               float sc=IsNaNOrInf(scores[shift_score+g*step_score],0);
-
-               if(sc>0)
-                  grad+=ComplexMul(gradient[shift_g+dimension*(hq-h+g*heads)],
-                                   (float2)(sc,0));
+               int i=(r*heads+a)*dim;
+               float p=scores[(r*heads+a)*kunits+t];
+               float ds=0;
+               for(int j=0;j<dim;j++)
+                  ds+=dot(gradient[i+j],kv[vi+j]-out[i+j]);
+               dk+=ds*p*q[i+d];
+               dv+=p*gradient[i+d];
               }
-           }
-         int shift_v=dimension*(2*heads_kv*v+heads_kv+h)+d;
-         kv_g[shift_v]=grad;
+         kv_g[ki+d]=dk*scale*conjugate;
+         kv_g[vi+d]=dv;
         }
-     }
-
-//--- calculating Query's gradients
-   float2 grad=0;
-   float2 out_g=IsNaNOrInf2(gradient[shift_g+q_id*dimension],(float2)0);
-   int    shift_val=(heads_kv+h_kv)*dimension+d;
-   int    shift_key=h_kv*dimension+d;
-
-//---
-   for(int k=0;(k<kunits&&ComplexAbs(out_g)!=0);k++)
-     {
-      float2 sc_g=0;
-      float2 sc=(float2)(scores[shift_s+k],0);
-
-      for(int v=0;v<kunits;v++)
-         sc_g+=IsNaNOrInf2(ComplexMul(
-                                ComplexMul((float2)(scores[shift_s+v],0),
-                                           out_g*kv[shift_val+2*v*heads_kv*dimension]),
-                                      ((float2)(k==v,0)-sc)),(float2)0);
-      float m=mask[shift_s+k];
-      mask_g[shift_s+k]=IsNaNOrInf(sc.x/m*sc_g.x+sc.y/m*sc_g.y,0);
-      grad+=IsNaNOrInf2(ComplexMul(sc_g,kv[shift_key+2*k*heads_kv*dimension]),(float2)0);
-     }
-   q_g[shift_q]=IsNaNOrInf2(ComplexDiv(grad,koef),(float2)0);
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k=q_id;k<kunits;k+=qunits)
-        {
-         int shift_k=dimension*(2*heads_kv*k+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq++)
-           {
-            int    shift_score=hq*kunits+k;
-            float2 val=IsNaNOrInf2(kv[shift_k+heads_kv*dimension],(float2)0);
-
-            for(int scr=0;scr<qunits;scr++)
-              {
-               float2 sc_g=(float2)0;
-               int    shift_sc=scr*kunits*heads;
-               float2 sc=(float2)(IsNaNOrInf(scores[shift_sc+k],0),0);
-
-               if(ComplexAbs(sc)==0)
-                  continue;
-
-               for(int v=0;v<kunits;v++)
-                  sc_g+=IsNaNOrInf2(
-                             ComplexMul(
-                                ComplexMul((float2)(scores[shift_sc+v],0),
-                                           gradient[shift_g+scr*dimension]),
-                                        ComplexMul(val,((float2)(k==v,0)-sc))),
-                                    (float2)0);
-               grad+=IsNaNOrInf2(ComplexMul(sc_g,q[(h+scr*heads)*dimension+d]),(float2)0);
-              }
-           }
-         kv_g[shift_k]=IsNaNOrInf2(ComplexDiv(grad,koef),(float2)0);
-        }
-     }
   }
 //+------------------------------------------------------------------+
 //| CSLSTM_FeedForward - Runs the cslstm feed forward feed-forward...|
@@ -11828,20 +9467,16 @@ __kernel void CSLSTM_CalcHiddenGradient(__global const float4*__attribute__((ali
 
 //--- --- Gradients computation ---
    float out_g=grad_output[shift];
-   float og_g=Deactivation(out_g*mem_t,og,ActFunc_SIGMOID);
-   float mem_g=Deactivation(out_g*og,mem_t,ActFunc_TANH);
-   float nc_g=Deactivation(mem_g*ig,nc,ActFunc_TANH);
-   float ig_g=Deactivation(Deactivation(mem_g*nc,ig,ActFunc_TANH),ig_s,ActFunc_SIGMOID);
+   float og_g=out_g*mem_t*og*(1-og);
+   float mem_g=out_g*og*(1-mem_t*mem_t);
+   float nc_g=mem_g*ig*(1-nc*nc);
+   float ig_g=mem_g*nc*(1-ig*ig)*ig_s*(1-ig_s);
 
-//--- ∂L/∂fg = ∂L/∂ct * mem_(t-1)
-   float fg_g=mem_g*prev_mem;
+//--- Differentiate the inner tanh at 1-fg.
+   float fg_g=0;
+   if(fg_s>0 && fg<2)
+      fg_g=-2*mem_g*prev_mem*fg*(2-fg)*(1-fg_s)/(fg_s*fg_s);
 
-//--- derivative of the complex forget gate:
-//--- f(z) = 1 - tanh(1 - 1 / σ(z)^2)
-   float fg_s_g=2/(fg_s*fg_s*fg_s)*Deactivation(-fg_g,fg,ActFunc_TANH);
-   fg_g=Deactivation(fg_s_g,fg_s,ActFunc_SIGMOID);
-
-//--- --- Write back gradients ---
    grad_concat[shift]=(float4)(fg_g,ig_g,nc_g,og_g);
   }
 //+------------------------------------------------------------------+
@@ -11854,60 +9489,20 @@ __kernel void ProbAttentionQeuryImp(__global const float*querys,
                                     const int             dimension
                                    )
   {
-   const size_t id_q=get_global_id(0);
-   const size_t total_q=get_global_size(0);
-   const size_t ind_k=get_local_id(1);
-   const size_t total_ind=get_local_size(1);
-   const size_t id_h=get_global_id(2);
-   const size_t total_h=get_global_size(2);
-
-//---
-   __local float temp[LOCAL_ARRAY_SIZE][2];
-   const int     ls=min((int)total_ind,(int)LOCAL_ARRAY_SIZE);
-
-//---
-   const int shift_q=dimension*(id_q*total_h+id_h);
-   const int id_k=index_keys[ind_k*total_h+id_h];
-   const int shift_k=dimension*(id_k*total_h+id_h);
-
-//---
-   float sum=0;
-
-//---
-   for(int d=0;d<dimension;d++)
-      sum+=IsNaNOrInf(querys[shift_q+d]*keys_values[shift_k+d].s0,0);
-
-//---
-   int id_t=ind_k%ls;
-
-//---
-   for(int i=0;i<total_ind;i+=ls)
-     {
-      if(i<=ind_k||(i+ls)>ind_k)
-        {
-         temp[id_t][0]=IsNaNOrInf((i==0?0:temp[id_t][0])+sum,0);
-         temp[id_t][1]=(i==0?IsNaNOrInf(sum,MIN_VALUE):fmax(temp[id_t][1],IsNaNOrInf(sum,MIN_VALUE)));
-         BarrierLoc
-        }
-     }
-   int count=ls;
-
-//---
-   do
-     {
-      count=(count+1)/2;
-
-      if(ind_k<count&&(ind_k+count)<ls)
-        {
-         temp[ind_k][0]+=temp[ind_k+count][0];
-         temp[ind_k+count][0]=0;
-         temp[ind_k][1]=fmax(temp[ind_k+count][1],temp[ind_k][1]);
-        }
-      BarrierLoc
-     }
-   while(count>1);
-   if(ind_k==0)
-      querys_imp[id_q*total_h+id_h]=IsNaNOrInf(temp[0][1]-temp[0][0]/total_ind,MIN_VALUE);
+   const int row=get_global_id(0);
+   const int t=get_local_id(1);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int qi=(row*heads+h)*dimension;
+   const int key=(int)index_keys[t*heads+h];
+   __local float temp[LOCAL_ARRAY_SIZE];
+   float value=0;
+   for(int j=0;j<dimension;j++)
+      value+=IsNaNOrInf(querys[qi+j]*keys_values[(key*heads+h)*dimension+j].x,0);
+   float peak=LocalMax(value,1,temp);
+   float sum=LocalSum(value,1,temp);
+   if(t==0)
+      querys_imp[row*heads+h]=peak-sum/get_local_size(1);
   }
 //+------------------------------------------------------------------+
 //| TopKImportanceToIndex - Implements the top k importance to...    |
@@ -11956,48 +9551,30 @@ __kernel void QIndexAttention(__global const float*q, ///<[in] Matrix of Querys
                               const int             heads_kv
                              )
   {
-//--- init
-   const int ind_q=get_global_id(0);
-   const int k=get_local_id(1);
+   const int row=get_global_id(0);
+   const int t=get_local_id(1);
+   const int keys=get_local_size(1);
    const int h=get_global_id(2);
-   const int total_q=get_global_size(0);
-   const int total_k=get_local_size(1);
    const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int q_id=(int)(indexes[ind_q*heads+h]+0.001f);
-   const int shift_q=dimension*(q_id*heads+h);
-   const int shift_kv=dimension*(heads_kv*k+h_kv);
-   const int shift_s=total_k*(ind_q*heads+h)+k;
-
-//---
+   const int index=row*heads+h;
+   const int ki=(t*heads_kv+h%heads_kv)*dimension;
+   const float id=indexes[index];
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- score
-   float score=0;
-
-   if(q_id>=0)
+   float sum=MIN_VALUE;
+   if(id>=0&&id<keys)
      {
-      //---
-      for(int d=0;d<dimension;d++)
-         score+=IsNaNOrInf(q[shift_q+d]*kv[shift_kv+d].s0,0);
+      int qi=((int)id*heads+h)*dimension;
+      sum=0;
+      for(int j=0;j<dimension;j++)
+         sum+=IsNaNOrInf(q[qi+j]*kv[ki+j].x,0);
      }
-   else
-      score=MIN_VALUE;
-
-//--- norm score
-   score=IsNaNOrInf(exp(score-LocalMax(score,1,temp)),0);
-   score=IsNaNOrInf(score/LocalSum(score,1,temp),0);
-   scores[shift_s]=score;
-   BarrierLoc
-
-//--- out
-   for(int d=0;d<dimension;d++)
+   float p=LocalSoftMax(sum,1,temp);
+   scores[index*keys+t]=p;
+   for(int j=0;j<dimension;j++)
      {
-      float val=LocalSum(kv[shift_kv+d].s1*score,1,temp);
-
-      if(k==0)
-         out[dimension*(ind_q*heads+h)+d]=temp[0];
-      BarrierLoc
+      float val=LocalSum(p*kv[ki+j].y,1,temp);
+      if(t==0)
+         out[index*dimension+j]=val;
      }
   }
 //+------------------------------------------------------------------+
@@ -12010,96 +9587,54 @@ __kernel void QIndexAttentionGradients(__global const float*q,
                                        __global const float  *indexes,
                                        __global const float  *scores,
                                        __global const float  *gradient,
-                                       const int             kunits,const int heads_kv
-                                      )
+                                       const int             kunits,const int heads_kv,
+                                       __global const float*out)
   {
-//--- init
-   const int ind_q=get_global_id(0);
+   const int row=get_global_id(0);
    const int d=get_global_id(1);
    const int h=get_global_id(2);
-   const int qunits=get_global_size(0);
-   const int dimension=get_global_size(1);
+   const int rows=get_global_size(0);
+   const int dim=get_global_size(1);
    const int heads=get_global_size(2);
-   const int h_kv=h%heads_kv;
-   const int q_id=(int)(indexes[ind_q*heads+h]+0.001f);
-   const int shift_q=dimension*(q_id*heads+h)+d;
-   const int shift_s=(ind_q*heads+h)*kunits;
-   const int shift_g=h*dimension+d;
-
-//--- calculating Value's gradients
-   int step_score=kunits*heads;
-
-   if(h<heads_kv)
+   for(int t=row;t<kunits;t+=rows)
      {
-      //---
-      for(int v=ind_q;v<kunits;v+=qunits)
+      float dq=0;
+      for(int r=0;r<rows;r++)
         {
-         float grad=0;
-
-         for(int hq=h;hq<heads;hq+=heads_kv)
+         int index=r*heads+h;
+         if(indexes[index]!=t)
+            continue;
+         int i=index*dim;
+         for(int k=0;k<kunits;k++)
            {
-            int shift_score=hq*kunits+v;
-
-            for(int g=0;g<qunits;g++)
-               grad+=IsNaNOrInf(gradient[shift_g+dimension*(hq-h+g*heads)],0)*
-                       scores[shift_score+g*step_score];
+            int ki=(k*heads_kv+h%heads_kv)*dim;
+            float ds=0;
+            for(int j=0;j<dim;j++)
+               ds+=gradient[i+j]*(kv[ki+j].y-out[i+j]);
+            dq+=scores[index*kunits+k]*ds*kv[ki+d].x;
            }
-         int shift_v=dimension*(heads_kv*v+h)+d;
-         kv_g[shift_v].s1=IsNaNOrInf(grad,0);
         }
-     }
-
-//--- calculating Query's gradients
-   float grad=0;
-   float out_g=IsNaNOrInf(gradient[shift_g+ind_q*dimension],0);
-   int   shift_kv=h_kv*dimension+d;
-
-//---
-   for(int k=0;(k<kunits&&out_g!=0);k++)
-     {
-      float sc_g=0;
-      float sc=scores[shift_s+k];
-
-      if(sc==0)
-         continue;
-
-      for(int v=0;v<kunits;v++)
-         sc_g+=scores[shift_s+v]*out_g*kv[shift_kv+v*heads_kv*dimension].s1*
-                 ((float)(k==v)-sc);
-      grad+=sc_g*kv[shift_kv+k*heads_kv*dimension].s0;
-     }
-   q_g[shift_q]=grad;
-
-//--- calculating Key's gradients
-   if(h<heads_kv)
-     {
-      //---
-      for(int k=ind_q;k<kunits;k+=qunits)
+      q_g[(t*heads+h)*dim+d]=dq;
+      for(int b=h;b<heads_kv;b+=heads)
         {
-         int shift_k=dimension*(heads_kv*k+h_kv)+d;
-         grad=0;
-
-         for(int hq=h;hq<heads;hq++)
-           {
-            int   shift_score=hq*kunits+k;
-            float val=kv[shift_k+heads_kv*dimension].s1;
-
-            for(int scr=0;scr<qunits;scr++)
+         int ki=(t*heads_kv+b)*dim;
+         float2 grad=0;
+         for(int r=0;r<rows;r++)
+            for(int a=b;a<heads;a+=heads_kv)
               {
-               float sc_g=0;
-               int   shift_sc=scr*kunits*heads;
-               float sc=scores[shift_sc+k];
-
-               if(sc==0)
+               int index=r*heads+a;
+               float id=indexes[index];
+               if(!(id>=0&&id<kunits))
                   continue;
-
-               for(int v=0;v<kunits;v++)
-                  sc_g+=scores[shift_sc+v]*gradient[shift_g+scr*dimension]*
-                          val*((float)(k==v)-sc);
-               grad+=IsNaNOrInf(sc_g*q[(hq+(int)(indexes[scr*heads+hq]+0.001f)*heads)*dimension+d],0);
+               int i=index*dim;
+               float p=scores[index*kunits+t];
+               float ds=0;
+               for(int j=0;j<dim;j++)
+                  ds+=gradient[i+j]*(kv[ki+j].y-out[i+j]);
+               grad.x+=p*ds*q[((int)id*heads+a)*dim+d];
+               grad.y+=p*gradient[i+d];
               }
-           }
-         kv_g[shift_k].s0=IsNaNOrInf(grad,0);
+         kv_g[ki+d]=grad;
         }
      }
   }
@@ -12150,7 +9685,7 @@ __kernel void FeedForwardMultWinConvWPad(__global const float*matrix_w,
 //---
    int window_in=windows_in[id_w];
    int mid_win=window_in/2;
-   int shift_in=id*step-mid_win;
+   int shift_in=(int)id*step-mid_win;
    int shift_in_var=v*inputs;
    int shift_weight=0;
 
@@ -12169,7 +9704,7 @@ __kernel void FeedForwardMultWinConvWPad(__global const float*matrix_w,
             sum+=IsNaNOrInf(matrix_i[shift_in_var+shift_in+w]*matrix_w[shift_weight+w],0);
 
       //---
-      int shift_out=(v*outputs+id)*window_out+w_out;
+      int shift_out=((v*outputs+id)*windows_total+id_w)*window_out+w_out;
       matrix_o[shift_out]=fActivation(sum,activation);
       shift_weight+=window_in+1;
      }
@@ -12189,7 +9724,7 @@ __kernel void CalcHiddenGradientMultWinConvWPad(__global const float*matrix_w,
                                                 const int            activation
                                                )
   {
-   const size_t id_x=get_global_id(0);
+   const int id_x=(int)get_global_id(0);
    const size_t loc=get_local_id(1);
    const size_t v=get_global_id(2);
    const size_t inputs=get_global_size(0);
@@ -12217,7 +9752,7 @@ __kernel void CalcHiddenGradientMultWinConvWPad(__global const float*matrix_w,
       int shift_out=max((int)((id_x-window_in)/step),0);
 
       //---
-      int mid_win=(window_in+1)/2;
+      int mid_win=window_in/2;
 
       for(int out=shift_out;out<outputs;out++)
         {
@@ -12294,7 +9829,7 @@ __kernel void UpdateWeightsMultWinConvAdamWPad(__global float*matrix_w,
    int  shift_in=(i-shift_before)%(window+1);
    int  shift_in_var=v*inputs;
    bool bias=(shift_in==window);
-   int  mid_win=(window+1)/2;
+   int  mid_win=window/2;
    int  id_f=(i-shift_before)/(window+1);
    int  shift_out=number_w*window_out+id_f;
    int  shift_out_var=v*outputs*step_out;
@@ -12347,9 +9882,9 @@ __kernel void ConcatDiff(__global const float*data,
                          const int      step)
   {
    const size_t i=get_global_id(0);
-   const size_t v=get_local_id(1);
-   const size_t inputs=get_local_size(0);
-   const size_t variables=get_local_size(1);
+   const size_t v=get_global_id(1);
+   const size_t inputs=get_global_size(0);
+   const size_t variables=get_global_size(1);
 
 //---
    const int   shift=i*variables;
@@ -12385,7 +9920,7 @@ __kernel void FeedForwardMaskMultWinConv(__global const float*matrix_w,
 
 //---
    const int shift_in=u*window_in*windows_total;
-   const int shift_in_var=v*units*window_in*windows_total;
+   const int shift_in_var=v*inputs;
    const int shift_out=(u+v*units)*window_out+w;
    const int shift_mask=(u+v*units)*windows_total;
    const int shift_weight=(v*window_out*windows_total+w)*(window_in+1);
@@ -12404,7 +9939,7 @@ __kernel void FeedForwardMaskMultWinConv(__global const float*matrix_w,
       const int shift_weight_loc=shift_weight+w_in*step_weight;
 
       for(int i=0;i<window_in;i++)
-         if((shift_in_loc+i)<(inputs/variables))
+         if((shift_in_loc+i)<inputs)
             sum+=IsNaNOrInf(matrix_i[shift_in_var+shift_in_loc+i],0)*
                    matrix_w[shift_weight_loc+i]*m;
       sum+=matrix_w[shift_weight_loc+window_in]*m;
@@ -12425,7 +9960,8 @@ __kernel void CalcHiddenGradientMaskMultWinConv(__global const float*matrix_w,
                                                 const int            outputs,
                                                 const int            window_in,
                                                 const int            window_out,
-                                                const int            activation
+                                                const int            activation,
+                                                const int            inputs
                                                )
   {
    const size_t u=get_global_id(0);
@@ -12436,16 +9972,17 @@ __kernel void CalcHiddenGradientMaskMultWinConv(__global const float*matrix_w,
    const size_t variables=get_global_size(2);
 
 //---
-   const int shift_in=(u+v*units)*window_in*windows_total+w_in*window_in;
+   const int start=(u*windows_total+w_in)*window_in;
+   const int shift_in=v*inputs+start;
    const int shift_out=u*window_out;
-   const int shift_out_var=v*units*window_out;
+   const int shift_out_var=v*outputs;
    const int shift_mask=(u+v*units)*windows_total+w_in;
    const int shift_weight=(v*window_out*windows_total+w_in*window_out)*(window_in+1);
 
 //---
    const float m=IsNaNOrInf(masks[shift_mask],0);
 
-   for(int i=0;i<window_in;i++)
+   for(int i=0;i<window_in && start+i<inputs;i++)
      {
       float sum=0;
 
@@ -12453,7 +9990,7 @@ __kernel void CalcHiddenGradientMaskMultWinConv(__global const float*matrix_w,
         {
          for(int out=0;out<window_out;out++)
            {
-            if((shift_out+out)>=(outputs/variables))
+            if((shift_out+out)>=outputs)
                continue;
             sum+=IsNaNOrInf(matrix_og[shift_out_var+shift_out+out]*
                               matrix_w[shift_weight+out*(window_in+1)+i]*
@@ -12471,7 +10008,7 @@ __kernel void CalcHiddenGradientMaskMultWinConv(__global const float*matrix_w,
       int   shift_weight_loc=out*(window_in+1)+shift_weight;
       float temp=matrix_w[shift_weight_loc+window_in];
 
-      for(int i=0;i<window_in;i++)
+      for(int i=0;i<window_in && start+i<inputs;i++)
          temp+=IsNaNOrInf(matrix_i[shift_in+i],0)*matrix_w[shift_weight_loc+i];
       sum+=IsNaNOrInf(temp*matrix_og[shift_out_var+shift_out+out],0);
      }
@@ -12592,7 +10129,7 @@ __kernel void FeedForwardAdaptConv(__global const float*matrix_w,
    const size_t variables=get_global_size(2);
 
 //---
-   const int freq=main_freq[v];
+   const int freq=max(1,(int)main_freq[v]);
    int       window=(inputs/variables+freq-1)/freq;
    const int step=(int)(inputs/variables+units+1)/(units+2);
 
@@ -12633,68 +10170,35 @@ __kernel void CalcHiddenGradientAdaptConv(__global const float*matrix_w,
                                           const int            activation
                                          )
   {
-   const size_t inp=get_global_id(0);
-   const size_t v=get_global_id(1);
-   const size_t inputs=get_global_size(0);
-   const size_t variables=get_global_size(1);
-
-//---
+   const int inp=get_global_id(0);
+   const int v=get_global_id(1);
+   const int inputs=get_global_size(0);
+   const int variables=get_global_size(1);
    const int units=outputs/(window_out*variables);
-   const int freq=main_freq[v];
-   int       window=(inputs/variables+freq-1)/freq;
-   const int step=(int)(inputs+units+1)/(units+2);
-
+   const int freq=max(1,(int)main_freq[v]);
+   const int step=(inputs+units+1)/(units+2);
+   int window=(inputs+freq-1)/freq;
    if(window<step)
-      window=(int)((step+window-1)/window)*window;
+      window=((step+window-1)/window)*window;
+   window=min(window,window_in);
 
-   if(window>window_in)
-      window=window_in;
-
-//---
-   const int shift_in=v*inputs+inp;
-   int       u=inp/step;
-   int       shift_out_var=v*(outputs/variables);
-   int       shift_weight_var=(v*window_out)*(window_in+1);
-
-//---
+//--- The last window is anchored to the right edge.
    float sum=0;
-   while(u*step<=inp&&u<(units-1))
+   for(int u=0;u<units;u++)
      {
-      int pos=inp-u*step;
-
-      if(pos>=window)
-        {
-         u++;
+      int start=(u==units-1 ? inputs-window : u*step);
+      int pos=inp-start;
+      if(pos<0 || pos>=window)
          continue;
-        }
-      int shift_out=u*window_out;
-      int shift_weight=pos+shift_weight_var;
-
-      for(int out=0;out<window_out;out++)
+      for(int o=0;o<window_out;o++)
         {
-         if((shift_out+out)>=(outputs/variables))
-            continue;
-         sum+=IsNaNOrInf(matrix_og[shift_out_var+shift_out+out]*
-                           matrix_w[shift_weight+out*(window_in+1)],0);
-        }
-      u++;
-     }
-
-   if(inp>=(inputs-window))
-     {
-      int pos=inp+window-inputs;
-      int shift_out=(units-1)*window_out;
-      int shift_weight=pos+shift_weight_var;
-
-      for(int out=0;out<window_out;out++)
-        {
-         if((shift_out+out)>=(outputs/variables))
-            continue;
-         sum+=IsNaNOrInf(matrix_og[shift_out_var+shift_out+out]*
-                           matrix_w[shift_weight+out*(window_in+1)],0);
+         int weight=(v*window_out+o)*(window_in+1)+pos;
+         int grad=(v*units+u)*window_out+o;
+         sum+=IsNaNOrInf(matrix_og[grad]*matrix_w[weight],0);
         }
      }
-   matrix_ig[shift_in]=Deactivation(sum,matrix_i[shift_in],activation);
+   int index=v*inputs+inp;
+   matrix_ig[index]=Deactivation(sum,matrix_i[index],activation);
   }
 //+------------------------------------------------------------------+
 //| UpdateWeightsAdaptConvAdam - Updates the trainable weights of... |
@@ -12723,7 +10227,7 @@ __kernel void UpdateWeightsAdaptConvAdam(__global float*matrix_w,
 
 //---
    const int units=outputs/(window_out*variables);
-   const int freq=main_freq[id_v];
+   const int freq=max(1,(int)main_freq[id_v]);
    int       window=(inputs/variables+freq-1)/freq;
    const int step=(int)(inputs/variables+units+1)/(units+2);
 
@@ -13010,7 +10514,7 @@ __kernel void SumVecMatrixGrad(__global float*vector_in,
          flat_out+=cols;
          grad+=IsNaNOrInf(matrix_out[flat_out]*multiplyer,0);
         }
-      vector_in[flat_v]=IsNaNOrInf(grad/rows,0);
+      vector_in[flat_v]=IsNaNOrInf(grad,0);
      }
   }
 //+------------------------------------------------------------------+
@@ -13024,67 +10528,50 @@ __kernel void InterpolationAttention(__global const float*matrix_in,
                                      __global float       *H,
                                      __global float       *Atten,
                                      __global float       *matrix_out,
-                                     const int            dimension
+                                     const int            dimension,
+                                     const int            phase
                                     )
   {
-   const size_t i=get_global_id(0);
-   const size_t j=get_local_id(1);
-   const size_t total=get_global_size(0);
-   const size_t total_loc=get_local_size(1);
-
-//---
+   const int i=get_global_id(0);
+   const int j=get_local_id(1);
+   const int count=get_global_size(0);
+   const int row=i*dimension;
+   const int col=j*dimension;
+   const int index=i*count+j;
    __local float Temp[LOCAL_ARRAY_SIZE];
-   const int     shift_i=i*dimension;
-   const int     shift_j=j*dimension;
-   const int     shift_adj=i*total_loc+j;
 
-//---
-   float adj=0;
-
-   for(int d=0;d<dimension;d++)
-      adj+=IsNaNOrInf(GL[shift_i+d]*GL[shift_j+d],0);
-   adj=max(IsNaNOrInf(adj,0),0.0f);
-   adj=LocalSoftMax(adj,1,Temp);
-   Adj[shift_adj]=adj;
-   adj+=(float)(i==j);
-
-//---
-   for(int id_h=0;id_h<dimension;id_h+=total_loc)
+//--- Finish all projected rows before reading a different work group.
+   if(phase==0)
      {
-      if(j>=(dimension-id_h))
-         break;
-      float h=0;
-
-      for(int w=0;w<dimension;w++)
-         h+=IsNaNOrInf(matrix_in[shift_i+w]*W[(id_h+j)*dimension+w],0);
-      H[shift_i+id_h+j]=h;
-      BarrierLoc
+      for(int d=j;d<dimension;d+=count)
+        {
+         float h=0;
+         for(int w=0;w<dimension;w++)
+            h+=IsNaNOrInf(matrix_in[row+w]*W[d*dimension+w],0);
+         H[row+d]=h;
+        }
+      float adj=0;
+      for(int d=0;d<dimension;d++)
+         adj+=IsNaNOrInf(GL[row+d]*GL[col+d],0);
+      Adj[index]=LocalSoftMax(fmax(adj,0.0f),1,Temp);
+      return;
      }
-   float e=1e-12f;
 
-   if(adj>0)
+   float score=1.0e-12f;
+   if(i==j || Adj[index]>0)
      {
-      e=0;
-
-      for(int a=0;a<dimension;a++)
-         e+=IsNaNOrInf(H[shift_i+a]*A[a],0)+IsNaNOrInf(H[shift_j+a]*A[dimension+a],0);
+      score=0;
+      for(int d=0;d<dimension;d++)
+         score+=H[row+d]*A[d]+H[col+d]*A[dimension+d];
      }
-   e=LocalSoftMax(e,1,Temp);
-   Atten[shift_adj]=e;
-
-//--- scale output by attention
-   for(int d=0;d<dimension;d+=total_loc)
+   Atten[index]=LocalSoftMax(score,1,Temp);
+   BarrierGlob
+   for(int d=j;d<dimension;d+=count)
      {
-      if(j>=(dimension-d))
-         break;
-      float out=0;
-      int   shift_h=d+j;
-      int   shift_att=i*total_loc;
-      int   shift_out=i*dimension+shift_h;
-
-      for(int n=0;n<total_loc;n++)
-         out+=IsNaNOrInf(H[shift_h+n*dimension]*Atten[shift_att+n],0);
-      matrix_out[shift_out]=fActivation(out,ActFunc_LReLU);
+      float sum=0;
+      for(int k=0;k<count;k++)
+         sum+=H[k*dimension+d]*Atten[i*count+k];
+      matrix_out[row+d]=fActivation(sum,ActFunc_LReLU);
      }
   }
 //+------------------------------------------------------------------+
@@ -13103,92 +10590,76 @@ __kernel void InterpolationAttentionGrad(__global const float*matrix_in,
                                          __global float       *H_gr,
                                          __global float       *Atten,
                                          __global float       *matrix_out_gr,
-                                         const int            dimension
+                                         const int            dimension,
+                                         __global const float *matrix_out,
+                                         __global float       *score_gr,
+                                         const int            phase
                                         )
   {
-   const size_t i=get_global_id(0);
-   const size_t j=get_local_id(1);
-   const size_t total=get_global_size(0);
-   const size_t total_loc=get_local_size(1);
-
-//---
+   const int i=get_global_id(0);
+   const int j=get_local_id(1);
+   const int count=get_global_size(0);
+   const int index=i*count+j;
+   const int row=i*dimension;
    __local float Temp[LOCAL_ARRAY_SIZE];
-   const int     shift_i=i*dimension;
-   const int     shift_j=j*dimension;
-   const int     shift_adj=i*total_loc+j;
 
-//--- h Gradient
-   for(int d=0;d<dimension;d+=total_loc)
+   if(phase==0)
      {
-      if(j>=(dimension-d))
-         break;
-      float h_grad=0;
-      int   shift_h=shift_i+d+j;
-      int   shift_att=i;
-      int   shift_out=d+j;
-
-      for(int n=0;n<total_loc;n++)
-        {
-         float gr=matrix_out_gr[shift_out+n*dimension];
-         h_grad+=IsNaNOrInf(
-                      Deactivation(gr,gr,ActFunc_LReLU)*Atten[shift_att+n*total_loc],0);
-        }
-      H_gr[shift_h]=h_grad;
-      BarrierLoc
-     }
-
-//--- attention Gradient
-   float att_grad=0;
-
-   for(int d=0;d<dimension;d++)
-     {
-      float gr=matrix_out_gr[shift_i+d];
-      gr=Deactivation(gr,gr,ActFunc_LReLU);
-      att_grad+=IsNaNOrInf(gr*H[shift_j+d],0);
-     }
-   att_grad=LocalSoftMaxGrad(Atten[shift_adj],att_grad,1,Temp);
-
-//--- add H Gradient
-   for(int d=0;d<dimension;d++)
-     {
-      float h_grad=att_grad*A[d];
-      h_grad=LocalSum(h_grad,1,Temp);
-
-      if(j==0)
-         H_gr[shift_i+d]+=h_grad;
-      h_grad=att_grad*A[dimension+d];
-      h_grad=LocalSum(h_grad,1,Temp);
-
-      if(j==0)
-         H_gr[shift_j+d]+=h_grad;
-      float a_grad=att_grad*H[shift_i+d];
-      a_grad=LocalSum(a_grad,1,Temp);
-      A_gr[d]+=a_grad;
-      a_grad=att_grad*H[shift_j+d];
-      a_grad=LocalSum(a_grad,1,Temp);
-      A_gr[dimension+d]+=a_grad;
-     }
-
-//--- inputs' Gradient
-   for(int d=0;d<dimension;d+=total_loc)
-     {
-      if(j>=(dimension+d))
-         break;
       float grad=0;
-
-      for(int w=0;w<dimension;w++)
-         grad+=IsNaNOrInf(H_gr[shift_i+w]*W[(d+j)+dimension*w],0);
-      matrix_in_gr[shift_i+d+j]=grad;
-      BarrierLoc
+      for(int d=0;d<dimension;d++)
+        {
+         float g=Deactivation(matrix_out_gr[row+d],matrix_out[row+d],ActFunc_LReLU);
+         grad+=g*H[j*dimension+d];
+        }
+      float ds=LocalSoftMaxGrad(Atten[index],grad,1,Temp);
+      score_gr[index]=(i==j || Adj[index]>0 ? ds : 0);
+      return;
      }
 
-//--- adj Gradient
-   float grad=LocalSoftMaxGrad(Adj[shift_adj],att_grad,1,Temp);
-
-   for(int d=0;d<dimension;d++)
+   if(phase==1)
      {
-      GL_gr[shift_i+d]+=IsNaNOrInf(grad*GL[shift_j+d],0);
-      GL_gr[shift_j+d]+=IsNaNOrInf(grad*GL[shift_i+d],0);
+      for(int d=j;d<dimension;d+=count)
+        {
+         float grad=0;
+         for(int k=0;k<count;k++)
+           {
+            int pos=k*dimension+d;
+            float g=Deactivation(matrix_out_gr[pos],matrix_out[pos],ActFunc_LReLU);
+            grad+=g*Atten[k*count+i]+score_gr[i*count+k]*A[d]+score_gr[k*count+i]*A[dimension+d];
+           }
+         H_gr[row+d]=grad;
+         // Adjacency enters only through a hard comparison.
+         GL_gr[row+d]=0;
+        }
+      for(int d=index;d<dimension;d+=count*count)
+        {
+         float left=0,right=0;
+         for(int r=0;r<count;r++)
+            for(int k=0;k<count;k++)
+              {
+               float ds=score_gr[r*count+k];
+               left+=ds*H[r*dimension+d];
+               right+=ds*H[k*dimension+d];
+              }
+         A_gr[d]=left;
+         A_gr[dimension+d]=right;
+        }
+      return;
+     }
+
+   for(int d=j;d<dimension;d+=count)
+     {
+      float grad=0;
+      for(int k=0;k<dimension;k++)
+         grad+=H_gr[row+k]*W[k*dimension+d];
+      matrix_in_gr[row+d]=grad;
+     }
+   for(int p=index;p<dimension*dimension;p+=count*count)
+     {
+      float grad=0;
+      for(int k=0;k<count;k++)
+         grad+=H_gr[k*dimension+p/dimension]*matrix_in[k*dimension+p%dimension];
+      W_gr[p]=grad;
      }
   }
 //+------------------------------------------------------------------+
@@ -13225,7 +10696,8 @@ __kernel void PeriodNorm(__global const float*inputs,
    stdev=IsNaNOrInf(sqrt(stdev),1);
 
 //---
-   mean_stdevs[shift_ms]=(float2)(mean,stdev);
+   if(p==0)
+      mean_stdevs[shift_ms]=(float2)(mean,stdev);
 
    if((shift_i)<total_inputs)
       outputs[shift_v+shift_i]=IsNaNOrInf(val/stdev,0);
@@ -13256,27 +10728,20 @@ __kernel void PeriodNormGrad(__global const float*inputs,
    const int     shift_ms=v*windows+i;
 
 //---
-   float        inp=0;
-   float        inp_gr=0;
-   float        out=0;
-   float        out_gr=0;
-   const float2 mean_stdev=mean_stdevs[shift_ms];
-   const float2 mean_stdev_gr=mean_stdevs_gr[shift_ms];
-
-   if((shift_i)<total_inputs)
-     {
-      inp=IsNaNOrInf(inputs[shift_v+shift_i],0);
-      out=IsNaNOrInf(outputs[shift_v+shift_i],0);
-      out_gr=IsNaNOrInf(outputs_gr[shift_v+shift_i],0);
-     }
-   float mean_gr=LocalSum(out_gr,1,Temp)/period+IsNaNOrInf(mean_stdev.x,0);
+   float y=(shift_i<total_inputs ? IsNaNOrInf(outputs[shift_v+shift_i],0) : 0);
+   float g=(shift_i<total_inputs ? IsNaNOrInf(outputs_gr[shift_v+shift_i],0) : 0);
+   float dg=LocalSum(g,1,Temp)/period;
    BarrierLoc
-   float stdev_gr=out*LocalSum(IsNaNOrInf(out*out_gr,0),1,Temp)/period+IsNaNOrInf(mean_stdev.y,0);
-   inp_gr=(out_gr-mean_gr-stdev_gr)/IsNaNOrInf(mean_stdev.y,1);
-
-//---
-   if((shift_i)<total_inputs)
-      inputs_gr[shift_v+shift_i]=IsNaNOrInf(inp_gr,0);
+   float ds=LocalSum(g*y,1,Temp)/period;
+   if(shift_i<total_inputs)
+     {
+      float std=mean_stdevs[shift_ms].y;
+      float2 d=mean_stdevs_gr[shift_ms];
+      float grad=(d.x+d.y*y)/period;
+      if(std>0)
+         grad+=(g-dg-y*ds)/std;
+      inputs_gr[shift_v+shift_i]=IsNaNOrInf(grad,0);
+     }
   }
 //+------------------------------------------------------------------+
 //| AdaptSpatialNorm - Implements the adapt spatial norm kernel on...|
@@ -13305,6 +10770,8 @@ __kernel void AdaptSpatialNorm(__global const float*inputs,
 
    for(uint l=0;l<variables;l+=total_local)
      {
+      if(a+l>=variables)
+         break;
       const int shift_at=v*variables+(a+l);
       float     val=IsNaNOrInf(inputs[(a+l)*total_inputs+i],0);
       float     att=IsNaNOrInf(attention[shift_at],0);
@@ -13368,10 +10835,9 @@ __kernel void AdaptSpatialNormGrad(__global const float*inputs,
             float  out_gr=IsNaNOrInf(outputs_gr[shift_out],0);
             float2 ms=mean_stdevs[shift_out];
             float2 ms_gr=mean_stdevs_gr[shift_out];
-            float  dy=(1-att)*(1/ms.y-(x-ms.x)*att*x/(ms.y*ms.y*ms.y));
-            float  dmean=IsNaNOrInf(ms_gr.x*att,0);
-            float  dstd=IsNaNOrInf(ms_gr.y*x*(att-att*att)/ms.y,0);
-            grad+=IsNaNOrInf(dy*out_gr+dmean+dstd,0);
+            float g=out_gr/ms.y;
+            float ds=(ms_gr.y-g*(inputs[shift_out]-ms.x)/ms.y)/ms.y;
+            grad+=IsNaNOrInf(((l+loc)==v ? g : 0)+att*(ms_gr.x-g+ds*(x-ms.x)),0);
            }
         }
       grad=LocalSum(grad,1,Temp);
@@ -13400,10 +10866,9 @@ __kernel void AdaptSpatialNormGrad(__global const float*inputs,
             float  out_gr=IsNaNOrInf(outputs_gr[shift_out],0);
             float2 ms=mean_stdevs[shift_out];
             float2 ms_gr=mean_stdevs_gr[shift_out];
-            float  dy=-x/ms.y-(x-ms.x)*x*x*(1-2*att)/(2*ms.y*ms.y*ms.y);
-            float  dmean=IsNaNOrInf(ms_gr.x*x,0);
-            float  dstd=IsNaNOrInf(ms_gr.y*x*x*(1-2*att)/(2*ms.y),0);
-            grad+=IsNaNOrInf(dy*out_gr+dmean+dstd,0);
+            float g=out_gr/ms.y;
+            float ds=(ms_gr.y-g*(inputs[shift_out]-ms.x)/ms.y)/ms.y;
+            grad+=IsNaNOrInf(x*(ms_gr.x-g+ds*(0.5f*x-ms.x)),0);
            }
         }
       grad=LocalSum(grad,1,Temp);
@@ -13439,30 +10904,34 @@ __kernel void AttentNorm(__global const float*inputs,
    float mean=0;
    float stdev=0;
    float val=0;
-
-   for(uint l=0;l<segment_size;l+=total_local)
+   float origin=(s*segment_size<total_inputs ? IsNaNOrInf(inputs[v*total_inputs+s*segment_size],0) : 0);
+   float mass=0;
+   for(size_t p=i;p<segment_size && s*segment_size+p<total_inputs;p+=total_local)
      {
-      if((l+i)>=segment_size||
-         (s*segment_size+l+i)>=total_inputs)
-         break;
-      float val_l=IsNaNOrInf(inputs[shift+l],0);
-
-      if(l==0)
-         val=val_l;
-      float att=IsNaNOrInf(attention[v*segment_size+l+i],0);
-      mean+=val_l*att;
-      stdev+=val_l*val_l*att;
+      float x=IsNaNOrInf(inputs[v*total_inputs+s*segment_size+p],0);
+      if(p==i)
+         val=x;
+      float att=IsNaNOrInf(attention[v*segment_size+p],0);
+      mean+=att*(x-origin);
+      mass+=att;
      }
+   mass=LocalSum(mass,1,Temp);
+   BarrierLoc
    mean=LocalSum(mean,1,Temp);
    BarrierLoc
-   stdev=LocalSum(stdev,1,Temp);
+   if(fabs(1-mass)<=1.1920929e-7f)
+      mass=1;
+   mean=fma(origin,mass,mean);
 
-//---
-   stdev-=mean*mean;
-   stdev=IsNaNOrInf(sqrt(stdev),1);
-
-   if(stdev<=0)
-      stdev=1;
+//--- Center before squaring and include the missing mass of padded positions.
+   for(size_t p=i;p<segment_size && s*segment_size+p<total_inputs;p+=total_local)
+     {
+      float delta=IsNaNOrInf(inputs[v*total_inputs+s*segment_size+p],0)-mean;
+      float att=IsNaNOrInf(attention[v*segment_size+p],0);
+      stdev+=att*delta*delta;
+     }
+   stdev=LocalSum(stdev,1,Temp)+(1-mass)*mean*mean;
+   stdev=(stdev>0 ? sqrt(stdev) : 1);
 
 //---
    if(i==0)
@@ -13498,100 +10967,57 @@ __kernel void AttentNormGrad(__global const float*inputs,
                              const int            segment_size
                             )
   {
-   const size_t i=get_global_id(0); // main
-   const size_t loc=get_local_id(1); // local to sum
-   const size_t v=get_global_id(2); // variable
-   const size_t total_main=get_global_size(0); // total
-   const size_t total_loc=get_local_size(1); // local dimension
-   const size_t variables=get_global_size(2); // total variables
-
-//---
+   size_t i=get_global_id(0);
+   size_t loc=get_local_id(1);
+   size_t v=get_global_id(2);
+   size_t step=get_local_size(1);
+   size_t segments=(total_inputs+segment_size-1)/segment_size;
+   size_t base=v*total_inputs;
    __local float Temp[LOCAL_ARRAY_SIZE];
 
-//--- inputs gradient
+//--- Differentiate the weighted mean and second moment.
+   float grad=0;
+   if(i<total_inputs)
      {
-      const int s=i/segment_size;
-      const int shift_in=v*total_inputs+i;
-      const int shift_ms=v*segment_size+s;
-      float     grad=0;
-
-      if(loc==0&&i<total_inputs)
+      size_t s=i/segment_size;
+      size_t ms=v*segments+s;
+      float mean=means[ms];
+      float std=stdevs[ms];
+      float att=attention[v*segment_size+i%segment_size];
+      float x=inputs[base+i];
+      if(loc==0)
+         grad=att*means_gr[ms];
+      for(size_t p=loc;p<segment_size && s*segment_size+p<total_inputs;p+=step)
         {
-         Temp[0]=IsNaNOrInf(inputs[shift_in],0);
-         Temp[1]=IsNaNOrInf(means[shift_ms],0);
-         Temp[2]=IsNaNOrInf(stdevs[shift_ms],1);
-         Temp[3]=IsNaNOrInf(means_gr[shift_ms],0);
-         Temp[4]=IsNaNOrInf(attention[(v-s)*segment_size+i],0);
+         size_t j=base+s*segment_size+p;
+         float d=fma(-att*(inputs[j]-mean)/std,(x-mean)/std,(float)(j==base+i)-att);
+         grad=fma(outputs_gr[j]/std,d,grad);
         }
-      BarrierLoc
-
-      if(i<total_inputs)
-        {
-         float x=Temp[0];
-         float mean=Temp[1];
-         float stdev=Temp[2];
-         float mean_gr=Temp[3];
-         float att=Temp[4];
-
-         for(int l=0;l<segment_size;l+=total_loc)
-           {
-            if((l+loc)>=segment_size||
-               (i*segment_size+loc+l)>=total_inputs)
-               break;
-            float out_gr=IsNaNOrInf(outputs_gr[v*total_inputs+s*segment_size+loc+l],0);
-            bool  same=(i-s*segment_size)==(loc+l);
-            float xl=x;
-
-            if(!same)
-               xl=IsNaNOrInf(inputs[v*total_inputs+s*segment_size+loc+l],0);
-            float dy=((int)same-att)*(1/stdev-(xl-mean)*att*x/(stdev*stdev*stdev));
-            float dmean=(same?IsNaNOrInf(mean_gr*att,0):0);
-            grad+=IsNaNOrInf(dy*out_gr+dmean,0);
-           }
-        }
-      grad=LocalSum(grad,1,Temp);
-
-      if(loc==0&&i<total_inputs)
-         inputs_gr[shift_in]=grad;
-      BarrierLoc
      }
+   grad=LocalSum(grad,1,Temp);
+   if(loc==0 && i<total_inputs)
+      inputs_gr[base+i]=IsNaNOrInf(grad,0);
+   BarrierLoc
 
-//--- attention gradient
-     {
-      float grad=0;
-      int   shift_att=v*segment_size+i;
-
-      if(i<segment_size)
+//--- Sum shared weight gradients over segments, skipping padding.
+   grad=0;
+   if(i<segment_size)
+      for(size_t t=loc;t<total_inputs;t+=step)
         {
-         float att=IsNaNOrInf(attention[shift_att],0);
-
-         for(int l=0;l<total_inputs;l+=total_loc)
-           {
-            if((l+loc)>=total_inputs)
-               break;
-            int   shift_out=(l+loc)+v*total_inputs;
-            int   s=(l+loc)/segment_size;
-            int   shift_in=v*total_inputs+s*segment_size+i;
-            float x=IsNaNOrInf(inputs[shift_in],0);
-            float out_gr=IsNaNOrInf(outputs_gr[shift_out],0);
-            float mean=means[v*segment_size+s];
-            float stdev=stdevs[v*segment_size+s];
-            float mean_gr=means_gr[v*segment_size+s];
-            bool  same=(i-s*segment_size)==(loc+l);
-            float xl=x;
-
-            if(!same)
-               xl=IsNaNOrInf(inputs[shift_out],0);
-            float dy=-x/stdev-(xl-mean)*x*x*(1-2*att)/(2*stdev*stdev*stdev);
-            float dmean=IsNaNOrInf(mean_gr*x,0);
-            grad+=IsNaNOrInf(dy*out_gr+dmean,0);
-           }
+         size_t s=t/segment_size;
+         if(s*segment_size+i>=total_inputs)
+            continue;
+         size_t ms=v*segments+s;
+         float mean=means[ms];
+         float std=stdevs[ms];
+         float x=inputs[base+s*segment_size+i];
+         if(t%segment_size==0)
+            grad+=means_gr[ms]*x;
+         grad-=outputs_gr[base+t]*x/std*(1+(inputs[base+t]-mean)*(0.5f*x-mean)/(std*std));
         }
-      grad=LocalSum(grad,1,Temp);
-
-      if(loc==0&&i<segment_size)
-         attention_gr[shift_att]=grad;
-     }
+   grad=LocalSum(grad,1,Temp);
+   if(loc==0 && i<segment_size)
+      attention_gr[v*segment_size+i]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| ChebStep - Implements the cheb step kernel on the GPU.           |
@@ -13639,6 +11065,8 @@ __kernel void ChebStep(__global const float*support,
 
       for(int t=0;t<total_c;t+=total_l)
         {
+         if(t+l>=total_c)
+            continue;
          const float s1=IsNaNOrInf(support[RCtoFlat(r,t+l,total_r,total_c,0)],0);
          const float s2=IsNaNOrInf(support[RCtoFlat(t+l,c,total_r,total_c,0)],0);
          out+=IsNaNOrInf(s1*s2,0);
@@ -13712,10 +11140,10 @@ __kernel void ChebStepGrad(__global const float*support,
         {
          if((t+l)>=total_c)
             continue;
-         const float s2=IsNaNOrInf(outputs[RCtoFlat(c,t+l,total_r,total_c,step-2)],0);
+         const float s2=IsNaNOrInf(outputs[RCtoFlat(c,t+l,total_r,total_c,step-1)],0);
          grad+=IsNaNOrInf(outputs_g[RCtoFlat(r,t+l,total_r,total_c,step)]*s2,0);
         }
-      grad=LocalSum(grad,0,Temp);
+      grad=2.0f*LocalSum(grad,0,Temp);
 
       if(l==0)
          outputs_g[RCtoFlat(r,c,total_r,total_c,1)]+=grad;
@@ -13731,7 +11159,7 @@ __kernel void ChebStepGrad(__global const float*support,
          const float s2=IsNaNOrInf(support[RCtoFlat(t+l,r,total_r,total_c,0)],0);
          grad+=IsNaNOrInf(outputs_g[RCtoFlat(t+l,c,total_r,total_c,step)]*s2,0);
         }
-      grad=LocalSum(grad,0,Temp);
+      grad=2.0f*LocalSum(grad,0,Temp);
 
       if(l==0)
          outputs_g[RCtoFlat(r,c,total_r,total_c,step-1)]+=grad;
@@ -14098,6 +11526,8 @@ __kernel void ConcatByLabel(__global const float*data,
          buffer=embedding1;
          dimension_in=dimension_emb1;
          shift_in=((int)IsNaNOrInf(label[row_id]/frame1,0))%period1;
+         if(shift_in<0)
+            shift_in+=period1;
          shift_in=RCtoFlat(shift_in,col_id,period1,dimension_in,0);
          shift_out=RCtoFlat(row_id,dimension_data+col_id,total_rows,dimension_out,0);
          break;
@@ -14105,6 +11535,8 @@ __kernel void ConcatByLabel(__global const float*data,
          buffer=embedding2;
          dimension_in=dimension_emb2;
          shift_in=((int)IsNaNOrInf(label[row_id]/frame2,0))%period2;
+         if(shift_in<0)
+            shift_in+=period2;
          shift_in=RCtoFlat(shift_in,col_id,period2,dimension_in,0);
          shift_out=RCtoFlat(row_id,dimension_data+dimension_emb1+col_id,total_rows,dimension_out,0);
          break;
@@ -14173,7 +11605,7 @@ __kernel void ConcatByLabelGrad(__global float*data_gr,
 
          if(col_id<dimension_data&&row_id<units)
            {
-            shift_in=RCtoFlat(row_id,col_id,total_rows,dimension_in,0);
+            shift_in=RCtoFlat(row_id,col_id,units,dimension_data,0);
             shift_out=RCtoFlat(row_id,col_id,total_rows,dimension_out,0);
             data_gr[shift_in]=IsNaNOrInf(output_gr[shift_out],0);
            }
@@ -14205,9 +11637,11 @@ __kernel void ConcatByLabelGrad(__global float*data_gr,
 
    float grad=0;
 
-   for(uint r=0;r<total_rows;r++)
+   for(int r=0;r<units;r++)
      {
       int row=((int)IsNaNOrInf(label[r]/frame,0))%period;
+      if(row<0)
+         row+=period;
 
       if(row!=row_id)
          continue;
@@ -14664,138 +12098,56 @@ __kernel void SpikeMHAttentionGrad(__global const float*qkv,
                                    __global const float *scores,
                                    __global const float *gradients,
                                    const int            dimension,
-                                   const int            mask_future
+                                   const int            mask_future,
+                                   __global const float *out
                                   )
   {
-//--- init
-   const int global_id=get_global_id(0);
-   const int local_id=get_local_id(1);
-   const int h_id=get_global_id(2);
-   const int total_global=get_global_size(0);
-   const int total_local=get_local_size(1);
-   const int total_heads=get_global_size(2);
-
-//---
+   const int u=get_global_id(0);
+   const int i=get_local_id(1);
+   const int h=get_global_id(2);
+   const int units=get_global_size(0);
+   const int heads=get_global_size(2);
+   const int width=heads*dimension;
+   const int row=(u*heads+h)*dimension;
+   const int other=(i*heads+h)*dimension;
+   const int x=3*u*width+h*dimension;
+   const int y=3*i*width+h*dimension;
    __local float temp[LOCAL_ARRAY_SIZE];
-
-//--- value Gradient global_id -> v_id, local_id -> q_id
+   float p=scores[(u*heads+h)*units+i];
+   float r=scores[(i*heads+h)*units+u];
+   float a=0.0f,b=0.0f;
+   for(int d=0;d<dimension;d++)
      {
-      //--- shifts
-      const int shift_v=RCtoFlat(h_id,0,total_heads,dimension,3*global_id+2);
-      const int shift_s=RCtoFlat(h_id,global_id,total_heads,total_global,local_id);
-      const int shift_out=RCtoFlat(h_id,0,total_heads,dimension,local_id);
-
-      for(int d=0;d<dimension;d++)
+      a+=gradients[row+d]*(qkv[y+2*width+d]-out[row+d]);
+      b+=gradients[other+d]*(qkv[x+2*width+d]-out[other+d]);
+     }
+   for(int d=0;d<dimension;d++)
+     {
+      float dq=LocalSum(p*a*qkv[y+width+d],1,temp);
+      float dk=LocalSum(r*b*qkv[y+d],1,temp);
+      float dv=LocalSum(r*gradients[other+d],1,temp);
+      if(i==0)
         {
-         float grad=0;
-
-         if(mask_future==0||local_id<=global_id)
-           {
-            float score=IsNaNOrInf(scores[shift_s],0);
-
-            if(score>0)
-               grad=IsNaNOrInf(score*gradients[shift_out+d],0);
-           }
-         grad=LocalSum(grad,1,temp);
-
-         if(local_id==0)
-            qkv_gr[shift_v+d]=grad;
+         qkv_gr[x+d]=dq;
+         qkv_gr[x+width+d]=dk;
+         qkv_gr[x+2*width+d]=dv;
         }
      }
 
-//--- query Gradient global_id -> q_id, local_id -> k_id/v_id
+//--- The diagonal bias is shared by all heads.
+   if(h==0 && i==0)
      {
-      //--- shifts
-      const int shift_q=RCtoFlat(h_id,0,total_heads,dimension,3*global_id);
-      const int shift_k=RCtoFlat(h_id,0,total_heads,dimension,3*local_id+1);
-      const int shift_v=RCtoFlat(h_id,0,total_heads,dimension,3*local_id+2);
-      const int shift_s=RCtoFlat(h_id,local_id,total_heads,total_local,global_id);
-      const int shift_out=RCtoFlat(h_id,0,total_heads,dimension,global_id);
-
-      //--- 1. Score grad
-      float grad_s=0;
-
-      if(mask_future==0||global_id<=local_id)
+      float bias=0.0f;
+      for(int j=0;j<heads;j++)
+        {
+         float score=scores[(u*heads+j)*units+u];
          for(int d=0;d<dimension;d++)
            {
-            float val=IsNaNOrInf(qkv[shift_v+d],0);
-
-            if(val==0)
-               continue;
-            grad_s+=IsNaNOrInf(qkv[shift_v+d]*gradients[shift_out+d],0);
-           }
-
-      //--- 2. SoftMax grad
-      grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-
-      if(global_id==local_id)
-         diag_bias_gr[global_id]=grad_s;
-
-      //--- 3. Query grad
-      for(int d=0;d<dimension;d++)
-        {
-         float grad=0;
-
-         if(mask_future==0||global_id<=local_id)
-           {
-            float key=IsNaNOrInf(qkv[shift_k+d],0);
-
-            if(key!=0)
-               grad=key*grad_s;
-           }
-         grad=LocalSum(grad,1,temp);
-
-         if(local_id==0)
-            qkv_gr[shift_q+d]=grad;
-        }
-     }
-
-//--- key Gradient global_id -> k_id, local_id -> score_id/v_id/dimension
-     {
-      //--- shifts
-      const int shift_k=RCtoFlat(h_id,0,total_heads,dimension,3*global_id+1);
-      const int shift_v=RCtoFlat(h_id,0,total_heads,dimension,3*local_id+2);
-      const int shift_out=RCtoFlat(h_id,0,total_heads,dimension,local_id);
-      float     grad=0;
-
-      for(int q_id=0;q_id<total_local;q_id++)
-        {
-         //--- 1. Score grad local_id -> score_id/v_id
-         float     grad_s=0;
-         const int shift_s=RCtoFlat(h_id,local_id,total_heads,total_local,q_id);
-         int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,3*q_id);
-
-         if(mask_future==0||q_id<=local_id)
-            for(int d=0;d<dimension;d++)
-              {
-               float val=IsNaNOrInf(qkv[shift_v+d],0);
-
-               if(val==0)
-                  continue;
-               grad_s+=IsNaNOrInf(val*gradients[shift_q+d],0);
-              }
-
-         //--- 2. SoftMax grad
-         grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-         BarrierLoc
-
-         if(global_id==local_id)
-            temp[0]=grad_s;
-         BarrierLoc
-         grad_s=temp[0];
-
-         //--- 3. Key grad local_id -> dimension
-         if(local_id<dimension)
-           {
-            float query=IsNaNOrInf(qkv[shift_q+local_id],0);
-
-            if(query!=0)
-               grad+=IsNaNOrInf(query*grad_s,0);
+            int index=u*width+j*dimension+d;
+            bias+=score*gradients[index]*(qkv[(3*u+2)*width+j*dimension+d]-out[index]);
            }
         }
-
-      if(local_id<dimension)
-         qkv_gr[shift_k+local_id]=IsNaNOrInf(grad,0);
+      diag_bias_gr[u]=IsNaNOrInf(bias,0.0f);
      }
   }
 //+------------------------------------------------------------------+
@@ -14818,7 +12170,7 @@ __kernel void STFS(__global const float*inputs,
    __local float temp[3];
 
 //---
-   const int shift_in=RCtoFlat(time_id,spat_id,total_times,total_spats,1);
+   const int shift_in=RCtoFlat(time_id,spat_id,total_times,total_spats,0);
    const int shift_out=RCtoFlat(time_id,spat_id,total_times,total_spats,head);
 
 //---
@@ -14877,7 +12229,7 @@ __kernel void STFSGrad(__global float*inputs_gr,
    __local float temp[5];
 
 //---
-   const int shift_in=RCtoFlat(time_id,spat_id,total_times,total_spats,1);
+   const int shift_in=RCtoFlat(time_id,spat_id,total_times,total_spats,0);
    const int shift_out=RCtoFlat(time_id,spat_id,total_times,total_spats,head);
 
 //---
@@ -14911,6 +12263,7 @@ __kernel void STFSGrad(__global float*inputs_gr,
         }
 
 //---
+   BarrierLoc
    grad=LocalSum(grad,2,temp);
    BarrierLoc
 
@@ -14946,7 +12299,7 @@ __kernel void AddToStack(__global const float*inputs,
             int shift=RCtoFlat(i*total_loc+loc_id-1,id,stack_size,dimension,var);
             inp=IsNaNOrInf(stack[shift],0);
            }
-      BarrierLoc
+      BarrierGlob
 
       if((i*total_loc+loc_id)<stack_size)
         {
@@ -14971,22 +12324,23 @@ __kernel void AggregationByTime(__global const float*inputs,
    const size_t variables=get_global_size(1);
 
 //---
-   float val=IsNaNOrInf(inputs[RCtoFlat(var,id,variables,dimension,0)],0);
-   outputs[RCtoFlat(var,id,variables,dimension,0)]=val;
-
-   for(int l=1;l<levels;l++)
+   float sum=IsNaNOrInf(inputs[var*dimension+id],0);
+   float scale=1.0f;
+   int   used=0;
+   int   window=1;
+   // The stack holds raw history in level zero of each variable.
+   for(int l=0;l<levels;l++)
      {
-      int total=1<<l;
-      int start=total-1;
-      val/=total;
-
-      for(int s=0;s<total;s++)
+      while(used<window-1&&used<stack_size)
         {
-         if(s+start>=stack_size)
-            continue;
-         val+=IsNaNOrInf(stack[RCtoFlat(var,id,variables*levels,dimension,start+s)]/total,0);
+         int shift=RCtoFlat(used,id,stack_size,dimension,var*levels);
+         sum+=IsNaNOrInf(stack[shift],0);
+         used++;
         }
-      outputs[RCtoFlat(var,id,variables,dimension,l)]=IsNaNOrInf(val,0);
+      outputs[RCtoFlat(l,id,levels,dimension,var)]=IsNaNOrInf(sum*scale,0);
+      scale*=0.5f;
+      if(window<=stack_size)
+         window*=2;
      }
   }
 //+------------------------------------------------------------------+
@@ -14994,23 +12348,24 @@ __kernel void AggregationByTime(__global const float*inputs,
 //+------------------------------------------------------------------+
 __kernel void AggregationByTimeGrad(__global float*inputs_gr,
                                     __global const float *outputs_gr,
-                                    const int            levels
+                                    const int            levels,
+                                    const int            stack_size
                                    )
   {
    const size_t id=get_global_id(0);
    const size_t var=get_global_id(1);
    const size_t dimension=get_global_size(0);
-   const size_t variables=get_global_size(1);
 
 //---
    float grad=0;
-
+   float scale=1.0f;
    for(int l=0;l<levels;l++)
      {
-      int total=1<<l;
-      grad+=IsNaNOrInf(outputs_gr[RCtoFlat(var,id,variables,dimension,l)]/total,0);
+      int shift=RCtoFlat(0,id,stack_size,dimension,var*levels+l);
+      grad+=IsNaNOrInf(outputs_gr[shift]*scale,0);
+      scale*=0.5f;
      }
-   inputs_gr[RCtoFlat(var,id,variables,dimension,0)]=IsNaNOrInf(grad,0);
+   inputs_gr[var*dimension+id]=IsNaNOrInf(grad,0);
   }
 //+------------------------------------------------------------------+
 //| GRU - Runs the gru kernel on the GPU.                            |
@@ -15075,12 +12430,12 @@ __kernel void GRU_Grad(__global const float*XH,
 //---
    float ht_grad=IsNaNOrInf(grad*z,0);
    float z_grad=IsNaNOrInf(grad*(ht-prev),0);
-   float xh_grad=Deactivation(ht_grad,ht,ActFunc_TANH);
+   float xh_grad=ht_grad*(1-ht*ht);
    float hh_grad=IsNaNOrInf(xh_grad*r,0);
    float r_grad=IsNaNOrInf(xh_grad*hh,0);
-   float xz_grad=Deactivation(z_grad,z,ActFunc_SIGMOID);
+   float xz_grad=z_grad*z*(1-z);
    float hz_grad=xz_grad;
-   float xr_grad=Deactivation(r_grad,r,ActFunc_SIGMOID);
+   float xr_grad=r_grad*r*(1-r);
    float hr_grad=xr_grad;
 
 //---
@@ -15132,10 +12487,7 @@ __kernel void ScalarToVectorGrad(__global const float*scalar,
    __local float temp[LOCAL_ARRAY_SIZE];
 
 //---
-   if(loc==0)
-      temp[0]=IsNaNOrInf(scalar[vec],0.0f);
-   BarrierLoc
-   float sc=temp[0];
+   const float sc=IsNaNOrInf(scalar[vec],0.0f);
    float sc_gr=0;
 
    for(int d=loc;d<dimension;d+=total_loc)
@@ -15323,16 +12675,12 @@ __kernel void DilatedDifferenceGrad(__global const float*feature,
    for(int sh=loc;sh<total_shifts;sh+=total_loc)
      {
       const int offset=shifts[sh];
-      int       slave=id+offset;
-
-      if(slave>=0&&slave<units)
-        {
-         //--- id — main
+      const int next=(int)id+offset;
+      const int prev=(int)id-offset;
+      if(next>=0&&next<units)
          result+=IsNaNOrInf(differences_gr[RCtoFlat(id,d,units,dimension,sh)],0.0f);
-
-         //--- id — slave
-         result-=IsNaNOrInf(differences_gr[RCtoFlat(slave,d,units,dimension,sh)],0.0f);
-        }
+      if(prev>=0&&prev<units)
+         result-=IsNaNOrInf(differences_gr[RCtoFlat(prev,d,units,dimension,sh)],0.0f);
      }
    result=LocalSum(result,1,temp);
 
@@ -15494,7 +12842,7 @@ __kernel void MixExpertsPredictGrad(__global const float4*__attribute__((aligned
    float mu_grad=grad;
    float alpha_grad=Deactivation(grad*sigma*txi,alpha,ActFunc_SoftPlus);
    float sigma_grad=Deactivation(grad*alpha*txi,sigma,ActFunc_SoftPlus);
-   float txi_grad=Deactivation(grad*sigma*alpha,txi,ActFunc_TANH);
+   float txi_grad=IsNaNOrInf(grad*sigma*alpha*(1.0f-txi*txi),0);
 
 //---
    experts_gr[id]=(float4)(mu_grad,alpha_grad,sigma_grad,txi_grad);
@@ -15593,164 +12941,68 @@ __kernel void MHFATGrad(__global const float*q,
                         __global const float *gradients,
                         const int            dimension,
                         const int            total_k,
-                        const int            mask_future
+                        const int            mask_future,
+                        __global const float *out
                        )
   {
-//--- init
-   const int global_id=get_global_id(0);
-   const int local_id=get_local_id(1);
-   const int h_id=get_global_id(2);
-   const int total_global=get_global_size(0);
-   const int total_local=get_local_size(1);
-   const int total_heads=get_global_size(2);
-
-//---
+   const int id=get_global_id(0);
+   const int lane=get_local_id(1);
+   const int lanes=get_local_size(1);
+   const int total_q=get_global_size(0);
+   const int h=get_global_id(2);
+   const int heads=get_global_size(2);
+   const int width=heads*dimension;
+   const int query=id*width+h*dimension;
    __local float temp[LOCAL_ARRAY_SIZE];
 
-//--- value Gradient global_id -> v_id, local_id -> q_id
+//--- Each lane owns a key in the current query row.
    for(int d=0;d<dimension;d++)
      {
-      for(int v_id=global_id;v_id<total_k;v_id+=total_global)
+      float sum=0.0f;
+      for(int k=lane;k<total_k;k+=lanes)
         {
-         float grad=0;
-
-         //--- shifts
-         const int shift_v=RCtoFlat(h_id,d,total_heads,dimension,2*v_id+1);
-
-         for(int q_id=0;q_id<total_global;q_id+=total_local)
-           {
-            const int shift_s=RCtoFlat(h_id,v_id,total_heads,total_k,q_id+local_id);
-            const int shift_out=RCtoFlat(h_id,d,total_heads,dimension,q_id+local_id);
-
-            if((q_id+local_id)<total_global)
-               if(mask_future==0||(q_id+local_id)<=v_id)
-                 {
-                  float score=IsNaNOrInf(scores[shift_s],0.0f);
-
-                  if(score>0)
-                     grad+=IsNaNOrInf(score*gradients[shift_out],0.0f);
-                 }
-           }
-         grad=LocalSum(grad,1,temp);
-
-         if(local_id==0)
-            kv_gr[shift_v]=grad;
-        }
-     }
-
-//--- query Gradient global_id -> q_id, local_id -> k_id/v_id
-   for(int d_q=0;d_q<dimension;d_q++)
-     {
-      //--- shifts
-      const int shift_q=RCtoFlat(h_id,d_q,total_heads,dimension,global_id);
-      const int shift_out=RCtoFlat(h_id,0,total_heads,dimension,global_id);
-      float     grad=0;
-
-      for(int id=0;id<total_k;id+=total_local)
-        {
-         int       k_id=id+local_id;
-         const int shift_k=RCtoFlat(h_id,0,total_heads,dimension,2*k_id);
-         const int shift_v=RCtoFlat(h_id,0,total_heads,dimension,2*k_id+1);
-         const int shift_s=RCtoFlat(h_id,k_id,total_heads,total_k,global_id);
-
-         //--- 1. Score grad
-         float grad_s=0;
-         float score=0;
-         float sc=0;
-
-         if(k_id<total_k)
-           {
-            if(mask_future==0||global_id<=local_id)
-               for(int d=0;d<dimension;d++)
-                 {
-                  float val=IsNaNOrInf(kv[shift_v+d],0);
-
-                  if(val==0.0f)
-                     continue;
-                  grad_s+=IsNaNOrInf(kv[shift_v+d]*gradients[shift_out+d],0);
-                 }
-            score=scores[shift_s];
-            sc=IsNaNOrInf(scale[shift_s],0.0f);
-           }
-
-         //--- 2. SoftMax grad
-         grad_s=LocalSoftMaxGrad(score,grad_s,1,temp);
-         float grad_sc=LocalSum(score*grad_s,1,temp);
-
-         if(local_id==0&&k_id<total_k)
-           {
-            if(sc!=0.0f)
-               scale_gr[shift_s]=grad_sc*log(scores[shift_s])/sc;
-            else
-               scale_gr[shift_s]=grad_sc;
-           }
-         grad_s*=sc;
-
-         //--- 3. Query grad
-         if(grad_s!=0.0f)
-            if(mask_future==0||global_id<=k_id)
+         int index=(id*heads+h)*total_k+k;
+         int key=2*k*width+h*dimension;
+         float ds=0.0f;
+         float product=0.0f;
+         if(scale[index]!=0.0f && (mask_future==0 || id<=k))
+            for(int j=0;j<dimension;j++)
               {
-               float key=IsNaNOrInf(kv[shift_k+d_q],0.0f);
-
-               if(key!=0.0f)
-                  grad+=key*grad_s;
+               ds+=gradients[query+j]*(kv[key+width+j]-out[query+j]);
+               product+=q[query+j]*kv[key+j];
               }
+         ds*=scores[index];
+         if(d==0)
+            scale_gr[index]=IsNaNOrInf(ds*product,0.0f);
+         sum+=IsNaNOrInf(ds*scale[index]*kv[key+d],0.0f);
         }
-      grad=LocalSum(grad,1,temp);
-
-      if(local_id==0)
-         q_gr[shift_q]=grad;
+      sum=LocalSum(sum,1,temp);
+      if(lane==0)
+         q_gr[query+d]=sum;
      }
 
-//--- key Gradient global_id -> k_id, local_id -> score_id/v_id/dimension
-   for(int k_id=global_id;k_id<total_k;k_id+=total_global)
+//--- Transpose the contraction without sharing writes between groups.
+   for(int k=id;k<total_k;k+=total_q)
      {
-      //--- shifts
-      const int shift_k=RCtoFlat(h_id,0,total_heads,dimension,2*k_id);
-      const int shift_v=RCtoFlat(h_id,0,total_heads,dimension,2*local_id+1);
-      const int shift_out=RCtoFlat(h_id,0,total_heads,dimension,local_id);
-      float     grad=0;
-
-      for(int q_id=0;q_id<total_global;q_id++)
+      int key=2*k*width+h*dimension;
+      for(int d=lane;d<dimension;d+=lanes)
         {
-         //--- 1. Score grad local_id -> score_id/v_id
-         float     grad_s=0;
-         const int shift_s=RCtoFlat(h_id,local_id,total_heads,total_k,q_id);
-         int       shift_q=RCtoFlat(h_id,0,total_heads,dimension,q_id);
-         float     score=0;
-         float     sc=0;
-
-         if(local_id<total_k)
+         float dk=0.0f,dv=0.0f;
+         for(int i=0;i<total_q;i++)
            {
-            if(mask_future==0||q_id<=local_id)
-               for(int d=0;d<dimension;d++)
-                 {
-                  float val=IsNaNOrInf(kv[shift_v+d],0);
-
-                  if(val==0)
-                     continue;
-                  grad_s+=IsNaNOrInf(val*gradients[shift_q+d],0);
-                 }
-            score=scores[shift_s];
-            sc=IsNaNOrInf(scale[shift_s],0.0f);
+            int index=(i*heads+h)*total_k+k;
+            if(scale[index]==0.0f || (mask_future!=0 && i>k))
+               continue;
+            int base=i*width+h*dimension;
+            float ds=0.0f;
+            for(int j=0;j<dimension;j++)
+               ds+=gradients[base+j]*(kv[key+width+j]-out[base+j]);
+            dk+=IsNaNOrInf(scores[index]*ds*scale[index]*q[base+d],0.0f);
+            dv+=IsNaNOrInf(scores[index]*gradients[base+d],0.0f);
            }
-
-         //--- 2. SoftMax grad
-         grad_s=LocalSoftMaxGrad(scores[shift_s],grad_s,1,temp);
-         grad_s*=sc;
-
-         //--- 3. Key grad local_id -> dimension
-         if(local_id<dimension)
-           {
-            float query=IsNaNOrInf(q[shift_q+local_id],0);
-
-            if(query!=0)
-               grad+=IsNaNOrInf(query*grad_s,0);
-           }
+         kv_gr[key+d]=dk;
+         kv_gr[key+width+d]=dv;
         }
-
-      if(local_id<dimension)
-         kv_gr[shift_k+local_id]=IsNaNOrInf(grad,0);
      }
   }
 //+------------------------------------------------------------------+
@@ -16005,6 +13257,7 @@ __kernel void MHFlashAttentionGrad(__global const float*query,
    const int     d_id=get_local_id(1);
    const int     h_id=get_global_id(2);
    const int     total_heads=get_global_size(2);
+   const float   scale=sqrt((float)dimension);
    __local float temp[LOCAL_ARRAY_SIZE];
 
 //--- query gradient: dQ[q, d]
@@ -16028,7 +13281,7 @@ __kernel void MHFlashAttentionGrad(__global const float*query,
          const int   shift_v=RCtoFlat(h_id+total_heads,d_id,2*total_heads,dimension,k_id);
          const float k_d=IsNaNOrInf(key_value[shift_k],0.0f);
          const float v_d=IsNaNOrInf(key_value[shift_v],0.0f);
-         const float s=LocalSum(IsNaNOrInf(q_d*k_d,0.0f),1,temp)/sqrt((float)dimension);
+         const float s=LocalSum(IsNaNOrInf(q_d*k_d,0.0f),1,temp)/scale;
          const float p=IsNaNOrInf(exp(clamp(s-lse,-120.0f,0.0f)),0.0f);
 
          if(p==0.0f)
@@ -16037,7 +13290,7 @@ __kernel void MHFlashAttentionGrad(__global const float*query,
          const float ds=IsNaNOrInf(p*(dp-D),0.0f);
          grad_q+=IsNaNOrInf(k_d*ds,0.0f);
         }
-      query_gr[shift_q]=IsNaNOrInf(grad_q,0.0f);
+      query_gr[shift_q]=IsNaNOrInf(grad_q/scale,0.0f);
      }
 
 //--- key & Value gradients: dK[k, d], dV[k, d]
@@ -16062,7 +13315,7 @@ __kernel void MHFlashAttentionGrad(__global const float*query,
          const float g_d=IsNaNOrInf(output_gr[shift_q],0.0f);
          const float o_d=IsNaNOrInf(output[shift_q],0.0f);
          const float D=LocalSum(IsNaNOrInf(g_d*o_d,0.0f),1,temp);
-         const float s=LocalSum(IsNaNOrInf(q_d*k_d,0.0f),1,temp)/sqrt((float)dimension);
+         const float s=LocalSum(IsNaNOrInf(q_d*k_d,0.0f),1,temp)/scale;
          const float p=IsNaNOrInf(exp(clamp(s-lse,-120.0f,0.0f)),0.0f);
 
          if(p==0.0f)
@@ -16072,7 +13325,7 @@ __kernel void MHFlashAttentionGrad(__global const float*query,
          grad_k+=IsNaNOrInf(q_d*ds,0.0f);
          grad_v+=IsNaNOrInf(p*g_d,0.0f);
         }
-      key_value_gr[shift_k]=IsNaNOrInf(grad_k,0.0f);
+      key_value_gr[shift_k]=IsNaNOrInf(grad_k/scale,0.0f);
       key_value_gr[shift_v]=IsNaNOrInf(grad_v,0.0f);
      }
   }
@@ -16213,6 +13466,7 @@ __kernel void MHFlashSTCAGrad(__global const float*query,
                               const int            mask_future
                              )
   {
+   const float scale=sqrt((float)dimension);
    const int id=get_global_id(0);
    const int local_id=get_local_id(1);
    const int h_id=get_global_id(2);
@@ -16284,9 +13538,9 @@ __kernel void MHFlashSTCAGrad(__global const float*query,
                                         ),0.0f);
                dp+=IsNaNOrInf(dot(g_d,x_d),0.0f);
               }
-            score/=sqrt((float)dimension);
+            score/=scale;
             const float p=IsNaNOrInf(exp(clamp(score-lse,-120.0f,0.0f)),0.0f);
-            ds=IsNaNOrInf(p*(dp-D),0.0f);
+            ds=IsNaNOrInf(p*(dp-D)/scale,0.0f);
            }
 
          for(int d=0;d<dimension;d+=4)
@@ -16370,10 +13624,10 @@ __kernel void MHFlashSTCAGrad(__global const float*query,
                                         ),0.0f);
                D+=IsNaNOrInf(dot(g_d,o_d),0.0f);
               }
-            const float p=IsNaNOrInf(exp(clamp(score-lse,-120.0f,0.0f)),0.0f);
+            p=IsNaNOrInf(exp(clamp(score/scale-lse,-120.0f,0.0f)),0.0f);
 
             if(p!=0.0f)
-               ds=IsNaNOrInf(p*(dp-D),0.0f);
+               ds=IsNaNOrInf(p*(dp-D)/scale,0.0f);
            }
 
          //---
@@ -16575,9 +13829,6 @@ __kernel void INFNetBGU(__global const float2*scal_and_shift,
          inputs=scenarios;
          outputs=scenarios_out;
          units=scenarios_units;
-
-         if(id_n<units)
-            ss=scal_and_shift[RCtoFlat(sequence_vars+1+id_n,d,sequence_vars+scenarios_units+1,dimension,0)];
         }
 
 //---
@@ -16586,6 +13837,12 @@ __kernel void INFNetBGU(__global const float2*scal_and_shift,
 
    for(int i=id_n;i<units;i+=total_n)
      {
+      if(v>sequence_vars)
+        {
+         int index=RCtoFlat(sequence_vars+1+i,d,sequence_vars+scenarios_units+1,dimension,0);
+         ss=IsNaNOrInf2(scal_and_shift[index],(float2)0);
+         sig_a=fActivation(ss.s0,ActFunc_SIGMOID);
+        }
       int   shift=RCtoFlat(i,d,units,dimension,var);
       float val=IsNaNOrInf(inputs[shift],0);
       val=IsNaNOrInf(val*(1+sig_a)+ss.s1,0);
@@ -16660,23 +13917,28 @@ __kernel void INFNetBGUGrad(__global const float2*scal_and_shift,
          grad_out=scenarios_out_grad;
          units=scenarios_units;
          scenarios_mode=true;
-
-         if(id_n<units)
-           {
-            ss_idx=RCtoFlat(sequence_vars+1+id_n,d,ss_rows,dimension,0);
-            ss=IsNaNOrInf2(scal_and_shift[ss_idx],(float2)0);
-           }
         }
-   const float sig_a=fActivation(ss.s0,ActFunc_SIGMOID);
+   float sig_a=fActivation(ss.s0,ActFunc_SIGMOID);
    float       d_alpha_acc=0.0f;
    float       d_beta_acc=0.0f;
 
    for(int i=id_n;i<units;i+=total_n)
      {
+      if(scenarios_mode)
+        {
+         ss_idx=RCtoFlat(sequence_vars+1+i,d,ss_rows,dimension,0);
+         ss=IsNaNOrInf2(scal_and_shift[ss_idx],(float2)0);
+         sig_a=fActivation(ss.s0,ActFunc_SIGMOID);
+        }
       int   shift=RCtoFlat(i,d,units,dimension,var);
       float x=IsNaNOrInf(inputs[shift],0.0f);
       float dy=IsNaNOrInf(grad_out[shift],0.0f);
       grad_in[shift]=IsNaNOrInf(dy*(1+sig_a),0.0f);
+      if(scenarios_mode)
+        {
+         scal_and_shift_grad[ss_idx]=(float2)(dy*x*sig_a*(1-sig_a),dy);
+         continue;
+        }
       d_alpha_acc+=dy*x;
       d_beta_acc+=dy;
      }
@@ -16687,14 +13949,10 @@ __kernel void INFNetBGUGrad(__global const float2*scal_and_shift,
 
       if(get_local_id(0)==0)
         {
-         sums.s0=Deactivation(sums.s0,sig_a,ActFunc_SIGMOID);
+         sums.s0*=sig_a*(1-sig_a);
          scal_and_shift_grad[ss_idx]=sums.lo;
         }
      }
-   else
-      if(id_n<units)
-         scal_and_shift_grad[ss_idx]=(float2)(Deactivation(d_alpha_acc,sig_a,ActFunc_SIGMOID),
-                                              IsNaNOrInf(d_beta_acc,0.0f));
   }
 //+------------------------------------------------------------------+
 //| MHCrossAttvsSim - Implements the mh cross attvs sim kernel on... |
@@ -16921,7 +14179,6 @@ __kernel void MHCrossAttvsSimGrad(__global const float*query,
 
          if(x_id<total_X)
            {
-            float score=0.0f;
             float dot_go_v=0.0f;
             float dot_gs_p=0.0f;
 
@@ -16969,11 +14226,11 @@ __kernel void MHCrossAttvsSimGrad(__global const float*query,
               }
             score/=sqrt((float)dimension);
             score=IsNaNOrInf(exp(score-lse),0.0f);
-            grad_score=IsNaNOrInf(score*(dot_go_v+dot_gs_p-D),0.0f);
+            //--- Keep the threshold surrogate separate from the centered logit gradient.
+            const float dp=dot_go_v+dot_gs_p;
+            grad_lev-=IsNaNOrInf(score*(dp-D),0.0f);
+            grad_score=IsNaNOrInf(score*((score>=threshold?dp:0.0f)-D),0.0f);
            }
-
-         //--- surrogate gradient for threshold: -sign(level) * sum(grad_score)
-         grad_lev-=grad_score;
 
          //--- grad_query += grad_score * inv_sqrt_d * key
          for(int d=0;d<dimension;d+=4)
@@ -17018,6 +14275,8 @@ __kernel void MHCrossAttvsSimGrad(__global const float*query,
    for(int id2=0;id2<total_X;id2+=total_q)
      {
       const int x_id=id2+id;
+      if(x_id>=total_X)
+         break;
       const int shift_x=RCtoFlat(h_id,0,total_heads,dimension,x_id);
       float     grad_k=0.0f;
       float     grad_v=0.0f;
@@ -17098,8 +14357,10 @@ __kernel void MHCrossAttvsSimGrad(__global const float*query,
             score/=sqrt((float)dimension);
             score=IsNaNOrInf(exp(score-lse),0.0f);
 
-            if(score>0.0f)
-               grad_score=IsNaNOrInf(score*(dot_go_v+dot_gs_p-D),0.0f);
+            //--- Rejected entries still participate in the softmax denominator.
+            grad_score=IsNaNOrInf(score*((score>=threshold?dot_go_v+dot_gs_p:0.0f)-D),0.0f);
+            if(score<threshold)
+               score=0.0f;
            }
 
          //--- grad_key   += grad_score * inv_sqrt_d * query
@@ -17166,84 +14427,38 @@ __kernel void MarketStateDensity(__global const float*sequence,
                                  const float    quant_step
                                 )
   {
-//--- features
    const uint feature=get_global_id(0);
    const uint dimension=get_global_size(0);
+   const uint lane=get_local_id(1);
+   const uint lanes=get_local_size(1);
+   const uint variable=get_global_id(2);
+   const uint bins=2*quantiles+1;
+   __local uint counts[LOCAL_ARRAY_SIZE];
+   if(sequence_size==0 || !(quant_step>0))
+      return;
+   const uint start=RCtoFlat(0,feature,sequence_size,dimension,variable);
+   const float current=IsNaNOrInf(sequence[start],0.0f);
 
-//--- local worker index
-   const uint lid=get_local_id(1);
-
-//--- local size over sequence axis
-   const uint local_n=get_local_size(1);
-
-//--- total quantiles
-   const int bins=2*quantiles+1;
-
-//--- variables
-   const uint var=get_global_id(2);
-   const uint variables=get_global_size(2);
-
-//---
-   __local float4 Temp[LOCAL_ARRAY_SIZE];
-
-//--- current state reference
-   if(lid==0)
-      Temp[0].s0=IsNaNOrInf(sequence[RCtoFlat(0,feature,sequence_size,dimension,var)],0.0f);
-   BarrierLoc;
-   const float current=Temp[0].s0;
-
-//--- iterate through sequence
-   uint count=0;
-
-   for(uint i=0;i<sequence_size;i+=local_n)
+//--- Tile the histogram independently of the number of workers.
+   for(uint base=0;base<bins;base+=LOCAL_ARRAY_SIZE)
      {
-      int q=bins+2;
-
-      if(i+lid<sequence_size)
+      uint width=min(bins-base,(uint)LOCAL_ARRAY_SIZE);
+      for(uint j=lane;j<width;j+=lanes)
+         counts[j]=0;
+      BarrierLoc
+      for(uint i=lane;i<sequence_size;i+=lanes)
         {
-         const float value=IsNaNOrInf(sequence[RCtoFlat(i+lid,feature,sequence_size,dimension,var)],0.0f);
-
-         //--- deviation from current state
-         const float diff=current-value;
-
-         //--- quantization
-         q=(int)floor(diff/quant_step);
-
-         //--- center shift
-         q+=(int)quantiles;
-
-         //--- clamp
-         q=clamp(q,0,bins-1);
+         float value=IsNaNOrInf(sequence[start+i*dimension],0.0f);
+         float offset=floor((current-value)/quant_step);
+         uint bin=(uint)clamp(offset+quantiles,0.0f,(float)(bins-1));
+         if(bin>=base && bin<base+width)
+            atomic_inc(counts+(bin-base));
         }
-
-      //--- accumulate
-      for(int b=0;b<bins;b+=4)
-        {
-         float4 b4=(float4)0.0f;
-
-         switch(q-b)
-           {
-            case 0:
-               b4.s0=1;
-               break;
-            case 1:
-               b4.s1=1;
-               break;
-            case 2:
-               b4.s2=1;
-               break;
-            case 3:
-               b4.s3=1;
-               break;
-           }
-         BarrierLoc;
-         count+=(uint)vget4(LocalSum4(b4,1,Temp),lid-b);
-        }
+      BarrierLoc
+      for(uint j=lane;j<width;j+=lanes)
+         distribution[RCtoFlat(base+j,feature,bins,dimension,variable)]=(float)counts[j]/sequence_size;
+      BarrierLoc
      }
-
-//--- normalization and save
-   if(lid<bins)
-      distribution[RCtoFlat(lid,feature,bins,dimension,var)]=((float)count/sequence_size);
   }
 //+------------------------------------------------------------------+
 //| NLLGrad - Computes the nll grad gradient contributions on the... |
@@ -17851,14 +15066,17 @@ __kernel void RAGNearestPair(__global const float*centroids,
             current=candidate;
         }
      }
+   if(lanes>LOCAL_ARRAY_SIZE)
+      return;
    best[lane]=current;
-   BarrierLoc;
+   BarrierLoc
 
-   for(int stride=lanes>>1;stride>0;stride>>=1)
+   for(int active=lanes;active>1;active=(active+1)/2)
      {
-      if(lane<stride&&RAGNearestBefore(best[lane+stride],best[lane]))
+      int stride=(active+1)/2;
+      if(lane<active-stride&&RAGNearestBefore(best[lane+stride],best[lane]))
          best[lane]=best[lane+stride];
-      BarrierLoc;
+      BarrierLoc
      }
 
    if(lane==0&&batch>=0&&batch<batch_count)
@@ -18278,14 +15496,15 @@ __kernel void CogDriverRankTCMInsertPending(__global float*memory,
       int   best_min_age=0;
       float best_min_score=MAX_VALUE;
 
-      for(int i=0;i<lsize;i++)
+      for(int i=0;i<step;i++)
         {
          if(invalid_slot[i]<best_invalid)
             best_invalid=invalid_slot[i];
 
          if(min_slot[i]>=0&&
             (best_min_slot<0||min_score[i]<best_min_score||
-             (min_score[i]==best_min_score&&min_age[i]<best_min_age)))
+             (min_score[i]==best_min_score&&(min_age[i]>best_min_age||
+              (min_age[i]==best_min_age&&min_slot[i]<best_min_slot)))))
            {
             best_min_slot=min_slot[i];
             best_min_score=min_score[i];
@@ -26510,7 +23729,9 @@ __kernel void DPCCCompositePublish(__global const float *plans,
                error=5;
            }
       //--- native neutral-zero guards cannot authorize a corrupted computation.
-      if(scores[m]==0&&terms[0]!=0)
+      // Reject inconsistent scores before selecting a plan.
+      float scale=fmax(1.0f,fmax(fabs(scores[m]),fabs(terms[0])));
+      if(!isfinite(terms[0]) || fabs(scores[m]-terms[0])>8.0f*FLT_EPSILON*scale)
          error=5;
       for(uint i=0; i<H * 6; i++)
          if(!isfinite(plans[m * H * 6+i]))
@@ -26992,7 +24213,7 @@ __kernel void DPCCDenoiserFrameCondition(__global const float*source,
       float contribution=0.0f;
 
       if(n<109)
-         contribution=account[n]*profile[109+n];
+         contribution=account[n]/profile[109+n];
       else if(n<109+token_scalars)
          contribution=tokens[n-109];
       else

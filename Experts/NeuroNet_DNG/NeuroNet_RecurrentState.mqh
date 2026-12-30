@@ -930,6 +930,15 @@ bool CNeuronLSTMOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
      }
 
 //---
+//--- Snapshot the state before any work group updates the output.
+   uint copy_offset[]={0};
+   uint copy_size[]={Neurons()};
+   setBuffer(def_k_CopyBufferRaw,def_k_copy_raw_source,getOutputIndex())
+   setBuffer(def_k_CopyBufferRaw,def_k_copy_raw_destination,m_iHiddenState)
+   setArgument(def_k_CopyBufferRaw,def_k_copy_raw_total,(int)Neurons())
+   kernelExecute(def_k_CopyBufferRaw,copy_offset,copy_size)
+
+   setBuffer(def_k_LSTM_FeedForward,def_k_lstmff_hidden_state,m_iHiddenState)
    setBuffer(def_k_LSTM_FeedForward,def_k_lstmff_inputs,NeuronOCL.getOutputIndex())
    setBuffer(def_k_LSTM_FeedForward,def_k_lstmff_concatenated,m_iConcatenated)
    setArgument(def_k_LSTM_FeedForward,def_k_lstmff_inputs_size,m_iInputs)
@@ -1059,7 +1068,7 @@ bool CNeuronLSTMOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_inputs,NeuronOCL.getOutputIndex())
    setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_inputs_gradient,NeuronOCL.getGradientIndex())
    setArgument(def_k_LSTM_HiddenGradient,def_k_lstmhg_inputs_size,m_iInputs)
-   setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_output,getOutputIndex())
+   setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_concatenated,m_iConcatenated)
    setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_weeights,m_cWeightsLSTM.GetIndex())
    setBuffer(def_k_LSTM_HiddenGradient,def_k_lstmhg_weights_gradient,m_iWeightsGradient)
    kernelExecuteLoc(def_k_LSTM_HiddenGradient,global_work_offset,global_work_size,local_work_size)
@@ -1096,7 +1105,7 @@ bool CNeuronLSTMOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b1,b1)
    setArgument(def_k_LSTM_UpdateWeightsAdam,def_k_lstmuw_b2,b2)
    uint global_work_offset[]={0,0};
-   uint global_work_size[]={(m_iInputs+Neurons())/m_iVariables+1,Neurons()/m_iVariables};
+   uint global_work_size[]={m_iInputs+Neurons()/m_iVariables+1,4*(Neurons()/m_iVariables)};
    if(!OpenCL.PrepareAdamGradient(m_iWeightsGradient,global_work_size[0]*global_work_size[1]))
      {
       ReturnFalse

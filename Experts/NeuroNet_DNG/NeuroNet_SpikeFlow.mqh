@@ -2460,6 +2460,7 @@ bool CNeuronSSAM::SpikeMHAttentionGrad(void)
    setBuffer(kernel,def_k_smhat_gr_gradients,cMHAttentionOut.getGradientIndex())
    setArgument(kernel,def_k_smhat_gr_dimension,int(iDimension))
    setArgument(kernel,def_k_smhat_gr_mask_future,int(bMaskFuture))
+   setBuffer(kernel,def_k_smhat_gr_out,cMHAttentionOut.getOutputIndex())
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!cQKV.getGradient().BufferRead())
@@ -6155,6 +6156,7 @@ bool CNeuronMultiScaleStackCorrelation::AggregationByTimeGrad(CNeuronBaseOCL*Neu
    setBuffer(kernel,def_k_agtg_inputs_gr,NeuronOCL.getGradientIndex())
    setBuffer(kernel,def_k_agtg_outputs_gr,cStack.getGradientIndex())
    setArgument(kernel,def_k_agtg_levels,(int)GetLevels())
+   setArgument(kernel,def_k_agtg_stack_size,(int)cStack.GetStackSize())
    kernelExecute(kernel,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!NeuronOCL.getGradient().BufferRead())

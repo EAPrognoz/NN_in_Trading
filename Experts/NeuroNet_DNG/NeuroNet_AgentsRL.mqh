@@ -2059,7 +2059,7 @@ bool CNeuronSoftActorCritic::feedForward(CNeuronBaseOCL*NeuronOCL)
 
    for(int i=0;i<actions;i++)
      {
-      float probability=(float)MathRand()/32767.0f;
+      float probability=(float)MathRand()/32768.0f;
       cRandomize.Update(i,probability);
      }
 
@@ -2101,6 +2101,11 @@ bool CNeuronSoftActorCritic::calcAlphaGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
 //---
+   if(NeuronOCL.Neurons()!=1 && NeuronOCL.Neurons()<Neurons())
+     {
+      ReturnFalse
+     }
+   setArgument(def_k_SAC_AlphaGradients,def_k_sac_alg_critic_size,(int)NeuronOCL.Neurons())
    uint global_work_offset[1]={0};
    uint global_work_size[1]={Neurons()};
    setBuffer(def_k_SAC_AlphaGradients,def_k_sac_alg_outputs,cAlphas.getOutputIndex())

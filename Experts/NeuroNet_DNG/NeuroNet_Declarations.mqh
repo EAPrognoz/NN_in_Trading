@@ -4811,6 +4811,9 @@ protected:
 
    //--- batch count
    int iBatchCount;
+   int m_forward_batch;
+   float m_input_scale;
+   long m_warmup_steps;
 
    //--- container of method parameters
    CBufferFloat *BatchOptions;
@@ -6225,7 +6228,7 @@ protected:
    virtual bool updateInputWeights(CNeuronBaseOCL*NeuronOCL);
    virtual bool calcInputGradients(CNeuronBaseOCL*prevLayer);
    virtual bool XCiTInsideGradients(CBufferFloat*qkv,CBufferFloat*qkvg,
-                                    CBufferFloat *score,CBufferFloat*aog);
+                                    CBufferFloat *score,CBufferFloat*aog,CBufferFloat*score_g);
    virtual bool BatchNormInsideGradient(CBufferFloat*inputs,CBufferFloat*inputs_g,
                                         CBufferFloat *options,CBufferFloat*out,
                                         CBufferFloat *out_g,ENUM_ACTIVATION activation);
@@ -10846,7 +10849,7 @@ protected:
                                          const int scores,CNeuronBaseOCL*out,
                                          const int units,const int heads,
                                          const int units_kv,const int heads_kv,
-                                         const int dimension);
+                                         const int dimension,const int pos_bias=-1);
 
    //---
    virtual bool feedForward(CNeuronBaseOCL*NeuronOCL)override;
@@ -18198,6 +18201,7 @@ class CNeuronSAttentNorm:public CNeuronTransposeOCL
   {
 protected:
    CNeuronTransposeOCL cTranspose;
+   CNeuronBaseOCL      cSpatialScores;
    CNeuronBaseOCL      cAttention;
    CNeuronSoftMaxOCL   cSoftMax;
    CNeuronBaseOCL      cMeans;

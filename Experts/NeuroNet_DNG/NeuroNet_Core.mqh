@@ -419,9 +419,9 @@ int COpenCLMy::GradientArgument(const int kernel) const
       case def_k_UpdateWeightsMomentum: return(7);
       case def_k_UpdateWeightsAdam: return(9);
       case def_k_UpdateWeightsLS: return(8);
-      case def_k_UpdateWeightsConvMomentum: return(10);
-      case def_k_UpdateWeightsConvAdam: return(12);
-      case def_k_UpdateWeightsConvLS: return(11);
+      case def_k_UpdateWeightsConvMomentum: return(11);
+      case def_k_UpdateWeightsConvAdam: return(13);
+      case def_k_UpdateWeightsConvLS: return(12);
       case def_k_UpdateBatchOptionsMomentum: return(4);
       case def_k_UpdateBatchOptionsAdam: return(5);
       case def_k_UWMultiModels: return(10);
@@ -434,7 +434,7 @@ int COpenCLMy::GradientArgument(const int kernel) const
       case def_k_UpdateWeightsComplexConvMomentum: return(11);
       case def_k_UpdateWeightsComplexConvAdam: return(13);
       case def_k_UpdateWeightsAdamMini: return(8);
-      case def_k_UpdateWeightsConvAdamMini: return(10);
+      case def_k_UpdateWeightsConvAdamMini: return(11);
       case def_k_UpdateWeightsMHConvAdam: return(14);
       case def_k_UpdateWeightsMultWinConvAdam: return(13);
       case def_k_UpdateWeightsMultWinConvAdamWPad: return(14);
@@ -18941,6 +18941,7 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
@@ -18960,6 +18961,7 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
@@ -18967,18 +18969,19 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          t++;
          break;
       case LS:
-         global_work_size[0]=iWindow+1;
+         global_work_size[0]=(iWindow+1)*iVariables;
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_w,WeightsConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_g,getGradientIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_i,NeuronOCL.getOutputIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_xg,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_xx,SecondMomentumConv.GetIndex())
-         setArgument(def_k_UpdateWeightsConvLS,def_k_uwls_inputs,NeuronOCL.Neurons())
+         setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_inputs,NeuronOCL.Neurons()/iVariables)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_l,lr)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_update,(int)(t>=iBatch))
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
@@ -19001,6 +19004,7 @@ bool CNeuronConvOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b1,b1)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b2,b2)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
 
          //---Comment(com+"\n "+(string)__LINE__+"-"__FUNCTION__);
@@ -19060,6 +19064,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvMomentum,def_k_uwcm_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
          kernelExecute(def_k_UpdateWeightsConvMomentum,global_work_offset,global_work_size)
          break;
@@ -19078,24 +19083,26 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvAdam,def_k_uwca_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
          kernelExecute(def_k_UpdateWeightsConvAdam,global_work_offset,global_work_size)
          t++;
          break;
 
       case LS:
-         global_work_size[0]=iWindow+1;
+         global_work_size[0]=(iWindow+1)*iVariables;
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_w,WeightsConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_g,getGradientIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_i,source.GetIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_xg,FirstMomentumConv.GetIndex())
          setBuffer(def_k_UpdateWeightsConvLS,def_k_uwcls_matrix_xx,SecondMomentumConv.GetIndex())
-         setArgument(def_k_UpdateWeightsConvLS,def_k_uwls_inputs,inputs)
+         setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_inputs,inputs)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_l,lr)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_update,(int)(t>=iBatch))
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_window_in,(int)iWindow)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_window_out,(int)iWindowOut)
          setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvLS,def_k_uwcls_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
          kernelExecute(def_k_UpdateWeightsConvLS,global_work_offset,global_work_size)
 
@@ -19117,6 +19124,7 @@ bool CNeuronConvOCL::UpdateInputWeightsBuffer(CBufferFloat*source)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b1,b1)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_b2,b2)
          setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_step,(int)iStep)
+         setArgument(def_k_UpdateWeightsConvAdamMini,def_k_wucam_units,(int)(Output.Total()/(iWindowOut*iVariables)))
          ResetLastError();
          kernelExecuteLoc(def_k_UpdateWeightsConvAdamMini,global_work_offset_am,global_work_size_am,local_work_size_am)
          t++;
@@ -21279,7 +21287,7 @@ bool CNeuronDropoutOCL::SetOpenCLChecked(COpenCLMy*obj)
 //+------------------------------------------------------------------+
 //| CNeuronBatchNormOCL - Constructor: initializes the...            |
 //+------------------------------------------------------------------+
-CNeuronBatchNormOCL::CNeuronBatchNormOCL(void):iBatchSize(1)
+CNeuronBatchNormOCL::CNeuronBatchNormOCL(void):iBatchSize(1),m_forward_batch(0),m_input_scale(1.0f),m_warmup_steps(0)
   {
    PrevLayer=NULL;
    BatchOptions=NULL;
@@ -21611,6 +21619,7 @@ bool CNeuronBatchNormOCL::Init(uint numOutputs,
      }
 
    iBatchCount=1;
+   m_warmup_steps=0;
 
 //---
    return(true);
@@ -21662,6 +21671,8 @@ bool CNeuronBatchNormOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
    uint global_work_size[1];
    global_work_size[0]=Neurons();
    iBatchCount=MathMin(iBatchCount,iBatchSize);
+   m_forward_batch=(bTrain?iBatchCount:0);
+   m_input_scale=1.0f;
    setBuffer(def_k_BatchFeedForward,def_k_bff_inputs,NeuronOCL.getOutputIndex())
    setBuffer(def_k_BatchFeedForward,def_k_bff_options,BatchOptions.GetIndex())
    setBuffer(def_k_BatchFeedForward,def_k_bff_output,Output.GetIndex())
@@ -21712,7 +21723,8 @@ bool CNeuronBatchNormOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_CalcHiddenGradientBatch,def_k_bchg_matrix_g,Gradient.GetIndex())
    setBuffer(def_k_CalcHiddenGradientBatch,def_k_bchg_matrix_ig,NeuronOCL.getGradientIndex())
    setArgument(def_k_CalcHiddenGradientBatch,def_k_bchg_activation,NeuronOCL.Activation())
-   setArgument(def_k_CalcHiddenGradientBatch,def_k_bchg_batch,(int)iBatchCount)
+   setArgument(def_k_CalcHiddenGradientBatch,def_k_bchg_batch,m_forward_batch)
+   setArgument(def_k_CalcHiddenGradientBatch,def_k_bchg_input_scale,m_input_scale)
    setArgument(def_k_CalcHiddenGradientBatch,def_k_bchg_optimization,(int)optimization)
    ResetLastError();
    kernelExecute(def_k_CalcHiddenGradientBatch,global_work_offset,global_work_size)
@@ -21745,8 +21757,13 @@ bool CNeuronBatchNormOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
       ReturnFalse
      }
 
-   if(iBatchCount<100*iBatchSize)
-      return(true);
+   // The observation count saturates at the batch size.
+   if(m_warmup_steps<(long)100*iBatchSize)
+     {
+      m_warmup_steps++;
+      if(m_warmup_steps<(long)100*iBatchSize)
+         return(true);
+     }
 
    uint global_work_offset[1]={0};
    uint global_work_size[1];
@@ -21851,6 +21868,7 @@ bool CNeuronBatchNormOCL::Load(const int file_handle)
      }
 
    iBatchCount=iBatchSize;
+   m_warmup_steps=(t>0?(long)100*iBatchSize:0);
 
 //---
    return(true);
@@ -23911,6 +23929,8 @@ bool CNeuronEmbeddingOCL::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_EmbeddingHiddenGradient,def_k_ehg_weights,WeightsEmbedding.GetIndex())
    setBuffer(def_k_EmbeddingHiddenGradient,def_k_ehg_windows,i_WindowsBuffer)
    setArgument(def_k_EmbeddingHiddenGradient,def_k_ehg_window_out,i_WindowOut)
+   setBuffer(def_k_EmbeddingHiddenGradient,def_k_ehg_outputs,getOutputIndex())
+   setArgument(def_k_EmbeddingHiddenGradient,def_k_ehg_embeddings,(int)a_Windows.Size())
 
 //---
    uint global_work_offset[1]={0};
@@ -23944,6 +23964,7 @@ bool CNeuronEmbeddingOCL::updateInputWeights(CNeuronBaseOCL*NeuronOCL)
    setBuffer(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_matrix_v,SecondMomentumEmbed.GetIndex())
    setBuffer(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_windows,i_WindowsBuffer)
    setArgument(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_window_out,i_WindowOut)
+   setBuffer(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_outputs,getOutputIndex())
    setArgument(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_learning_rate,lr)
    setArgument(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_b1,b1)
    setArgument(def_k_EmbeddingUpdateWeightsAdam,def_k_euw_b2,b2)
@@ -24499,6 +24520,8 @@ bool CNeuronPositionEncoder::feedForward(CNeuronBaseOCL*NeuronOCL)
    setArgument(def_k_MatrixSum,def_k_sum_shift_in1,0.0f)
    setArgument(def_k_MatrixSum,def_k_sum_shift_in2,0.0f)
    setArgument(def_k_MatrixSum,def_k_sum_shift_out,0.0f)
+   setBuffer(def_k_MatrixSum,def_k_sum_numeric_flags,Output.GetIndex())
+   setArgument(def_k_MatrixSum,def_k_sum_flags_enabled,0)
    kernelExecute(def_k_MatrixSum,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!Output.BufferRead())
@@ -26560,6 +26583,12 @@ bool CNeuronBaseOCL::DeActivation(CBufferFloat*inputs,CBufferFloat*inputs_gr,CBu
      }
 
 //---
+   //--- GELU is not invertible on the negative branch.
+   if(activat==GELU&&inputs.DerivativeFunction(activat)!=GELU_PREACTIVATION)
+     {
+      ReturnFalseEx("Missing GELU preactivation")
+     }
+
    uint global_work_offset[1]={0};
    uint global_work_size[1]={inputs.Total()};
    ResetLastError();
@@ -27348,6 +27377,8 @@ bool CNeuronBatchNormWithNoise::feedForward(CNeuronBaseOCL*NeuronOCL)
 //---
    iBatchCount=MathMin(iBatchCount,iBatchSize);
    float noise_alpha=float(1.0-MathRand()/32767.0*0.01);
+   m_forward_batch=iBatchCount;
+   m_input_scale=(float)MathSqrt(noise_alpha);
 
 //---
    uint global_work_offset[1]={0};
@@ -27699,6 +27730,7 @@ bool CNeuronConvSAMOCL::calcEpsilonWeights(CNeuronBaseOCL*NeuronOCL)
    setArgument(kernel,def_k_epswconv_rho,fRho)
    setArgument(kernel,def_k_epswconv_inputs,int(NeuronOCL.Neurons()/iVariables))
    setArgument(kernel,def_k_epswconv_step,int(iStep))
+   setArgument(kernel,def_k_epswconv_total,int(Output.Total()/(iWindowOut*iVariables)))
 
 //---
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
@@ -29170,6 +29202,7 @@ bool CNeuronTopKGates::Init(uint numOutputs,
       ReturnFalse
      }
 
+   iK=(int)MathMax(1,MathMin(top_k,gates));
    SetHeads(units_count);
 
    if(!cProjection.Init(0,0,OpenCL,window,window,2*gates,units_count,1,optimization,iBatch))
@@ -29312,7 +29345,7 @@ bool CNeuronTopKGates::Load(const int file_handle)
       ReturnFalse
      }
 
-   iK=FileReadInteger(file_handle);
+   iK=MathMax(1,FileReadInteger(file_handle));
 
 //---
    if(!cbNoise.BufferInit(Neurons(),0)||

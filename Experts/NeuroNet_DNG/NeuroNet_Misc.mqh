@@ -609,7 +609,7 @@ bool CNeuronConcatenate::updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloa
    float lt=lr;
    ResetLastError();
 
-   switch(NeuronOCL.Optimization())
+   switch(optimization)
      {
       case SGD:
          setBuffer(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_matrix_w,ConcWeights.GetIndex())
@@ -618,7 +618,7 @@ bool CNeuronConcatenate::updateInputWeights(CNeuronBaseOCL*NeuronOCL,CBufferFloa
          setBuffer(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_matrix_i2,SecondInput.GetIndex())
          setBuffer(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_matrix_dw,ConcDeltaWeights.GetIndex())
          setArgument(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_inputs1,NeuronOCL.Neurons())
-         setArgument(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_inputs1,i_SecondInputs)
+         setArgument(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_inputs2,i_SecondInputs)
          setArgument(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_learning_rates,lr)
          setArgument(def_k_ConcatUpdWeightsMomentum,def_k_cuwm_momentum,alpha)
          ResetLastError();
@@ -2143,6 +2143,7 @@ bool CNeuronHyperProjection::calcInputGradients(CNeuronBaseOCL*prevLayer)
 //---
    uint global_work_offset[2]={0,0};
    uint global_work_size[2]={iUnits,iWindow};
+   uint local_work_size[2]={1,iWindow};
    int  kernel=def_k_HyperProjectionGrad;
    ResetLastError();
    setBuffer(kernel,def_k_lpg_inputs,prevLayer.getOutputIndex())
@@ -2150,7 +2151,7 @@ bool CNeuronHyperProjection::calcInputGradients(CNeuronBaseOCL*prevLayer)
    setBuffer(kernel,def_k_lpg_outputs_gr,getGradientIndex())
 
 //---
-   kernelExecute(kernel,global_work_offset,global_work_size)
+   kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!prevLayer.getGradient().BufferRead())
      {

@@ -903,6 +903,7 @@ union uaLongChar
 #define  def_k_uwcls_window_out   9
 /// Step size
 #define  def_k_uwcls_step         10
+#define  def_k_uwcls_units        11
 //---@}
 //---@}
 //---
@@ -937,6 +938,7 @@ union uaLongChar
 #define  def_k_aout_inputs        2
 /// Output tesor
 #define  def_k_aout_out           3
+#define  def_k_aout_weighted      4
 //---
 /// Index of the kernel for calculation Sum of 2 matrix with multiplyer (#SumMatrix)
 #define  def_k_MatrixSum          13
@@ -1041,6 +1043,7 @@ union uaLongChar
 #define  def_k_ag_scores          6
 /// Matrix of Gradients from previous iteration
 #define  def_k_ag_gradient        7
+#define  def_k_ag_weighted        8
 //---
 /// Index of the Multi Head Attention Neuron Deconcatenate Output kernel (#DeconcatenateBuffers)
 #define  def_k_DeconcatenateMatrix 18
@@ -1073,6 +1076,7 @@ union uaLongChar
 #define def_k_mhag_score            2
 /// Matrix of Gradients from previous iteration
 #define def_k_mhag_gradient         3
+#define def_k_mhag_weighted         4
 //---
 /// Index of the kernel for Dropout process (#Dropout)
 #define def_k_Dropout               23
@@ -1134,6 +1138,7 @@ union uaLongChar
 #define def_k_bchg_batch               5
 /// Optimization type
 #define def_k_bchg_optimization        6
+#define def_k_bchg_input_scale         7
 //---
 /// Index of the kernel for Describe the process of SGD optimization options for the Batch normalization Neuron (#CNeuronBatchNormOCL).
 #define def_k_UpdateBatchOptionsMomentum  26
@@ -1186,6 +1191,7 @@ union uaLongChar
 #define def_k_lstmff_concatenated         3
 #define def_k_lstmff_memory               4
 #define def_k_lstmff_outputs              5
+#define def_k_lstmff_hidden_state         6
 //---
 #define def_k_LSTM_ConcatenatedGradient   33
 #define def_k_lstmcg_gradient             0
@@ -1200,7 +1206,7 @@ union uaLongChar
 #define def_k_lstmhg_hidden_state         3
 #define def_k_lstmhg_inputs               4
 #define def_k_lstmhg_weeights             5
-#define def_k_lstmhg_output               6
+#define def_k_lstmhg_concatenated         6
 #define def_k_lstmhg_hidden_size          7
 #define def_k_lstmhg_inputs_size          8
 //---
@@ -1483,6 +1489,7 @@ union uaLongChar
 #define def_k_sac_alg_log_probs        2
 #define def_k_sac_alg_alphas_grad      3
 #define def_k_sac_alg_activation       4
+#define def_k_sac_alg_critic_size      5
 //---
 #define def_k_SAC_OutputGradient       57
 #define def_k_sacoutgr_quantiles       0
@@ -1518,6 +1525,8 @@ union uaLongChar
 #define def_k_ehg_windows              3
 #define def_k_ehg_std                  4
 #define def_k_ehg_window_out           5
+#define def_k_ehg_outputs              6
+#define def_k_ehg_embeddings           7
 //---
 #define def_k_EmbeddingUpdateWeightsAdam  61
 #define def_k_euw_weights              0
@@ -1531,6 +1540,7 @@ union uaLongChar
 #define def_k_euw_learning_rate        8
 #define def_k_euw_b1                   9
 #define def_k_euw_b2                   10
+#define def_k_euw_outputs              14
 //---
 #define def_k_Transpose                62
 #define def_k_tr_matrix_in             0
@@ -1590,12 +1600,17 @@ union uaLongChar
 #define  def_k_XCiTff_qkv              0
 #define  def_k_XCiTff_score            1
 #define  def_k_XCiTff_out              2
+#define def_k_XCiTff_units                      3
+#define def_k_XCiTff_width                      4
 //---
 #define def_k_XCiTInsideGradients      67
 #define def_k_XCiTig_qkv               0
 #define def_k_XCiTig_qkv_g             1
 #define def_k_XCiTig_scores            2
 #define def_k_XCiTig_gradient          3
+#define def_k_XCiTig_score_g                    4
+#define def_k_XCiTig_units                      5
+#define def_k_XCiTig_width                      6
 //---
 #define def_k_DOTFeedForward           68
 #define def_k_dot_qkv                  0
@@ -1630,6 +1645,7 @@ union uaLongChar
 #define def_k_gteig_qkv_g              1
 #define def_k_gteig_scores             2
 #define def_k_gteig_gradient           3
+#define def_k_gteig_out                         4
 //---
 #define def_k_FeedForwardNODEInpK     73
 #define def_k_ffdopriInp_matrix_i      0
@@ -1705,6 +1721,7 @@ union uaLongChar
 #define def_k_hgcascore                4
 #define def_k_hgcaout_g                5
 #define def_k_hgcadimension            6
+#define def_k_hgcaout                  7
 //---
 #define def_k_RevInFeedForward         82
 #define def_k_revffinputs              0
@@ -1827,6 +1844,7 @@ union uaLongChar
 #define def_k_cng_outputs_gr                    1
 #define def_k_cng_vars                          2
 #define def_k_cng_dimension                     3
+#define def_k_cng_outputs                       4
 //---
 #define def_k_ComplexUnNormalizeGradient        107
 //---
@@ -1915,6 +1933,7 @@ union uaLongChar
 #define def_k_wucam_b1                          7
 #define def_k_wucam_b2                          8
 #define def_k_wucam_step                        9
+#define def_k_wucam_units                       10
 //---
 #define def_k_CutTrendAndOther                  119
 #define def_k_ct_inputs                         0
@@ -2036,6 +2055,7 @@ union uaLongChar
 #define def_k_mask_at_dimension                 5
 #define def_k_mask_at_heads_kv                  6
 #define def_k_mask_at_mask_level                7
+#define def_k_mask_at_use_mask                  8
 //---
 #define def_k_MHMaskAttentionInsideGradients    136
 #define def_k_mask_atg_q                        0
@@ -2049,6 +2069,8 @@ union uaLongChar
 #define def_k_mask_atg_kunits                   8
 #define def_k_mask_atg_heads_kv                 9
 #define def_k_mask_atg_mask_level               10
+#define def_k_mask_atg_out                      11
+#define def_k_mask_atg_use_mask                 12
 //---
 #define def_k_CalcPositionBias                  137
 #define def_k_cpb_data1                         0
@@ -2078,6 +2100,9 @@ union uaLongChar
 #define def_k_pbaog_gradient                    7
 #define def_k_pbaog_kunits                      8
 #define def_k_pbaog_heads_kv                    9
+#define def_k_pbaog_out                         10
+#define def_k_pbaog_bias                        11
+#define def_k_pbaog_use_bias                    12
 //---
 #define def_k_DiversityLoss                     140
 #define def_k_dl_data                           0
@@ -2116,6 +2141,7 @@ union uaLongChar
 #define def_k_ratg_scores                       14
 #define def_k_ratg_gradient                     15
 #define def_k_ratg_kunits                       16
+#define def_k_ratg_out                          17
 //---
 #define def_k_CalcAlignmentGradient             143
 #define def_k_aliggr_matrix_o1                  0
@@ -2188,6 +2214,7 @@ union uaLongChar
 #define def_k_epswconv_inputs                   4
 #define def_k_epswconv_rho                      5
 #define def_k_epswconv_step                     6
+#define def_k_epswconv_total                    7
 //---
 #define def_k_PLRMultiAgents                    153
 //---
@@ -2309,6 +2336,8 @@ union uaLongChar
 #define def_k_maskattgr_gradient                5
 #define def_k_maskattgr_kunits                  6
 #define def_k_maskattgr_heads_kv                7
+#define def_k_maskattgr_out                     8
+#define def_k_maskattgr_masks                   9
 //---
 #define def_k_FeedForwardMultWinConv            171
 #define def_k_ffmwc_matrix_w                    0
@@ -2366,6 +2395,7 @@ union uaLongChar
 #define def_k_maskattcomgr_gradient             7
 #define def_k_maskattcomgr_kunits               8
 #define def_k_maskattcomgr_heads_kv             9
+#define def_k_maskattcomgr_out                  10
 //---
 #define def_k_CSLSTM_FeedForward                176
 #define def_k_cslstmff_concatenated             0
@@ -2409,6 +2439,7 @@ union uaLongChar
 #define def_k_indattgr_gradient                 6
 #define def_k_indattgr_kunits                   7
 #define def_k_indattgr_heads_kv                 8
+#define def_k_indattgr_out                      9
 //---
 #define def_k_TSPositonEncoder                  182
 #define def_k_tspe_data                         0
@@ -2480,6 +2511,7 @@ union uaLongChar
 #define def_k_chgmmwc_window_in                 7
 #define def_k_chgmmwc_window_out                8
 #define def_k_chgmmwc_activation                9
+#define def_k_chgmmwc_inputs                    10
 //---
 #define def_k_UpdateWeightsMaskMultWinConvAdam  189
 #define def_k_uwmmwc_matrix_w                   0
@@ -2584,6 +2616,7 @@ union uaLongChar
 #define  def_k_ia_Atten                         6
 #define  def_k_ia_matrix_out                    7
 #define  def_k_ia_dimension                     8
+#define  def_k_ia_phase                         9
 //---
 #define  def_k_InterpolationAttentionGrad       203
 #define  def_k_iag_matrix_in                    0
@@ -2600,6 +2633,9 @@ union uaLongChar
 #define  def_k_iag_Atten                        11
 #define  def_k_iag_matrix_out_gr                12
 #define  def_k_iag_dimension                    13
+#define  def_k_iag_matrix_out                   14
+#define  def_k_iag_score_gr                     15
+#define  def_k_iag_phase                        16
 //---
 #define  def_k_IdentMatrixSum                   204
 #define  def_k_idsum_matrix_in                  0
@@ -2806,6 +2842,7 @@ union uaLongChar
 #define def_k_smhat_gr_gradients                5
 #define def_k_smhat_gr_dimension                6
 #define def_k_smhat_gr_mask_future              7
+#define def_k_smhat_gr_out                      8
 //---
 #define def_k_STFS                              230
 #define def_k_stfs_inputs                       0
@@ -2831,6 +2868,7 @@ union uaLongChar
 #define def_k_agtg_inputs_gr                    0
 #define def_k_agtg_outputs_gr                   1
 #define def_k_agtg_levels                       2
+#define def_k_agtg_stack_size                   3
 //---
 #define def_k_GRU                               235
 #define def_k_gru_XH                            0
@@ -2933,6 +2971,7 @@ union uaLongChar
 #define def_k_mhfat_gr_dimension                8
 #define def_k_mhfat_gr_total_k                  9
 #define def_k_mhfat_gr_mask_future              10
+#define def_k_mhfat_gr_out                      11
 //---
 #define def_k_SparseConcatenate                 252
 #define def_k_sparconc_sparse_index             0

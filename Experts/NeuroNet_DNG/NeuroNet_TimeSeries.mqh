@@ -5452,6 +5452,7 @@ bool CNeuronATFNetOCL::ComplexNormalizeGradient(void)
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_inputs_gr,cInputFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs_gr,cNormFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_vars,cVariances.GetIndex())
+   setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs,cNormFreqComplex.getOutputIndex())
    setArgument(def_k_ComplexNormalizeGradient,def_k_cng_dimension,(int)(iFFT))
    kernelExecute(def_k_ComplexNormalizeGradient,global_work_offset,global_work_size)
 #ifdef  _DEBUG
@@ -8231,6 +8232,7 @@ bool CNeuronTEMPOOCL::ComplexNormalizeGradient(void)
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_inputs_gr,cInputFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs_gr,cNormFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_vars,cVariances.GetIndex())
+   setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs,cNormFreqComplex.getOutputIndex())
    setArgument(def_k_ComplexNormalizeGradient,def_k_cng_dimension,(int)(iFFT))
    kernelExecute(def_k_ComplexNormalizeGradient,global_work_offset,global_work_size)
 #ifdef  _DEBUG
@@ -10127,8 +10129,8 @@ bool CNeuronUniTraj::Prepare(const CBufferFloat*history,const CBufferFloat*futur
    setBuffer(def_k_UniTrajPrepare,def_k_utp_f_mask,cFutureMask.GetIndex())
    setBuffer(def_k_UniTrajPrepare,def_k_utp_future,(!!future?future.GetIndex():cFutureMask.GetIndex()))
    setBuffer(def_k_UniTrajPrepare,def_k_utp_output,cData.getOutputIndex())
-   setArgument(def_k_UniTrajPrepare,def_k_utp_h_total,cHistoryMask.Total())
-   setArgument(def_k_UniTrajPrepare,def_k_utp_f_total,cFutureMask.Total())
+   setArgument(def_k_UniTrajPrepare,def_k_utp_h_total,cHistoryMask.Total()/(int)iVariables)
+   setArgument(def_k_UniTrajPrepare,def_k_utp_f_total,cFutureMask.Total()/(int)iVariables)
    kernelExecute(def_k_UniTrajPrepare,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!cData.getOutput().BufferRead())
@@ -10151,8 +10153,8 @@ bool CNeuronUniTraj::PrepareGrad(CBufferFloat*history_gr,CBufferFloat*future_gr)
    setBuffer(def_k_UniTrajPrepareGrad,def_k_utpg_future_gr,(!!future_gr?future_gr.GetIndex():cFutureMask.GetIndex()))
    setBuffer(def_k_UniTrajPrepareGrad,def_k_utpg_output,cData.getOutputIndex())
    setBuffer(def_k_UniTrajPrepareGrad,def_k_utpg_output_gr,cData.getGradientIndex())
-   setArgument(def_k_UniTrajPrepareGrad,def_k_utpg_h_total,cHistoryMask.Total())
-   setArgument(def_k_UniTrajPrepareGrad,def_k_utpg_f_total,cFutureMask.Total())
+   setArgument(def_k_UniTrajPrepareGrad,def_k_utpg_h_total,cHistoryMask.Total()/(int)iVariables)
+   setArgument(def_k_UniTrajPrepareGrad,def_k_utpg_f_total,cFutureMask.Total()/(int)iVariables)
    kernelExecute(def_k_UniTrajPrepareGrad,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!history_gr.BufferRead())
@@ -19838,6 +19840,8 @@ bool CNeuronDUET::AttentionInsideGradients(void)
    setBuffer(kernel,def_k_maskattgr_gradient,cMHAttentionOut.getGradientIndex())
    setArgument(kernel,def_k_maskattgr_kunits,(int)iCount)
    setArgument(kernel,def_k_maskattgr_heads_kv,(int)iHeads)
+   setBuffer(kernel,def_k_maskattgr_out,cMHAttentionOut.getOutputIndex())
+   setBuffer(kernel,def_k_maskattgr_masks,cMask.getOutputIndex())
    kernelExecute(kernel,global_work_offset,global_work_size)
 #ifdef  _DEBUG
    if(!cKV.getGradient().BufferRead())
@@ -21448,6 +21452,7 @@ bool CNeuronCATCH::ComplexNormalizeGradient(CNeuronBaseOCL*cInputFreqComplex,
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_inputs_gr,cInputFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs_gr,cNormFreqComplex.getGradientIndex())
    setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_vars,cVariances.GetIndex())
+   setBuffer(def_k_ComplexNormalizeGradient,def_k_cng_outputs,cNormFreqComplex.getOutputIndex())
    setArgument(def_k_ComplexNormalizeGradient,def_k_cng_dimension,(int)(dimension))
    kernelExecute(def_k_ComplexNormalizeGradient,global_work_offset,global_work_size)
 #ifdef  _DEBUG
@@ -22026,45 +22031,6 @@ bool CNeuronMultiWindowsConvWPadOCL::feedForward(CNeuronBaseOCL*NeuronOCL)
 //---
    uint global_work_offset[3]={0};
    uint global_work_size[3]={GetUnits(),aiWindows.Size(),iVariables};
-
-//---
-   uint inputs=NeuronOCL.Neurons()/iVariables;
-
-   for(uint id=0;id<global_work_size[0];id++)
-     {
-      for(uint id_w=0;id_w<global_work_size[1];id_w++)
-        {
-         for(uint v=0;id<global_work_size[2];id++)
-           {
-            //---
-            int  window_in=aiWindows[id_w];
-            int  mid_win=window_in/2;
-            int  shift_in=int(id*iStep)-mid_win;
-            uint shift_in_var=v*inputs;
-            uint shift_weight=0;
-
-            //---
-            for(uint w=0;w<id_w;w++)
-               shift_weight+=(aiWindows[w]+1)*iWindowOut;
-
-            //---
-            for(uint w_out=0;w_out<iWindowOut;w_out++)
-              {
-               float sum=WeightsConv[shift_weight+window_in];
-
-               //---
-               for(int w=0;w<window_in;w++)
-                  if((shift_in+w)>=0&&(shift_in+w)<int(inputs))
-                     sum+=NeuronOCL.getOutput()[shift_in_var+shift_in+w]*WeightsConv[shift_weight+w];
-
-               //---
-               uint shift_out=(v*global_work_size[0]+id)*iWindowOut+w_out;
-               Output.Update(shift_out,sum);
-               shift_weight+=window_in+1;
-              }
-           }
-        }
-     }
 
 //---
    ResetLastError();
@@ -25729,7 +25695,7 @@ bool CNeuronInterpolationAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*
 
    index++;
 
-   if(!cGL.Init(0,index,OpenCL,iDimension*iDimension,optimization,iBatch))
+   if(!cGL.Init(0,index,OpenCL,MathMax(iCount,iDimension)*iDimension,optimization,iBatch))
      {
       ReturnFalse
      }
@@ -25744,14 +25710,14 @@ bool CNeuronInterpolationAttention::Init(uint numOutputs,uint myIndex,COpenCLMy*
 
    index++;
 
-   if(!cAdj.Init(0,index,OpenCL,iDimension*iDimension,optimization,iBatch))
+   if(!cAdj.Init(0,index,OpenCL,iCount*iCount,optimization,iBatch))
      {
       ReturnFalse
      }
 
    index++;
 
-   if(!cAttention.Init(0,index,OpenCL,iDimension*iDimension,optimization,iBatch))
+   if(!cAttention.Init(0,index,OpenCL,iCount*iCount,optimization,iBatch))
      {
       ReturnFalse
      }
@@ -25786,7 +25752,11 @@ bool CNeuronInterpolationAttention::InterpolationAttention(CNeuronBaseOCL*Neuron
    setArgument(kernel,def_k_ia_dimension,(int)iDimension)
 
 //---
-   kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+   for(int phase=0;phase<2;phase++)
+     {
+      setArgument(kernel,def_k_ia_phase,phase)
+      kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+     }
 #ifdef  _DEBUG
    if(!Output.BufferRead())
      {
@@ -25840,10 +25810,16 @@ bool CNeuronInterpolationAttention::InterpolationAttentionGrad(CNeuronBaseOCL*Ne
    setBuffer(kernel,def_k_iag_W,cW.getOutputIndex())
    setBuffer(kernel,def_k_iag_W_gr,cW.getGradientIndex())
    setBuffer(kernel,def_k_iag_matrix_out_gr,getGradientIndex())
+   setBuffer(kernel,def_k_iag_matrix_out,getOutputIndex())
+   setBuffer(kernel,def_k_iag_score_gr,cAttention.getGradientIndex())
    setArgument(kernel,def_k_iag_dimension,(int)iDimension)
 
 //---
-   kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+   for(int phase=0;phase<3;phase++)
+     {
+      setArgument(kernel,def_k_iag_phase,phase)
+      kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
+     }
 #ifdef  _DEBUG
    if(!NeuronOCL.getGradient().BufferRead())
      {
@@ -26011,7 +25987,7 @@ bool CNeuronInterpolationAttention::Load(const int file_handle)
       ReturnFalse
      }
 
-   if(!LoadInsideLayer(file_handle,cGL.AsObject()))
+   if(!LoadInsideLayer(file_handle,cGL.AsObject())||cGL.Neurons()<int(iCount*iDimension))
      {
       ReturnFalse
      }
@@ -26026,14 +26002,14 @@ bool CNeuronInterpolationAttention::Load(const int file_handle)
 
    index++;
 
-   if(!cAdj.Init(0,index,OpenCL,iDimension*iDimension,optimization,iBatch))
+   if(!cAdj.Init(0,index,OpenCL,iCount*iCount,optimization,iBatch))
      {
       ReturnFalse
      }
 
    index++;
 
-   if(!cAttention.Init(0,index,OpenCL,iDimension*iDimension,optimization,iBatch))
+   if(!cAttention.Init(0,index,OpenCL,iCount*iCount,optimization,iBatch))
      {
       ReturnFalse
      }
@@ -26118,7 +26094,7 @@ bool CNeuronPeriodNorm::feedForward(CNeuronBaseOCL*NeuronOCL)
    setBuffer(kernel,def_k_pn_inputs,NeuronOCL.getOutputIndex())
    setBuffer(kernel,def_k_pn_mean_stdevs,cMeanSTDevs.getOutputIndex())
    setBuffer(kernel,def_k_pn_outputs,getOutputIndex())
-   setArgument(kernel,def_k_pn_total_inputs,(int)MathMin(NeuronOCL.Neurons()/(iVariables*iPeriod),iCount))
+   setArgument(kernel,def_k_pn_total_inputs,(int)MathMin(NeuronOCL.Neurons()/iVariables,iCount*iPeriod))
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!Output.BufferRead())
@@ -26152,7 +26128,7 @@ bool CNeuronPeriodNorm::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
    setBuffer(kernel,def_k_png_mean_stdevs_gr,cMeanSTDevs.getGradientIndex())
    setBuffer(kernel,def_k_png_outputs,getOutputIndex())
    setBuffer(kernel,def_k_png_outputs_gr,getGradientIndex())
-   setArgument(kernel,def_k_png_total_inputs,(int)MathMin(NeuronOCL.Neurons()/(iVariables*iPeriod),iCount))
+   setArgument(kernel,def_k_png_total_inputs,(int)MathMin(NeuronOCL.Neurons()/iVariables,iCount*iPeriod))
    kernelExecuteLoc(kernel,global_work_offset,global_work_size,local_work_size)
 #ifdef  _DEBUG
    if(!NeuronOCL.getGradient().BufferRead())
@@ -36020,7 +35996,7 @@ bool CNeuronUncAD_MSD::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
                             uint  dimension,uint units,uint variables,uint quantiles,
                             float range,ENUM_OPTIMIZATION optimization_type,uint batch)
   {
-   if(units<(10*quantiles))
+   if(quantiles==0||units<(10*quantiles))
      {
       ReturnFalse
      }
