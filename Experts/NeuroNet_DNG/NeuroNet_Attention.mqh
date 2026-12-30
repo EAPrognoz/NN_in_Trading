@@ -12614,7 +12614,8 @@ bool CNeuronComplexMLMHAttention::ConvolutionForward(CBufferFloat*weights,
                                                      uint            window,
                                                      uint            window_out,
                                                      ENUM_ACTIVATION activ,
-                                                     uint            step=0
+                                                     uint            step=0,
+                                                     uint            variables=1
                                                     )
   {
    if(CheckPointer(OpenCL)==POINTER_INVALID||CheckPointer(weights)==POINTER_INVALID||CheckPointer(inputs)==POINTER_INVALID
@@ -12639,6 +12640,10 @@ bool CNeuronComplexMLMHAttention::ConvolutionForward(CBufferFloat*weights,
       ReturnFalse
      }
 
+   if(variables!=1||!window||!window_out||(ulong)weights.Total()<2*(window+(ulong)1)*window_out)
+     {
+      ReturnFalse
+     }
    if(step==0)
       step=window;
 
@@ -12763,7 +12768,9 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
                                                             CBufferFloat *momentum2,
                                                             uint         window,
                                                             uint         window_out,
-                                                            uint         step=0
+                                                            uint         step=0,
+                                                            uint         heads=0,
+                                                            uint         variables=1
                                                            )
   {
    if(CheckPointer(OpenCL)==POINTER_INVALID||CheckPointer(weights)==POINTER_INVALID||CheckPointer(gradient)==POINTER_INVALID||CheckPointer(inputs)==POINTER_INVALID||CheckPointer(momentum1)==POINTER_INVALID)
@@ -12771,11 +12778,16 @@ bool CNeuronComplexMLMHAttention::ConvolutuionUpdateWeights(CBufferFloat*weights
       ReturnFalse
      }
 
+   if(variables!=1||!window||!window_out||(ulong)weights.Total()<2*(window+(ulong)1)*window_out)
+     {
+      ReturnFalse
+     }
    if(step==0)
       step=window;
    uint global_work_offset[2]={0,0};
    uint global_work_size[2];
-   global_work_size[0]=weights.Total()/2;
+   //--- Stored projections may have padding after the active complex weights.
+   global_work_size[0]=(window+1)*window_out;
    global_work_size[1]=1;
    if(!step||!window_out||gradient.Total()%(2*window_out)!=0)
      {
@@ -12892,7 +12904,8 @@ bool CNeuronComplexMLMHAttention::ConvolutionInputGradients(CBufferFloat*weights
                                                             uint         window_out,
                                                             uint         activ,
                                                             uint         shift_out=0,
-                                                            uint         step=0
+                                                            uint         step=0,
+                                                            uint         variables=1
                                                            )
   {
    if(CheckPointer(OpenCL)==POINTER_INVALID||CheckPointer(weights)==POINTER_INVALID||CheckPointer(gradient)==POINTER_INVALID||CheckPointer(inputs)==POINTER_INVALID
@@ -12922,6 +12935,10 @@ bool CNeuronComplexMLMHAttention::ConvolutionInputGradients(CBufferFloat*weights
       ReturnFalse
      }
 
+   if(variables!=1||!window||!window_out||(ulong)weights.Total()<2*(window+(ulong)1)*window_out)
+     {
+      ReturnFalse
+     }
    if(step==0)
       step=window;
 
@@ -34566,7 +34583,7 @@ bool CNeuronGlobalLocalAttention::feedForward(CNeuronBaseOCL*NeuronOCL)
      }
 
    if(!SumAndNormalize(NeuronOCL.getOutput(),cW0.getOutput(),cResidual.getOutput(),
-                       cW0.GetFilters(),true,0,0,0,cW0.GetUnits()))
+                       cW0.GetFilters(),true,0,0,0,1))
      {
       ReturnFalse
      }
@@ -34617,7 +34634,7 @@ bool CNeuronGlobalLocalAttention::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
    if(!SumAndNormalize(NeuronOCL.getGradient(),cResidual.getGradient(),cResidual.getGradient(),
-                       cW0.GetFilters(),false,0,0,0,cW0.GetUnits()))
+                       cW0.GetFilters(),false,0,0,0,1))
      {
       ReturnFalse
      }
@@ -34628,7 +34645,7 @@ bool CNeuronGlobalLocalAttention::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
    if(!SumAndNormalize(NeuronOCL.getGradient(),cResidual.getGradient(),cResidual.getGradient(),
-                       cW0.GetFilters(),false,0,0,0,cW0.GetUnits()))
+                       cW0.GetFilters(),false,0,0,0,1))
      {
       ReturnFalse
      }
@@ -34639,7 +34656,7 @@ bool CNeuronGlobalLocalAttention::calcInputGradients(CNeuronBaseOCL*NeuronOCL)
      }
 
    if(!SumAndNormalize(NeuronOCL.getGradient(),cResidual.getGradient(),NeuronOCL.getGradient(),
-                       cW0.GetFilters(),false,0,0,0,cW0.GetUnits()))
+                       cW0.GetFilters(),false,0,0,0,1))
      {
       ReturnFalse
      }
@@ -35141,7 +35158,7 @@ bool CNeuronExtralonger::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
 
    if(!norm||
       !norm.Init(0,index,OpenCL,conv.Neurons(),iBatch,optimization)||
-      !cMixModule.Add(norm))
+      !cSpatialModule.Add(norm))
      {
       DeleteObjAndFalse(norm)
      }
@@ -35150,7 +35167,7 @@ bool CNeuronExtralonger::Init(uint numOutputs,uint myIndex,COpenCLMy*open_cl,
 
    if(!transp||
       !transp.Init(0,index,OpenCL,variables,time_steps_out,optimization,iBatch)||
-      !cMixModule.Add(transp))
+      !cSpatialModule.Add(transp))
      {
       DeleteObjAndFalse(transp)
      }
@@ -35268,7 +35285,7 @@ bool CNeuronExtralonger::calcInputGradients(CNeuronBaseOCL*NeuronOCL,
 //--- deConcatenate
    if(!cTimeModule[-1]||!cMixModule[-1]||!cSpatialModule[-1]||
       !DeConcat(cTimeModule[-1].getGradient(),cMixModule[-1].getGradient(),
-                cSpatialModule[-1].getGradient(),cConcatResults.getOutput(),
+                cSpatialModule[-1].getGradient(),cConcatResults.getGradient(),
                 iWindow,iWindow,iWindow,iUnits))
      {
       ReturnFalse
@@ -35529,6 +35546,21 @@ bool CNeuronExtralonger::Load(const int file_handle)
    if(!cMixModule.Load(file_handle))
      {
       ReturnFalse
+     }
+
+//--- Older models stored the spatial normalization and transpose in the mix branch.
+   if(Type()==defNeuronExtralonger&&cSpatialModule.Total()>0&&cMixModule.Total()>=3&&
+      cSpatialModule[-1].Type()==defNeuronConvOCL&&cMixModule[-1].Type()==defNeuronTransposeOCL&&
+      cMixModule[-2].Type()==defNeuronBatchNormOCL&&cMixModule[-3].Type()==defNeuronBatchNormOCL)
+     {
+      for(int i=2;i>0;i--)
+        {
+         CObject *layer=cMixModule.Detach(cMixModule.Total()-i);
+         if(!layer||!cSpatialModule.Add(layer))
+           {
+            DeleteObjAndFalse(layer)
+           }
+        }
      }
 
 //---

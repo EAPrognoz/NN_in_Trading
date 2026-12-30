@@ -8379,8 +8379,9 @@ protected:
                                    uint            window,
                                    uint            window_out,
                                    ENUM_ACTIVATION activ,
-                                   uint            step=0
-                                       );
+                                   uint            step=0,
+                                   uint            variables=1
+                                       )override;
    virtual bool AttentionScore(CBufferFloat*qkv,CBufferFloat*scores,bool mask=false);
    virtual bool AttentionOut(CBufferFloat*qkv,CBufferFloat*scores,CBufferFloat*out);
    virtual bool ConvolutuionUpdateWeights(CBufferFloat*weights,
@@ -8390,8 +8391,10 @@ protected:
                                           CBufferFloat *momentum2,
                                           uint         window,
                                           uint         window_out,
-                                          uint         step=0
-                                              );
+                                          uint         step=0,
+                                          uint         heads=0,
+                                          uint         variables=1
+                                              )override;
    virtual bool ConvolutionInputGradients(CBufferFloat*weights,
                                           CBufferFloat *gradient,
                                           CBufferFloat *inputs,
@@ -8400,8 +8403,9 @@ protected:
                                           uint         window_out,
                                           uint         activ,
                                           uint         shift_out=0,
-                                          uint         step=0
-                                              );
+                                          uint         step=0,
+                                          uint         variables=1
+                                              )override;
    virtual bool AttentionInsideGradients(CBufferFloat*qkv,
                                          CBufferFloat *qkv_g,
                                          CBufferFloat *scores,
